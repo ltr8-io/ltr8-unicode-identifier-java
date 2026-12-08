@@ -264,6 +264,39 @@ public final class IdentifierProfile {
         return Optional.empty();
     }
 
+    /**
+     * Where the longest run of {@code text} that starts at {@code from} and has an identifier's shape ends,
+     * {@code Start Continue* (Medial Continue+)*}, or {@code from} where no Start character stands: for a tokenizer,
+     * which reads a name from {@code from} to the index returned. A medial character is part of the run only where
+     * a Continue character follows it. The shape is all this judges; {@link #violation} judges the form and the
+     * joiner contexts of the text it found.
+     *
+     * @throws IndexOutOfBoundsException if {@code from} is negative or beyond the text's length
+     */
+    public int identifierEnd(String text, int from) {
+        int length = text.length();
+        Objects.checkIndex(from, length + 1);
+        if (from == length) {
+            return from;
+        }
+        int cp = text.codePointAt(from);
+        if (!isStart(cp)) {
+            return from;
+        }
+        int end = from + Character.charCount(cp);
+        for (int i = end; i < length; ) {
+            cp = text.codePointAt(i);
+            int next = i + Character.charCount(cp);
+            if (isContinue(cp)) {
+                end = next;
+            } else if (!contains(medial, cp) || next == length || !isContinue(text.codePointAt(next))) {
+                break;
+            }
+            i = next;
+        }
+        return end;
+    }
+
     private List<Violation> problems() {
         List<Violation> problems = new ArrayList<>();
         if (startIsEmpty()) {

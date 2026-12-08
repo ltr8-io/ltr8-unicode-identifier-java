@@ -22,16 +22,3 @@ comes out entirely, and a won't-do is not an entry.
   #39's two tables and this lookup, and the library's own algorithms still read the JDK, which `CLAUDE.md` and
   `Unicode`'s Javadoc must say. It pays off when TSON's five `IRegex.parse` calls (`TextParser`, `EmailParser`,
   `UriParser`, `RegexParser`, `TextType`) pass it, and those hold no `Unicode` today.
-- [ ] **A test says its source holds no character beyond ASCII, and it does.** The class comment of
-  `InvalidInputTest` says every such character is an escape; the file holds literal non-ASCII text, and literal
-  U+200C and U+200D, which no reviewer can see. Write them as escapes.
-- [ ] **A tokenizer has no call for where an identifier ends.** `IdentifierProfile` exposes `isStart`, `isContinue`
-  and `isMedial`, and a scanner writes the loop over them. Add `int identifierEnd(String text, int from)`: the end of
-  the longest identifier at `from`, or `from` where there is none.
-- [ ] **`Normalization` is not a `UnaryOperator<String>`.** `apply(String)` has the signature already; implementing
-  the interface lets a form stand wherever a function over text is wanted, as in `stream.map(NFKC_CASEFOLD)`.
-- [ ] **A `ConfusableScope` cannot be asked without being added to.** Add a lookup that answers the earlier look-alike
-  of a candidate name and leaves the scope as it was, and `size()`.
-- [ ] **`Unicode` has no `latest()` and no `nfkc`.** A caller wanting the same answer on every Java names a
-  `UnicodeVersion` constant and edits it at each release; `Unicode.latest()` is the newest version carried.
-  `Unicode.nfc` and `nfkcCasefold` have no `nfkc` beside them.

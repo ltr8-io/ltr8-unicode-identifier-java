@@ -58,6 +58,14 @@ class UnicodeTest {
         assertSame(Unicode.ofVersion(shipped), Unicode.runtime());
     }
 
+    /** The newest version carried is 18.0 on every Java, whatever the JDK's own. */
+    @Test
+    void theLatestIsTheNewestVersionCarried() {
+        UnicodeVersion[] carried = UnicodeVersion.values();
+        assertSame(Unicode.ofVersion(carried[carried.length - 1]), Unicode.latest());
+        assertEquals(UnicodeVersion.V18_0, Unicode.latest().version());
+    }
+
     /** U+0114 LATIN CAPITAL LETTER E WITH BREVE: Allowed in 16.0's {@code IdentifierStatus.txt}, not in 17.0's. */
     @Test
     void aForcedVersionAnswersFromItsOwnIdentifierStatus() {

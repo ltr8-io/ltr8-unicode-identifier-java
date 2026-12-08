@@ -292,6 +292,65 @@ class IdentifierProfileTest {
         assertEquals(List.of(), builder(Base.NONE, Base.XID, "a", "", "", "", Normalization.NFC).incoherence());
     }
 
+    /** A header name, {@code A-Z a-z} then {@code 0-9 _} with single dashes between: where a tokenizer's name ends. */
+    @Test
+    void anIdentifierEndsWhereItsShapeDoes() {
+        IdentifierProfile header = Unicode.identifierProfile().base(Base.ASCII).medial("-").build();
+        assertEquals(12, header.identifierEnd("content-type: text", 0));
+        assertEquals(12, header.identifierEnd("content-type", 0));
+        assertEquals(12, header.identifierEnd("content-type", 8));
+        assertEquals(7, header.identifierEnd("content--type", 0));
+        assertEquals(7, header.identifierEnd("content-", 0));
+        assertEquals(7, header.identifierEnd("content- type", 0));
+        assertEquals(5, header.identifierEnd("x a_1,b", 2));
+    }
+
+    @Test
+    void whereNoIdentifierStartsTheEndIsTheStart() {
+        IdentifierProfile header = Unicode.identifierProfile().base(Base.ASCII).medial("-").build();
+        assertEquals(0, header.identifierEnd("-type", 0));
+        assertEquals(0, header.identifierEnd("1abc", 0));
+        assertEquals(1, header.identifierEnd("a b", 1));
+        assertEquals(3, header.identifierEnd("abc", 3));
+        assertEquals(0, header.identifierEnd("", 0));
+    }
+
+    /** U+20000 is two chars and XID_Start: the end counts chars, and a start inside the pair starts nothing. */
+    @Test
+    void anIdentifierEndCountsCharsAcrossASupplementaryCharacter() {
+        IdentifierProfile plain = Unicode.identifierProfile().build();
+        assertEquals(3, plain.identifierEnd("\uD840\uDC00x y", 0));
+        assertEquals(1, plain.identifierEnd("\uD840\uDC00x y", 1));
+        assertEquals(4, plain.identifierEnd("a\uD840\uDC00b", 0));
+    }
+
+    /**
+     * The end is the longest prefix {@code violation} admits, over every start of texts in the profile's form that
+     * hold no joiner, the two things the shape does not judge.
+     */
+    @Test
+    void anIdentifierEndIsTheLongestPrefixTheProfileAdmits() {
+        List<IdentifierProfile> profiles = List.of(Unicode.identifierProfile().build(),
+                Unicode.identifierProfile().base(Base.ASCII).medial("-.").build(),
+                Unicode.identifierProfile().base(Base.NONE).startAdd("$").continueAdd("$0").medial(".").build(),
+                Unicode.identifierProfile().medial(" ").exclude("_").build());
+        List<String> texts = List.of("content-type: x", "a--b", "a-.b-", "$0.$.0", "$$..$", "a b  c_d", "_a.b",
+                "\uD840\uDC00-x.\u00E9 y", "9a", ".a", "a.", "", "-", "ab");
+        for (IdentifierProfile profile : profiles) {
+            for (String text : texts) {
+                for (int from = 0; from <= text.length(); from++) {
+                    int longest = from;
+                    for (int end = from + 1; end <= text.length(); end++) {
+                        if (profile.violation(text.substring(from, end)).isEmpty()) {
+                            longest = end;
+                        }
+                    }
+                    assertEquals(longest, profile.identifierEnd(text, from), "from " + from + " of '" + text + "'");
+                }
+            }
+        }
+    }
+
     /** The exclusions take every member of the base, and Continue's members do not make a Start. */
     @Test
     void aBaseWhoseEveryMemberIsExcludedLeavesAnEmptyStartSet() {
