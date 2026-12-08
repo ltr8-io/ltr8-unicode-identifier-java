@@ -77,8 +77,11 @@ without the owner's word for that version. Only Gradle's own plugins take part; 
 
 - Every answer is the running JDK's Unicode version's, which `Unicode.runtime()` detects (`VersionDetectionTest`),
   unless the caller forces a `Unicode`, and that changes three tables, UTS #39's two and Script_Extensions, and the
-  rules a restriction level applies, and nothing else: the rule is its version's, as the tables are
-  (`ScriptResolution`).
+  rules a skeleton and a restriction level apply, and nothing else: a rule is its version's, as the tables are
+  (`Unicode.skeleton`, which removes the default ignorables from 15.1, and `ScriptResolution`). Script and
+  normalization stay the JDK's, so a forced version is that version's answer only for text both assign.
+- A range form judges `text[from, to)` as it judges the substring, and reads nothing past `to`: a range that ends
+  inside a surrogate pair holds a lone surrogate (`RestrictionLevelTest.everyRangeIsJudgedAsItsSubstring`).
 - A table that changes for existing characters (UTS #39's two, Script_Extensions) is carried per version; one that
   changes only at new code points is carried at the newest and read only where the JDK assigns. A data file is
   carried for a version only where what is read from it changes, for a character that already existed, against the
