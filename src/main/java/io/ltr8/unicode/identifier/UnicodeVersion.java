@@ -33,7 +33,7 @@ public enum UnicodeVersion {
     /** Unicode 16.0, which Java 24 and 25 ship. */
     V16_0,
 
-    /** Unicode 17.0, which Java 26 ships. */
+    /** Unicode 17.0, which Java 26 and 27 ship. */
     V17_0,
 
     /** Unicode 18.0, which Java 28's early-access builds ship. */

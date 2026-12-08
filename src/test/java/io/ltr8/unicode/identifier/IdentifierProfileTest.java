@@ -177,7 +177,6 @@ class IdentifierProfileTest {
         assertEquals(DASH_CONTINUES.hashCode(), Unicode.identifierProfile().continueAdd("--").build().hashCode());
     }
 
-    /** JavaScript's IdentifierName: {@code ID_Start ∪ {$ _}}, {@code ID_Continue ∪ {$}}. */
     /** A character stands somewhere in a name when it is Start, Continue or medial, an exclusion removing it. */
     @Test
     void aCharacterIsAdmittedAnywhereItMayStand() {

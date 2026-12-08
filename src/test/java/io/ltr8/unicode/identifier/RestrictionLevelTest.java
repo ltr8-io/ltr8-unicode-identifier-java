@@ -78,12 +78,15 @@ class RestrictionLevelTest {
         assertTrue(Unicode.ofVersion(version).admits(SINGLE_SCRIPT, "ねガ"), "Table 1a's hiragana with katakana");
     }
 
-    /** U+0CE6 KANNADA DIGIT ZERO is {Knda, Nand} in 15.1 and gains Tutg in 16.0. */
+    /**
+     * U+A838 NORTH INDIC RUPEE MARK is used with eleven scripts in 15.0 and gains Shrd in 15.1, so it stands beside
+     * U+11183 SHARADA LETTER A from that version. Every supported Java names Sharada.
+     */
     @Test
     void aForcedVersionJudgesByItsOwnScriptExtensions() {
-        String tuluTigalari = "𑎀೦";
-        assertFalse(Unicode.ofVersion(UnicodeVersion.V15_1).admits(SINGLE_SCRIPT, tuluTigalari));
-        assertTrue(Unicode.ofVersion(UnicodeVersion.V16_0).admits(SINGLE_SCRIPT, tuluTigalari));
+        String sharadaWithRupeeMark = "\uD804\uDD83\uA838";
+        assertFalse(Unicode.ofVersion(UnicodeVersion.V15_0).admits(SINGLE_SCRIPT, sharadaWithRupeeMark));
+        assertTrue(Unicode.ofVersion(UnicodeVersion.V15_1).admits(SINGLE_SCRIPT, sharadaWithRupeeMark));
     }
 
     /** UTS #39 Revision 34, for 18.0, augments Latin and Han with Hntl; Revision 32, for 17.0, does not. */

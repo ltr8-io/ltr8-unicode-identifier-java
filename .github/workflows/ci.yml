@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Java ${{ matrix.java }}
+    runs-on: ubuntu-26.04
+    strategy:
+      # Each Java reads its own Unicode version's character data, so one failing says nothing of the other.
+      fail-fast: false
+      matrix:
+        # 21 is the baseline the build compiles for, and its Unicode, 15.0, the oldest carried. The other is the
+        # newest released Java and moves with each release: the library detects that JDK's Unicode version and holds
+        # every carried table to it.
+        java: ["21", "27"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Compiles for 21 whichever JDK runs it, generates the Javadoc under doclint, and runs the tests on this JDK.
+      - name: Build and test
+        run: ./gradlew build
+
+      # The generator's output is committed, so a table that is not what the data files give is a diff here.
+      - name: The carried tables are the generator's
+        run: ./gradlew generateUnicodeTables && git diff --exit-code -- src/main/java
+
+      # Nothing else exercises the publication: a POM wired wrong is otherwise invisible until something depends on it.
+      - name: Publish to the local Maven repository
+        run: ./gradlew publishToMavenLocal

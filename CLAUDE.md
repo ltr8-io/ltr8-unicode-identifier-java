@@ -1,13 +1,79 @@
-# ltr8-unicode — Unicode properties and algorithms (`io.ltr8.unicode.identifier`)
+# ltr8-unicode-identifier — Unicode identifiers and their security
 
-Unicode Character Database properties and the algorithms over them, each to its Unicode standard: identifier
-properties and profiles (UAX #31), normalization forms (UAX #15, NFKC_Casefold) and UTS #39's security mechanisms —
-identifier status, confusable skeletons over a set, joining-control contexts and restriction levels. IDNA2008 is not
-here: `ltr8-net` implements it over this module's public properties. Depends on nothing and knows nothing of TSON,
-so it carries no `Tson` prefix and is usable on its own. What a format chooses
-— its own profile, the policy it applies, the words of a refusal — belongs to the module that defines the format
-(`tson-atom`'s `IdentifierGrammar`, `tson-base`'s `TokenPolicy` and `IdentifierPolicy`, for TSON's). Outstanding
-work is in this directory's `BACKLOG.md`, not the root one.
+A Java library, `io.ltr8.unicode.identifier`: Unicode Character Database properties and the algorithms over them,
+each to its Unicode standard: identifier properties and profiles (UAX #31), normalization forms (UAX #15,
+NFKC_Casefold) and UTS #39's security mechanisms — identifier status, confusable skeletons over a set,
+joining-control contexts and restriction levels. It depends on nothing. IDNA2008 is not here: it is a protocol over
+this library's public properties, and belongs to whatever implements host names. What a format chooses — its own
+profile, the policy it applies, the words of a refusal — belongs to the format.
+
+`README.md` is the account a consumer reads. `BACKLOG.md` is the outstanding work and nothing else: an item that
+ships comes out entirely.
+
+The library was developed as the module `ltr8-unicode` of the TSON Java implementation, and the commits before the
+build stood alone are that module's, with its files at the root: an issue or pull request such a message names is
+that repository's (`litterat/ltr8-io-tson-java#N`).
+
+## Build
+
+```
+./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
+./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
+./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the carried data files
+./gradlew publishToMavenLocal    # unsigned, and needs no key
+scripts/check-line-length.sh     # lines this working tree adds over 125 characters
+```
+
+The build compiles for Java 21 on whichever JDK runs it, the tests and the table generator included. The tests run
+on that JDK and judge its Unicode version, so a change is tested on Java 21 and on the latest by running the build
+under each (`JAVA_HOME`); a change to a table or to version detection is run on a Java of every carried version.
+
+JDKs on the development machine are installed with SDKMAN, one directory a version under
+`~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
+
+Three source sets: `main` is the library, `tables` the generator and the Unicode data files it reads, which no jar
+carries, and `test` reads the data files through the generator's parser. The generator's output is committed, and
+CI fails where a committed table is not what the generator writes.
+
+## Shipping a change
+
+Code work follows the `/shipit` skill (`.claude/skills/shipit`): issue, branch off `main`, PR, CI green for the head
+commit, and a merge commit on the owner's word. Two stops hold on every change: before each commit, and at the open
+PR. A merge is never unprompted, and the word to merge one PR is not the word for the next. A small change to prose
+alone commits to `main` when the owner says to commit.
+
+## Releasing
+
+A release goes to Maven Central as one signed archive, and once published it is permanent: no step here is taken
+without the owner's word for that version. Only Gradle's own plugins take part; the upload is `curl`.
+
+1. A change through `/shipit` sets `version` in `build.gradle.kts` to the release, and its merge commit is tagged
+   `v<version>`.
+2. `./gradlew centralBundle`, on that tag, makes `build/central/ltr8-unicode-identifier-<version>-central-bundle.zip`:
+   the jars, the POM and the module metadata, each with its signature and checksums. It refuses a snapshot. The
+   signer is the `gpg` on the path, with its default key or the one `signing.gnupg.keyName` names in
+   `~/.gradle/gradle.properties`. A machine with no keyring passes the private key, ascii-armoured, in
+   `ORG_GRADLE_PROJECT_signingKey` and its passphrase in `ORG_GRADLE_PROJECT_signingPassword`.
+3. `scripts/upload-central-bundle.sh <the zip>` uploads it, with a Central Portal user token in
+   `CENTRAL_TOKEN_USERNAME` and `CENTRAL_TOKEN_PASSWORD`. Maven Central validates the bundle and holds it.
+4. The owner publishes the held deployment in the Central Portal. Nothing else publishes it.
+5. A change sets `version` to the next snapshot, and the README's coordinates name the version released.
+
+## Conventions
+
+- Java 21, and no runtime dependency; JUnit (Jupiter) for tests only.
+- **A comment says why, never what.** The code says what it does and a test's name says what must hold. A comment
+  earns its place with the invariant a reader would break or the reason the obvious alternative is wrong. Present
+  tense, current contract: no dates, no "used to", no "no longer". An edit deletes the comments it makes untrue.
+- Public API (the exported package) is the one place a comment says what: what a caller may pass and what comes back.
+- A behaviour is pinned by a test that asserts results exactly, and a fix's test is shown to fail without the fix.
+- A test holds on every supported Java: it names no constant newer than Java 21, and where an answer is the JDK's
+  version's it states the answer for each (`UnicodeTest.theRuntimeIsTheJdksVersion`).
+- Lines are at most 125 characters, comments and code.
+- Every jar carries `LICENSE`, `NOTICE` and the Unicode License as `META-INF/LICENSE-unicode.txt`, which is the
+  `license.txt` beside the data files: the tables are derived from them.
+
+## Invariants
 
 - Every answer is the running JDK's Unicode version's, which `Unicode.runtime()` detects (`VersionDetectionTest`),
   unless the caller forces a `Unicode`, and that changes three tables, UTS #39's two and Script_Extensions, and the
@@ -17,7 +83,7 @@ work is in this directory's `BACKLOG.md`, not the root one.
   changes only at new code points is carried at the newest and read only where the JDK assigns. A data file is
   carried for a version only where what is read from it changes, for a character that already existed, against the
   next copy carried, so a test reads the oldest copy at or after the JDK's version. `UcdTablesTest` holds each table
-  to its files, and `:ltr8-unicode:generateUnicodeTables` writes them all.
+  to its files, and `./gradlew generateUnicodeTables` writes them all.
 - A generated table is a whole file in `io.ltr8.unicode.identifier.data`, which is not exported; the generator edits no
   hand-written file. The class path does not hide that package, so no public member there exposes an array or a
   mutable collection: what crosses to `io.ltr8.unicode.identifier` is a lookup, which may answer an immutable set per code
