@@ -60,6 +60,10 @@ class IdentifierProfileTest {
         return List.of(violation.rule(), violation.index(), violation.codePoint());
     }
 
+    private static List<List<Object>> places(IdentifierProfile.Builder builder) {
+        return builder.incoherence().stream().map(IdentifierProfileTest::where).toList();
+    }
+
     private static List<String> messages(List<Violation> violations) {
         return violations.stream().map(Violation::message).toList();
     }
@@ -288,6 +292,37 @@ class IdentifierProfileTest {
         assertEquals(List.of(), builder(Base.NONE, Base.XID, "a", "", "", "", Normalization.NFC).incoherence());
     }
 
+    /** The exclusions take every member of the base, and Continue's members do not make a Start. */
+    @Test
+    void aBaseWhoseEveryMemberIsExcludedLeavesAnEmptyStartSet() {
+        String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        List<List<Object>> empty = List.of(List.of(Rule.EMPTY_START_SET, -1, -1));
+        assertEquals(empty, places(builder(Base.ASCII, Base.ASCII, "", "", "", letters, Normalization.NFC)));
+        assertEquals(empty, places(builder(Base.ASCII, Base.XID, "a", "", "", letters, Normalization.NFC)));
+        assertThrows(IllegalArgumentException.class,
+                () -> builder(Base.ASCII, Base.ASCII, "", "", "", letters, Normalization.NFC).build());
+        StringBuilder everyStart = new StringBuilder();
+        for (int cp = 0; cp <= Character.MAX_CODE_POINT; cp++) {
+            if (Unicode.isIdStart(cp)) {
+                everyStart.appendCodePoint(cp);
+            }
+        }
+        assertEquals(empty, places(builder(Base.XID, Base.XID, "", "", "", everyStart.toString(), Normalization.NFC)));
+        assertEquals(empty, places(builder(Base.ID, Base.XID, "", "", "", everyStart.toString(), Normalization.NFC)));
+    }
+
+    /** One member the exclusions leave, or one addition they do not reach, is a Start set. */
+    @Test
+    void aBaseWithAMemberLeftOrAnAdditionKeptHasAStartSet() {
+        String allButZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxy";
+        String letters = allButZ + "z";
+        IdentifierProfile z = builder(Base.ASCII, Base.ASCII, "", "", "", allButZ, Normalization.NFC).build();
+        assertTrue(z.violation("z").isEmpty());
+        assertEquals(Rule.NOT_START_CHARACTER, z.violation("a").orElseThrow().rule());
+        IdentifierProfile underscore = builder(Base.ASCII, Base.ASCII, "_", "", "", letters, Normalization.NFC).build();
+        assertTrue(underscore.violation("_1").isEmpty());
+    }
+
     @Test
     void aMedialThatIsAlsoContinueIsIncoherent() {
         assertEquals(List.of("U+002D is medial and also Start or Continue"),
@@ -351,6 +386,23 @@ class IdentifierProfileTest {
     }
 
     /**
+     * U+2E2F VERTICAL TILDE is Pattern_Syntax and so in no identifier property, though the JDK's identifier start and
+     * part hold it: no base admits it, the one that reads the JDK's sets included.
+     */
+    @Test
+    void noBaseAdmitsTheCharacterTheJdkAddsToTheProperty() {
+        assertTrue(Character.isUnicodeIdentifierStart(0x2E2F) && Character.isUnicodeIdentifierPart(0x2E2F),
+                "this JDK no longer adds U+2E2F, and Xid need not subtract it");
+        assertFalse(Unicode.isIdStart(0x2E2F));
+        assertFalse(Unicode.isIdContinue(0x2E2F));
+        assertFalse(Unicode.isXidStart(0x2E2F));
+        assertFalse(Unicode.isXidContinue(0x2E2F));
+        IdentifierProfile id = profile(Base.ID, Base.ID, "", "", "", "", Normalization.NFC);
+        assertEquals(Rule.NOT_START_CHARACTER, id.violation("\u2E2F").orElseThrow().rule());
+        assertEquals(Rule.NOT_IDENTIFIER_CHARACTER, id.violation("a\u2E2F").orElseThrow().rule());
+    }
+
+    /**
      * ID contains XID, and differs from it by exactly the characters {@link Xid}'s exclusion tables name: the two
      * bases agree everywhere else, over every code point.
      */
@@ -370,7 +422,7 @@ class IdentifierProfileTest {
                 continueOnly++;
             }
         }
-        assertEquals(24, startOnly);
-        assertEquals(20, continueOnly);
+        assertEquals(23, startOnly);
+        assertEquals(19, continueOnly);
     }
 }

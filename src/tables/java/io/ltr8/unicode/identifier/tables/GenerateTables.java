@@ -55,13 +55,6 @@ import java.util.stream.Stream;
  */
 public final class GenerateTables {
 
-    /**
-     * U+2E2F VERTICAL TILDE. {@link Character#isUnicodeIdentifierStart} and {@code Part} are documented as
-     * {@code ID_Start} and {@code ID_Continue} plus this one character, kept for compatibility though it is
-     * Pattern_Syntax, so {@code Xid}, which subtracts its two lists from the JDK's sets, must subtract it as well.
-     */
-    private static final int JDK_IDENTIFIER_EXTRA = 0x2E2F;
-
     /** A class-file string constant is at most 65,535 bytes; the table is ASCII, so a byte is a character. */
     private static final int CHUNK = 60_000;
 
@@ -89,17 +82,13 @@ public final class GenerateTables {
 
         UcdFile core = UcdFile.read(ucd.resolve("DerivedCoreProperties.txt"));
         BitSet notXidStart = difference(core.where(1, "ID_Start"), core.where(1, "XID_Start"));
-        notXidStart.set(JDK_IDENTIFIER_EXTRA);
         BitSet notXidContinue = difference(core.where(1, "ID_Continue"), core.where(1, "XID_Continue"));
-        notXidContinue.set(JDK_IDENTIFIER_EXTRA);
         List<String> coreBody = new ArrayList<>();
         coreBody.addAll(rangeTable("{@code ID_Start \\ XID_Start}, the characters XID drops because their NFKC form "
-                + "is not itself an identifier, and U+2E2F, which {@link Character#isUnicodeIdentifierStart} adds to "
-                + "{@code ID_Start}.", "public", "NOT_XID_START", ranges(notXidStart)));
+                + "is not itself an identifier.", "public", "NOT_XID_START", ranges(notXidStart)));
         coreBody.add("");
-        coreBody.addAll(rangeTable("{@code ID_Continue \\ XID_Continue}, and U+2E2F, which "
-                + "{@link Character#isUnicodeIdentifierPart} adds to {@code ID_Continue}.", "public",
-                "NOT_XID_CONTINUE", ranges(notXidContinue)));
+        coreBody.addAll(rangeTable("{@code ID_Continue \\ XID_Continue}.", "public", "NOT_XID_CONTINUE",
+                ranges(notXidContinue)));
         coreBody.add("");
         coreBody.addAll(rangeTable("{@code Default_Ignorable_Code_Point}.", "public", "DEFAULT_IGNORABLE",
                 ranges(core.where(1, "Default_Ignorable_Code_Point"))));

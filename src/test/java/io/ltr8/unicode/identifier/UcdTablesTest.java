@@ -59,20 +59,32 @@ class UcdTablesTest {
 
     private static final String NEWEST = "18.0.0";
 
-    /**
-     * U+2E2F VERTICAL TILDE, in both {@link CoreProperties#NOT_XID_START} and {@link CoreProperties#NOT_XID_CONTINUE}
-     * and in neither {@code ID_Start \ XID_Start} nor
-     * {@code ID_Continue \ XID_Continue}: {@link Character#isUnicodeIdentifierStart} and {@code Part} are
-     * documented as the properties plus this one character, and the lists are what {@link Xid} subtracts from them.
-     */
-    private static final int JDK_IDENTIFIER_EXTRA = 0x2E2F;
-
     @Test
     void xidStartIsTheProperty() throws IOException {
         String version = runtimeCopy("DerivedCoreProperties.txt");
         assertSameAssigned("XID_Start " + version, file(version, "DerivedCoreProperties.txt").where(1, "XID_Start"),
                 Unicode::isXidStart);
         assertNoneUnassigned("XID_Start", Unicode::isXidStart);
+    }
+
+    /** {@link Character#isUnicodeIdentifierStart} is the property and U+2E2F, which is in no copy of the file. */
+    @Test
+    void idStartIsTheProperty() throws IOException {
+        String version = runtimeCopy("DerivedCoreProperties.txt");
+        assertSameAssigned("ID_Start " + version, file(version, "DerivedCoreProperties.txt").where(1, "ID_Start"),
+                Unicode::isIdStart);
+        assertNoneUnassigned("ID_Start", Unicode::isIdStart);
+    }
+
+    @Test
+    void idContinueIsTheProperty() throws IOException {
+        String version = runtimeCopy("DerivedCoreProperties.txt");
+        BitSet expected = file(version, "DerivedCoreProperties.txt").where(1, "ID_Continue");
+        // 15.0's file lacks the joiners, members from 15.1, and they are answered as members on every JDK.
+        expected.set(Unicode.ZWNJ);
+        expected.set(Unicode.ZWJ);
+        assertSameAssigned("ID_Continue " + version, expected, Unicode::isIdContinue);
+        assertNoneUnassigned("ID_Continue", Unicode::isIdContinue);
     }
 
     @Test
@@ -91,12 +103,9 @@ class UcdTablesTest {
     void constantListsHoldInEveryVersion(String version) throws IOException {
         UcdFile core = file(version, "DerivedCoreProperties.txt");
         BitSet notXidStart = difference(core.where(1, "ID_Start"), core.where(1, "XID_Start"));
-        notXidStart.set(JDK_IDENTIFIER_EXTRA);
-        assertSameSet("ID_Start \\ XID_Start, and U+2E2F, " + version, notXidStart,
-                CoreProperties.NOT_XID_START::contains);
+        assertSameSet("ID_Start \\ XID_Start, " + version, notXidStart, CoreProperties.NOT_XID_START::contains);
         BitSet notXidContinue = difference(core.where(1, "ID_Continue"), core.where(1, "XID_Continue"));
-        notXidContinue.set(JDK_IDENTIFIER_EXTRA);
-        assertSameSet("ID_Continue \\ XID_Continue, and U+2E2F, " + version, notXidContinue,
+        assertSameSet("ID_Continue \\ XID_Continue, " + version, notXidContinue,
                 CoreProperties.NOT_XID_CONTINUE::contains);
         assertSameSet("Default_Ignorable_Code_Point " + version, core.where(1, "Default_Ignorable_Code_Point"),
                 Unicode::isDefaultIgnorable);

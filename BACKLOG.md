@@ -7,20 +7,9 @@ comes out entirely, and a won't-do is not an entry.
 
 - [ ] **Nothing is on Maven Central.** The build makes the signed bundle of a release and a script uploads it
   (`CLAUDE.md`, Releasing), as `ltr8-iregex`'s do, and this library's have not met Maven Central. The first release,
-  1.0.0 of `io.ltr8:ltr8-unicode-identifier`, waits on the repository the POM names,
-  `ltr8-io/ltr8-unicode-identifier-java`, with its CI green on Java 21 and the latest, on the entries below, and on
-  its owner's word. The artifact's name is permanent from that release.
-
-## Before the first release
-
-- [ ] **A Start set emptied by `exclude` still builds.** `Builder.incoherence()` reports an empty Start set only for
-  base `NONE` with nothing added, so `startBase(NONE).startAdd("a").exclude("a")` builds a profile that admits no
-  identifier, and so does a base whose every member is excluded where that can be decided. Report the first as
-  `EMPTY_START_SET`: the additions less the exclusions are empty.
-- [ ] **`Unicode.isIdStart` and `isIdContinue` admit U+2E2F VERTICAL TILDE.** It is Pattern_Syntax, so it is in
-  neither `ID_Start` nor `ID_Continue` (16.0, and 15.1 and 17.0 alike); the JDK documents its own Start as
-  `ID_Start + U+2E2F`, kept for compatibility, and both methods return the JDK's answer while `Xid`'s Javadoc says
-  "exactly". `IdentifierProfile.Base.ID` inherits it. Subtract U+2E2F from both, with a test.
+  1.0.0 of `io.ltr8:ltr8-unicode-identifier`, waits on its owner's word, and the artifact's name is permanent from
+  it. The repository the POM names, `ltr8-io/ltr8-unicode-identifier-java`, is private, and the release gives its
+  address to every reader of the POM.
 
 ## At any time
 
