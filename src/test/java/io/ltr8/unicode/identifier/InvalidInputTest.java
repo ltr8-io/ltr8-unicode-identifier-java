@@ -61,7 +61,7 @@ class InvalidInputTest {
             Integer.MAX_VALUE};
 
     /** {@code ketab-ha}, Persian for "books": ZWNJ at index 4 breaks the cursive connection, as UTS #39 permits. */
-    private static final String PERSIAN = "کتاب‌ها";
+    private static final String PERSIAN = "\u06A9\u062A\u0627\u0628\u200C\u0647\u0627";
 
     private static Arguments call(String method, Executable call) {
         return Arguments.of(method, call);
@@ -78,6 +78,7 @@ class InvalidInputTest {
         Stream<Arguments> calls = Stream.of(
                 call("Unicode.ofVersion", () -> Unicode.ofVersion(null)),
                 call("Unicode.nfc", () -> Unicode.nfc(null)),
+                call("Unicode.nfkc", () -> Unicode.nfkc(null)),
                 call("Unicode.nfkcCasefold", () -> Unicode.nfkcCasefold(null)),
                 call("Unicode.joinerPermitted", () -> Unicode.joinerPermitted(null, 0)),
                 call("Unicode.skeleton", () -> UNICODE.skeleton(null)),
@@ -95,6 +96,7 @@ class InvalidInputTest {
                 call("Unicode.restrictedCharacter, profile", () -> UNICODE.restrictedCharacter("a", null)),
                 call("UnicodeVersion.of", () -> UnicodeVersion.of(null)),
                 call("IdentifierProfile.violation", () -> PROFILE.violation(null)),
+                call("IdentifierProfile.identifierEnd", () -> PROFILE.identifierEnd(null, 0)),
                 call("IdentifierProfile.Builder.base", () -> Unicode.identifierProfile().base(null)),
                 call("IdentifierProfile.Builder.startBase", () -> Unicode.identifierProfile().startBase(null)),
                 call("IdentifierProfile.Builder.continueBase", () -> Unicode.identifierProfile().continueBase(null)),
@@ -105,6 +107,7 @@ class InvalidInputTest {
                 call("IdentifierProfile.Builder.normalization",
                         () -> Unicode.identifierProfile().normalization(null)),
                 call("ConfusableScope.add", () -> UNICODE.confusableScope().add(null)),
+                call("ConfusableScope.lookAlike", () -> UNICODE.confusableScope().lookAlike(null)),
                 call("ConfusableScope.Collision, first", () -> new Collision(null, "a")),
                 call("ConfusableScope.Collision, second", () -> new Collision("a", null)),
                 call("Unicode.scripts", () -> UNICODE.scripts(null, 0, 0)),
@@ -167,6 +170,8 @@ class InvalidInputTest {
         ConfusableScope scope = UNICODE.confusableScope();
         scope.add("payment");
         assertThrows(NullPointerException.class, () -> scope.add(null));
+        assertThrows(NullPointerException.class, () -> scope.lookAlike(null));
+        assertEquals(1, scope.size());
         assertEquals(Optional.of(new Collision("payment", "payrnent")), scope.add("payrnent"));
     }
 
@@ -207,15 +212,19 @@ class InvalidInputTest {
     @Test
     void emptyTextHasAnAnswer() {
         assertEquals("", Unicode.nfc(""));
+        assertEquals("", Unicode.nfkc(""));
         assertEquals("", Unicode.nfkcCasefold(""));
         assertEquals("", UNICODE.skeleton(""));
+        assertEquals(0, PROFILE.identifierEnd("", 0));
         assertEquals(Optional.empty(), UNICODE.restrictedCharacter("", PROFILE));
         assertEquals(Optional.empty(), UNICODE.firstCollision(List.of()));
         assertEquals(Optional.empty(), UNICODE.firstCollision(List.of("")));
         assertEquals(Optional.empty(), UNICODE.firstCollision(List.of("", "")));
         ConfusableScope scope = UNICODE.confusableScope();
+        assertEquals(Optional.empty(), scope.lookAlike(""));
         assertEquals(Optional.empty(), scope.add(""));
         assertEquals(Optional.empty(), scope.add(""));
+        assertEquals(1, scope.size());
         assertEquals(PROFILE, Unicode.identifierProfile().startAdd("").continueAdd("").medial("").exclude("").build());
         for (Normalization form : Normalization.values()) {
             assertEquals("", form.apply(""), form.toString());
@@ -243,11 +252,14 @@ class InvalidInputTest {
     }
 
     static Stream<Arguments> indicesOutOfBounds() {
-        String text = "a‌b";
+        String text = "a\u200Cb";
         Stream<Arguments> indices = Stream.of(-1, text.length(), Integer.MIN_VALUE, Integer.MAX_VALUE)
                 .map(index -> call("Unicode.joinerPermitted at " + index, () -> Unicode.joinerPermitted(text, index)));
         Stream<Arguments> empty = Stream.of(
                 call("Unicode.joinerPermitted on empty text", () -> Unicode.joinerPermitted("", 0)));
+        Stream<Arguments> ends = Stream.of(-1, text.length() + 1, Integer.MIN_VALUE, Integer.MAX_VALUE)
+                .map(from -> call("IdentifierProfile.identifierEnd from " + from,
+                        () -> PROFILE.identifierEnd(text, from)));
         int[][] ranges = {{-1, 1}, {0, text.length() + 1}, {2, 1}, {text.length() + 1, text.length() + 1}};
         Stream<Arguments> levels = Arrays.stream(ranges).flatMap(range -> Stream.concat(
                 Stream.of(call("Unicode.scripts [" + range[0] + ", " + range[1] + ")",
@@ -257,7 +269,7 @@ class InvalidInputTest {
                 Arrays.stream(RestrictionLevel.values()).map(level -> call(
                         "Unicode.admits at " + level + " [" + range[0] + ", " + range[1] + ")",
                         () -> UNICODE.admits(level, text, range[0], range[1], List.of())))));
-        return Stream.of(indices, empty, levels).flatMap(s -> s);
+        return Stream.of(indices, empty, ends, levels).flatMap(s -> s);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -276,8 +288,8 @@ class InvalidInputTest {
         }
         assertFalse(Unicode.joinerPermitted("abc", 1));
         // Index 2 is the low surrogate of U+1F600.
-        assertFalse(Unicode.joinerPermitted("a😀", 1));
-        assertFalse(Unicode.joinerPermitted("a😀", 2));
+        assertFalse(Unicode.joinerPermitted("a\uD83D\uDE00", 1));
+        assertFalse(Unicode.joinerPermitted("a\uD83D\uDE00", 2));
     }
 
     /**
@@ -286,9 +298,9 @@ class InvalidInputTest {
      */
     @Test
     void textNotInNfcGetsAnAnswerAndNoException() {
-        List<String> texts = List.of("é‌x", "á̖‍", "가‌가",
-                "क्‌ष̖́", "ĺ·l", "͵ά", "\uDC00‌\uD800",
-                "・́ア", "٠۰́", "‌", "‍́");
+        List<String> texts = List.of("e\u0301\u200Cx", "a\u0301\u0316\u200D", "\u1100\u1161\u200C\u1100\u1161",
+                "\u0915\u094D\u200C\u0937\u0301\u0316", "l\u0301\u00B7l", "\u0375\u03B1\u0301", "\uDC00\u200C\uD800",
+                "\u30FB\u0301\u30A2", "\u0660\u06F0\u0301", "\u200C", "\u200D\u0301");
         for (String text : texts) {
             for (int i = 0; i < text.length(); i++) {
                 int index = i;

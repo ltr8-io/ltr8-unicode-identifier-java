@@ -66,6 +66,8 @@ public final class Unicode {
     private static final AtomicReferenceArray<Unicode> INSTANCES =
             new AtomicReferenceArray<>(UnicodeVersion.values().length);
 
+    private static final UnicodeVersion NEWEST = UnicodeVersion.values()[UnicodeVersion.values().length - 1];
+
     private final UnicodeVersion version;
     private final RangeTable allowed;
     private final ConfusableTable confusables;
@@ -110,11 +112,28 @@ public final class Unicode {
     }
 
     /**
+     * The newest version this library carries, forced as {@link #ofVersion} forces one: the same tables and rules
+     * on every Java, which change with a release of this library and not with the JDK. It is newer than most JDKs'
+     * own, and a character the JDK does not assign is judged as {@link #ofVersion} says.
+     */
+    public static Unicode latest() {
+        return ofVersion(NEWEST);
+    }
+
+    /**
      * {@code text} in Normalization Form C (UAX #15): {@code text} itself when it already is, which costs no
      * allocation for text with no character at or above U+0300.
      */
     public static String nfc(String text) {
         return Nfc.of(text);
+    }
+
+    /**
+     * {@code text} in Normalization Form KC (UAX #15), its compatibility variants folded to their ordinary forms:
+     * {@code text} itself when it already is.
+     */
+    public static String nfkc(String text) {
+        return Normalization.NFKC.apply(text);
     }
 
     /**

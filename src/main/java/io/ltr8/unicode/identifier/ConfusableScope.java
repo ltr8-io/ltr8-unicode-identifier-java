@@ -64,6 +64,23 @@ public final class ConfusableScope {
     }
 
     /**
+     * The earlier name {@code name} reads alike with, or empty: what {@link #add} would report of it, the scope
+     * left as it was. A name equal to one already added has no look-alike in itself.
+     */
+    public Optional<String> lookAlike(String name) {
+        String previous = bySkeleton.get(unicode.skeleton(name));
+        return previous == null || previous.equals(name) ? Optional.empty() : Optional.of(previous);
+    }
+
+    /**
+     * How many names the scope holds for a later one to be judged against: each name added that read alike with
+     * none before it, a repeat counted once. A name {@link #add} reported is not held.
+     */
+    public int size() {
+        return bySkeleton.size();
+    }
+
+    /**
      * {@link Unicode#firstCollision}. <b>A small scope is compared pairwise.</b> The common scope is one record's
      * field names, a handful, checked once per record read -- and a skeleton is free for a name that maps nothing,
      * which is most of them, so a map built per record was nearly the whole cost of the rule. Pairwise, a record

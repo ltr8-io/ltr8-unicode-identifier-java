@@ -18,6 +18,9 @@ package io.ltr8.unicode.identifier;
 import org.junit.jupiter.api.Test;
 
 import java.lang.management.ManagementFactory;
+import java.util.List;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -108,6 +111,23 @@ class NormalizationTest {
         assertTrue(Normalization.NFC.isNormalized("\u03B1\u03B2\u03B3"));
         assertFalse(Normalization.NFC.isNormalized("cafe\u0301"));
         assertTrue(Normalization.NFC.isNormalized(""));
+    }
+
+    @Test
+    void aFormIsAFunctionOverText() {
+        assertEquals(List.of("strasse", "file"),
+                Stream.of("Stra\u00DFe", "\uFB01le").map(Normalization.NFKC_CASEFOLD).toList());
+        UnaryOperator<String> lowercase = Normalization.ASCII_CASEFOLD;
+        assertEquals("content-type", lowercase.apply("Content-Type"));
+    }
+
+    /** {@link Unicode#nfkc} is the form {@link Normalization#NFKC}: the fi ligature and a full-width letter fold. */
+    @Test
+    void nfkcAsAStaticCallIsTheForm() {
+        assertEquals("file", Unicode.nfkc("\uFB01le"));
+        assertEquals("Caf\u00E9", Unicode.nfkc("\uFF23afe\u0301"));
+        String name = "Caf\u00E9";
+        assertSame(name, Unicode.nfkc(name));
     }
 
     @Test

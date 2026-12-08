@@ -70,13 +70,14 @@ identifier in NFC. A caller states what differs: `startBase`, `continueBase` or 
 or `NONE`); `startAdd`, `continueAdd`, `medial` and `exclude`, each adding the code points of a string to its set; and
 `normalization`. `build()` refuses a profile that would admit nothing or admit ambiguously, with an
 `IllegalArgumentException`, and the builder's `incoherence()` lists why without throwing. The profile answers with the
-same names. `violation(text)` returns the `Violation` or empty. `isStart(cp)`, `isContinue(cp)` and `isMedial(cp)` are
-its character classes, for a tokenizer that scans for where a name ends, and `isIdentifierCharacter(cp)` their union;
-they leave the form, the joiner contexts and where a medial may stand to `violation`. `adds(cp)` says whether a code
-point is one of the profile's own additions. `Unicode.isXidStart`,
+same names. `violation(text)` returns the `Violation` or empty. `identifierEnd(text, from)` is where the name that
+starts at an index ends, for a tokenizer, or that index where none starts; it judges the shape alone, and `violation`
+the form and the joiner contexts of the name found. `isStart(cp)`, `isContinue(cp)` and `isMedial(cp)` are the
+profile's character classes and `isIdentifierCharacter(cp)` their union, which leave where a medial may stand to the
+other two. `adds(cp)` says whether a code point is one of the profile's own additions. `Unicode.isXidStart`,
 `Unicode.isXidContinue`, `Unicode.isIdStart` and `Unicode.isIdContinue` are the bare properties, and
-`Unicode.joinerPermitted(text, index)` is UTS #39 §3.1.1.1's rule for the `Unicode.ZWNJ` or `Unicode.ZWJ` at an
-index, which every profile applies.
+`Unicode.joinerPermitted(text, index)` is UTS #39 §3.1.1.1's rule for the `Unicode.ZWNJ` or `Unicode.ZWJ` at an index,
+which every profile applies.
 
 ```java
 import io.ltr8.unicode.identifier.IdentifierProfile.Base;
@@ -107,8 +108,10 @@ Unicode.isVirama('\u094D');              // true: DEVANAGARI SIGN VIRAMA
 ```
 
 **Which form do I compare in?** `Normalization` is `NONE`, `NFC`, `NFD`, `NFKC`, `NFKD`, `NFKC_CASEFOLD` or
-`ASCII_CASEFOLD`. `apply(text)` puts text into the form and `isNormalized(text)` says whether it already is.
-`Unicode.nfc` and `Unicode.nfkcCasefold` are the same forms as static calls.
+`ASCII_CASEFOLD`. `apply(text)` puts text into the form and `isNormalized(text)` says whether it already is. A form
+is a `UnaryOperator<String>`, so it stands where a function over text is wanted, as in
+`names.map(Normalization.NFKC_CASEFOLD)`. `Unicode.nfc`, `Unicode.nfkc` and `Unicode.nfkcCasefold` are the same
+forms as static calls.
 
 ```java
 Normalization.NFKC.apply("\uFB01le");                // "file", from the fi ligature
@@ -117,13 +120,14 @@ Normalization.ASCII_CASEFOLD.apply("Content-Type");  // "content-type"
 Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining acute
 ```
 
-**Does this name read like another?** `unicode.skeleton(text)` is UTS #39's skeleton: two strings are
-confusable exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a
-string never being confusable with itself, `unicode.firstCollision(names)` checks a whole set, and a
-`ConfusableScope` takes names one at a time. A skeleton folds no case, so `PayPal` and `paypal` are not confusable:
+**Does this name read like another?** `unicode.skeleton(text)` is UTS #39's skeleton: two strings are confusable
+exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a string never
+being confusable with itself, `unicode.firstCollision(names)` checks a whole set, and a `ConfusableScope` takes names
+one at a time: `add(name)` reports the earlier name it reads alike with, `lookAlike(name)` asks the same and adds
+nothing, and `size()` counts the names held. A skeleton folds no case, so `PayPal` and `paypal` are not confusable:
 fold names compared without regard to case first, with `NFKC_CASEFOLD`. From Unicode 15.1 a skeleton leaves out the
-characters that render as nothing, as UTS #39 does from that version, so a soft hyphen or a joiner inside a name
-does not tell it from the name without one.
+characters that render as nothing, as UTS #39 does from that version, so a soft hyphen or a joiner inside a name does
+not tell it from the name without one.
 
 ```java
 ConfusableScope keys = Unicode.runtime().confusableScope();
@@ -235,7 +239,8 @@ JDK's, and the answer is neither version's own:
   refuse it.
 
 For the same answer on every Java, force a version no newer than the oldest Java's and admit only the characters
-that version allows: each of them is assigned on every one of those Javas.
+that version allows: each of them is assigned on every one of those Javas. `Unicode.latest()` forces the newest
+version carried, 18.0, which is the same tables on every Java and is newer than every released Java's own.
 
 ## What it implements
 

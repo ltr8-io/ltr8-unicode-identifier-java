@@ -17,15 +17,17 @@ package io.ltr8.unicode.identifier;
 
 import java.text.Normalizer;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /**
  * A text form a string is put into before it is judged or compared: the four normalization forms of UAX #15, the
  * {@code NFKC_Casefold} mapping, ASCII case folding, or none. {@link #apply} puts text into the form and
  * {@link #isNormalized} tests whether it already is. Every form's {@code apply} returns the input itself when it
  * is, so a caller that normalises before each comparison keeps the one string, and can tell by identity that
- * nothing changed.
+ * nothing changed. A form is a function over text and stands wherever one is wanted, as in
+ * {@code names.map(Normalization.NFKC_CASEFOLD)}.
  */
-public enum Normalization {
+public enum Normalization implements UnaryOperator<String> {
     /** No form: text is left as written, and every text is in it. */
     NONE,
     /** NFC: canonical composition, so a precomposed and a decomposed spelling are one text. */
@@ -51,6 +53,7 @@ public enum Normalization {
     ASCII_CASEFOLD;
 
     /** {@code text} in this form: {@code text} itself, the same instance, when it already is. */
+    @Override
     public String apply(String text) {
         Objects.requireNonNull(text, "text");
         return switch (this) {

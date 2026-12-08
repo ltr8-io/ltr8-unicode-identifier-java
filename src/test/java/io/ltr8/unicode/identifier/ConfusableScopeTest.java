@@ -37,7 +37,7 @@ class ConfusableScopeTest {
     private static final Unicode UNICODE = Unicode.ofVersion(UnicodeVersion.V16_0);
 
     /** Latin {@code pass}'s all-Cyrillic look-alike: U+0440 U+0430 U+0455 U+0455. */
-    private static final String CYRILLIC_PASS = "раѕѕ";
+    private static final String CYRILLIC_PASS = "\u0440\u0430\u0455\u0455";
 
     /** {@code names} after enough distinct filler to take the {@link ConfusableScope} path. */
     private static List<String> large(String... names) {
@@ -51,6 +51,26 @@ class ConfusableScopeTest {
 
     private static Optional<ConfusableScope.Collision> small(String... names) {
         return UNICODE.firstCollision(List.of(names));
+    }
+
+    /** A scope is asked what {@code add} would report and is left as it was, a name it reported not being held. */
+    @Test
+    void aScopeIsAskedWithoutBeingAddedTo() {
+        ConfusableScope scope = UNICODE.confusableScope();
+        assertEquals(0, scope.size());
+        assertEquals(Optional.empty(), scope.lookAlike("pass"));
+        assertEquals(0, scope.size());
+        assertEquals(Optional.empty(), scope.add("pass"));
+        assertEquals(Optional.of("pass"), scope.lookAlike(CYRILLIC_PASS));
+        assertEquals(Optional.empty(), scope.lookAlike("pass"));
+        assertEquals(Optional.empty(), scope.lookAlike("word"));
+        assertEquals(1, scope.size());
+        assertEquals(Optional.of(new ConfusableScope.Collision("pass", CYRILLIC_PASS)), scope.add(CYRILLIC_PASS));
+        assertEquals(Optional.empty(), scope.add("pass"));
+        assertEquals(1, scope.size());
+        assertEquals(Optional.empty(), scope.add("word"));
+        assertEquals(2, scope.size());
+        assertEquals(Optional.of("pass"), scope.lookAlike(CYRILLIC_PASS));
     }
 
     @Test
