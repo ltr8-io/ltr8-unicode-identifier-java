@@ -266,7 +266,7 @@ public final class IdentifierProfile {
 
     private List<Violation> problems() {
         List<Violation> problems = new ArrayList<>();
-        if (startBase == Base.NONE && Arrays.stream(startAdd).allMatch(cp -> contains(exclude, cp))) {
+        if (startIsEmpty()) {
             problems.add(new Violation(Violation.Rule.EMPTY_START_SET, -1, -1,
                     "the Start set is empty, so no text is an identifier"));
         }
@@ -284,6 +284,30 @@ public final class IdentifierProfile {
             }
         }
         return List.copyOf(problems);
+    }
+
+    /**
+     * Whether no code point is Start, the exclusions having taken every addition and every member of the base. A
+     * base that keeps a member answers at the first one, which for a property is among the ASCII letters, so only
+     * a profile that excludes them looks further.
+     */
+    private boolean startIsEmpty() {
+        for (int cp : startAdd) {
+            if (!contains(exclude, cp)) {
+                return false;
+            }
+        }
+        int end = switch (startBase) {
+            case NONE -> 0;
+            case ASCII -> 0x80;
+            case XID, ID -> Character.MAX_CODE_POINT + 1;
+        };
+        for (int cp = 0; cp < end; cp++) {
+            if (isStart(cp)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

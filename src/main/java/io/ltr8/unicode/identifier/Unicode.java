@@ -140,15 +140,18 @@ public final class Unicode {
         return Xid.isContinue(codePoint);
     }
 
-    /** Whether {@code codePoint} is {@code ID_Start} (UAX #31), as {@link Character#isUnicodeIdentifierStart} has it. */
+    /**
+     * Whether {@code codePoint} is {@code ID_Start} (UAX #31): {@link Character#isUnicodeIdentifierStart} less
+     * U+2E2F VERTICAL TILDE, which the JDK keeps for compatibility and the property does not hold.
+     */
     public static boolean isIdStart(int codePoint) {
         return Xid.isIdStart(codePoint);
     }
 
     /**
      * Whether {@code codePoint} is {@code ID_Continue} (UAX #31): {@link Character#isUnicodeIdentifierPart} less
-     * the format characters and controls it adds, U+200C and U+200D kept, on every JDK as {@link #isXidContinue}
-     * states.
+     * the format characters and controls it adds and U+2E2F VERTICAL TILDE, U+200C and U+200D kept, on every JDK
+     * as {@link #isXidContinue} states.
      */
     public static boolean isIdContinue(int codePoint) {
         return Xid.isIdContinue(codePoint);
