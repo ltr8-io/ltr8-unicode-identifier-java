@@ -61,7 +61,19 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 - Java 21 or later.
 - JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
 - No dependencies.
-- Maven coordinates `io.ltr8:ltr8-unicode-identifier`. No version is published yet; see [Building](#building).
+- Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.0.0`, on Maven Central:
+
+  ```kotlin
+  implementation("io.ltr8:ltr8-unicode-identifier:1.0.0")
+  ```
+
+  ```xml
+  <dependency>
+      <groupId>io.ltr8</groupId>
+      <artifactId>ltr8-unicode-identifier</artifactId>
+      <version>1.0.0</version>
+  </dependency>
+  ```
 
 ## A tour by task
 
@@ -268,7 +280,7 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 
 ```
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.0 in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.1-SNAPSHOT in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
 
