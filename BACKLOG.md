@@ -1,29 +1,17 @@
-# Backlog — ltr8-unicode
+# Backlog — ltr8-unicode-identifier
 
-Outstanding work on the Unicode module and nothing else: every entry is something someone could pick up. An item
-that ships comes out entirely, and a won't-do is not an entry.
+Outstanding work on the library and nothing else: every entry is something someone could pick up. An item that ships
+comes out entirely, and a won't-do is not an entry.
 
-## The move
+## The first release
 
-- [ ] **The module becomes the library `io.ltr8:ltr8-unicode`, as `ltr8-iregex` did.** Its history is carried into
-  the new repository, and it is published before anything here changes. Two things differ from `ltr8-iregex`.
-  `tson-base` takes it as `api` and `requires transitive`, so its types are in TSON's own public signatures and a
-  consumer of TSON meets the library's version. `ltr8-net` depends on it, so `ltr8-net` takes the published
-  artifact here and moves after it. The root `CLAUDE.md`'s hard constraint, its module table and
-  `design/modules.md` then name a second library.
-- [ ] **The library is tested on one Java, and four of its tests assume Java 25.** Once it is a repository of its own,
-  compile for Java 21 and run the tests on Java 21 and on the latest Java, as `ltr8-iregex` does; here the build is
-  Java 25's. Main sources compile with `--release 21`; test sources do not, `UnicodeTest` naming
-  `UnicodeScript.TULU_TIGALARI`, a constant of Java 24. `UnicodeTest.theRuntimeIsTheJdksVersion` expects 16.0 on every
-  Java, and `UnicodeTest.aScriptTheJdkCannotNameIsDropped` fails on the Java 28 early-access build, which names
-  Proto-Cuneiform. With `UnicodeTest` left out, Java 21 fails one test,
-  `RestrictionLevelTest.aForcedVersionJudgesByItsOwnScriptExtensions`, which needs a JDK whose Script knows
-  Tulu-Tigalari, Java 24 or later. Java 23 and 26 passed every test before `RestrictionLevelTest` existed and have not
-  run since. Not yet checked: Javadoc under JDK 21. The runs used a Gradle init script and edited no build file:
-  `options.release = 21` on `ltr8-unicode`'s compile tasks, and each test task's `javaLauncher` set to the JDK under
-  test.
+- [ ] **Nothing is on Maven Central.** The build makes the signed bundle of a release and a script uploads it
+  (`CLAUDE.md`, Releasing), as `ltr8-iregex`'s do, and this library's have not met Maven Central. The first release,
+  1.0.0 of `io.ltr8:ltr8-unicode-identifier`, waits on the repository the POM names,
+  `ltr8-io/ltr8-unicode-identifier-java`, with its CI green on Java 21 and the latest, on the entries below, and on
+  its owner's word. The artifact's name is permanent from that release.
 
-## Before a first release, on either side of the move
+## Before the first release
 
 - [ ] **A Start set emptied by `exclude` still builds.** `Builder.incoherence()` reports an empty Start set only for
   base `NONE` with nothing added, so `startBase(NONE).startAdd("a").exclude("a")` builds a profile that admits no
@@ -38,15 +26,6 @@ that ships comes out entirely, and a won't-do is not an entry.
   already folded (`NfkcCasefold.apply` always ends in `Normalizer.normalize`). `NFC.isNormalized` calls
   `Normalizer.isNormalized` on every text, skipping `Nfc`'s allocation-free path. Return the input when the result
   equals it, route `NFC.isNormalized` through the fast path, and pin both with `assertSame`.
-- [ ] **The derived data carries no notice of its source's terms, awaiting a ruling.** The generated tables of
-  `io.ltr8.unicode.identifier.data` are data from the Unicode Character Database and UTS #39's data files, published
-  under the Unicode License V3, which asks that its copyright and permission notice accompany copies of the data or
-  appear in associated documentation. The files they are written from, in
-  `src/tables/resources/io/ltr8/unicode/identifier/ucd/`, have it beside them as `license.txt`; the published jar and
-  its documentation do not. Decide where the Unicode notice goes, and add it.
-- [ ] **The published Javadoc documents `io.ltr8.unicode.identifier.data`.** The package is not exported and is not API, and
-  the javadoc task is given every source file, so its public lookups appear beside the API's. Leave the package out
-  of the published Javadoc.
 - [ ] **The Javadoc speaks in one consumer's terms.** `IdentifierProfile.invisible` keeps U+0020 as "how a name
   type holds words", `Normalization.NONE` is "the value", and `ASCII_CASEFOLD` says the value "still compares in
   NFC, as every text value does". A reader who has never seen the format these describe cannot follow them. Restate
@@ -63,11 +42,9 @@ that ships comes out entirely, and a won't-do is not an entry.
   #39's two tables and this lookup, and the library's own algorithms still read the JDK, which `CLAUDE.md` and
   `Unicode`'s Javadoc must say. It pays off when TSON's five `IRegex.parse` calls (`TextParser`, `EmailParser`,
   `UriParser`, `RegexParser`, `TextType`) pass it, and those hold no `Unicode` today.
-- [ ] **Four tests say their sources hold no character beyond ASCII, and all four do.** The class comments of this
-  module's `InvalidInputTest` and of `ltr8-net`'s `IdnaDerivationTest`, `BidiRuleTest` and `PunycodeTest`
-  (`ltr8-net/src/test/java/io/ltr8/net/`, which has no backlog of its own) say every such character is an escape;
-  each holds literal non-ASCII text, and `InvalidInputTest` and `IdnaDerivationTest` hold literal U+200C and U+200D,
-  which no reviewer can see. Write them as escapes.
+- [ ] **A test says its source holds no character beyond ASCII, and it does.** The class comment of
+  `InvalidInputTest` says every such character is an escape; the file holds literal non-ASCII text, and literal
+  U+200C and U+200D, which no reviewer can see. Write them as escapes.
 - [ ] **A tokenizer has no call for where an identifier ends.** `IdentifierProfile` exposes `isStart`, `isContinue`
   and `isMedial`, and a scanner writes the loop over them. Add `int identifierEnd(String text, int from)`: the end of
   the longest identifier at `from`, or `from` where there is none.

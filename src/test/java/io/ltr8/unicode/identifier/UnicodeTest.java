@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class UnicodeTest {
 
@@ -38,10 +40,22 @@ class UnicodeTest {
         assertEquals(version, Unicode.ofVersion(version).version());
     }
 
-    /** This build's toolchain is Java 25, whose character data is Unicode 16.0. */
+    /**
+     * Each Java release's character data is one Unicode version, which its {@link Character} documents. A Java
+     * newer than these fails here until its version is stated.
+     */
     @Test
     void theRuntimeIsTheJdksVersion() {
-        assertSame(Unicode.ofVersion(UnicodeVersion.V16_0), Unicode.runtime());
+        int java = Runtime.version().feature();
+        UnicodeVersion shipped = switch (java) {
+            case 21 -> UnicodeVersion.V15_0;
+            case 22, 23 -> UnicodeVersion.V15_1;
+            case 24, 25 -> UnicodeVersion.V16_0;
+            case 26, 27 -> UnicodeVersion.V17_0;
+            case 28 -> UnicodeVersion.V18_0;
+            default -> fail("state the Unicode version of Java " + java + "'s character data");
+        };
+        assertSame(Unicode.ofVersion(shipped), Unicode.runtime());
     }
 
     /** U+0114 LATIN CAPITAL LETTER E WITH BREVE: Allowed in 16.0's {@code IdentifierStatus.txt}, not in 17.0's. */
@@ -89,15 +103,14 @@ class UnicodeTest {
     }
 
     /**
-     * U+0CE6 KANNADA DIGIT ZERO is Knda Nand in 15.1's {@code ScriptExtensions.txt} and Knda Nand Tutg in 16.0's,
-     * which adds Tulu-Tigalari.
+     * U+02CD MODIFIER LETTER LOW MACRON is not in 15.1's {@code ScriptExtensions.txt}, so its set there is its
+     * Script, Common, and is Latn Lisu in 16.0's: scripts every supported Java names.
      */
     @Test
     void aForcedVersionAnswersFromItsOwnScriptExtensions() {
-        assertEquals(Set.of(UnicodeScript.KANNADA, UnicodeScript.NANDINAGARI),
-                Unicode.ofVersion(UnicodeVersion.V15_1).scriptExtensions(0x0CE6));
-        assertEquals(Set.of(UnicodeScript.KANNADA, UnicodeScript.NANDINAGARI, UnicodeScript.TULU_TIGALARI),
-                Unicode.ofVersion(UnicodeVersion.V16_0).scriptExtensions(0x0CE6));
+        assertEquals(Set.of(UnicodeScript.COMMON), Unicode.ofVersion(UnicodeVersion.V15_1).scriptExtensions(0x02CD));
+        assertEquals(Set.of(UnicodeScript.LATIN, UnicodeScript.LISU),
+                Unicode.ofVersion(UnicodeVersion.V16_0).scriptExtensions(0x02CD));
     }
 
     /** An unlisted code point's set is its Script value, Common, Inherited and Unknown included, built once. */
@@ -123,13 +136,13 @@ class UnicodeTest {
     }
 
     /**
-     * U+12550 is Pcun Xsux in 18.0's {@code ScriptExtensions.txt}. Java 25 has no constant for Proto-Cuneiform, new
-     * in 18.0, so a forced 18.0 answers Cuneiform alone.
+     * U+12550 is Pcun Xsux in 18.0's {@code ScriptExtensions.txt}. A JDK older than 18.0 has no constant for
+     * Proto-Cuneiform, new in that version, so a forced 18.0 answers Cuneiform alone. A JDK of the newest version
+     * carried names every script that version does, and has nothing to drop.
      */
     @Test
     void aScriptTheJdkCannotNameIsDropped() {
-        assertThrows(IllegalArgumentException.class, () -> UnicodeScript.forName("Pcun"),
-                "this JDK names Proto-Cuneiform; pin the drop with another script it lacks");
+        assumeFalse(names("Pcun"), "this JDK names every script of the newest version carried");
         assertEquals(Set.of(UnicodeScript.CUNEIFORM),
                 Unicode.ofVersion(UnicodeVersion.V18_0).scriptExtensions(0x12550));
     }
@@ -137,5 +150,15 @@ class UnicodeTest {
     @Test
     void anInstanceNamesItsVersion() {
         assertEquals("Unicode 16.0", Unicode.ofVersion(UnicodeVersion.V16_0).toString());
+    }
+
+    /** Whether this JDK's {@link UnicodeScript} has a constant for the script of the four-letter code. */
+    private static boolean names(String scriptCode) {
+        try {
+            UnicodeScript.forName(scriptCode);
+            return true;
+        } catch (IllegalArgumentException absent) {
+            return false;
+        }
     }
 }

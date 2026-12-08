@@ -1,13 +1,13 @@
-# ltr8-unicode
+# ltr8-unicode-identifier
 
-ltr8-unicode answers the questions a program asks before it accepts a name or compares two strings: is this text an
-identifier under the rules I chose, which form should it be compared in, and does it read like another name. Each
-answer follows a Unicode standard: identifier syntax (UAX #31), normalization (UAX #15 and `NFKC_Casefold`) and the
-security mechanisms of UTS #39.
+ltr8-unicode-identifier answers the questions a program asks before it accepts a name or compares two strings: is
+this text an identifier under the rules I chose, which form should it be compared in, and does it read like another
+name. Each answer follows a Unicode standard: identifier syntax (UAX #31), normalization (UAX #15 and
+`NFKC_Casefold`) and the security mechanisms of UTS #39.
 
 It is not a general Unicode library. It has no collation, segmentation, case mapping or bidi reordering, and no IDNA:
-IDNA2008, for host names, is `ltr8-net`'s. It sets no policy either. The caller chooses the profile, the form and the
-restriction level, and this library says what that choice admits.
+IDNA2008, for host names, is a protocol over these properties and no part of it. It sets no policy either. The caller
+chooses the profile, the form and the restriction level, and this library says what that choice admits.
 
 ## A first look
 
@@ -47,10 +47,10 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 
 ## Requirements
 
-- Java 25.
-- JPMS module `io.ltr8.unicode.identifier`, exporting `io.ltr8.unicode.identifier`.
+- Java 21 or later.
+- JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
 - No dependencies.
-- Maven coordinates `io.ltr8:ltr8-unicode`.
+- Maven coordinates `io.ltr8:ltr8-unicode-identifier`. No version is published yet; see [Building](#building).
 
 ## A tour by task
 
@@ -225,6 +225,34 @@ Not covered: UAX #31's immutable identifiers (R2), pattern syntax (R3) and hasht
 `Identifier_Type`, `bidiSkeleton()`, mixed-number detection and whole-script confusable sets. General_Category and
 Script are `java.lang.Character`'s and are not wrapped here.
 
+## Building
+
+```
+./gradlew build                  # compiles, generates the Javadoc and runs the tests
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.0-SNAPSHOT in ~/.m2
+./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
+```
+
+The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK and against its
+Unicode version. To test on another, run the build with `JAVA_HOME` set to it.
+
+The Unicode data files the tables are generated from, and the tests hold them to, are in
+`src/tables/resources/io/ltr8/unicode/identifier/ucd/`, each as unicode.org serves it; `SOURCES.txt` there names
+where each came from. They are no part of the published jar.
+
+## Origin
+
+ltr8-unicode-identifier was written for [TSON](https://tson.io) (Typed Schema Object Notation), whose names are
+identifiers under a profile and are checked for look-alikes. It was developed as the module `ltr8-unicode` of TSON's
+Java implementation, [litterat/ltr8-io-tson-java](https://github.com/litterat/ltr8-io-tson-java), and moved here
+with its history because it knows nothing of TSON and is useful without it.
+
 ## Licence
 
 Apache License 2.0; see [LICENSE](LICENSE).
+
+The tables the library carries are derived from data files of the Unicode Character Database and of UTS #39, which
+are Copyright © 1991-2026 Unicode, Inc. and published under the
+[Unicode License V3](https://www.unicode.org/license.txt). [NOTICE](NOTICE) says so, and each jar the build makes
+carries the licence, the notice and the Unicode License's own notice as `META-INF/LICENSE`, `META-INF/NOTICE` and
+`META-INF/LICENSE-unicode.txt`.
