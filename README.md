@@ -268,7 +268,7 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 
 ```
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.0-SNAPSHOT in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.0 in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
 
