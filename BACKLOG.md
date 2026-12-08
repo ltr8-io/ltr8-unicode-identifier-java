@@ -21,15 +21,6 @@ comes out entirely, and a won't-do is not an entry.
   neither `ID_Start` nor `ID_Continue` (16.0, and 15.1 and 17.0 alike); the JDK documents its own Start as
   `ID_Start + U+2E2F`, kept for compatibility, and both methods return the JDK's answer while `Xid`'s Javadoc says
   "exactly". `IdentifierProfile.Base.ID` inherits it. Subtract U+2E2F from both, with a test.
-- [ ] **`Normalization`'s Javadoc promises an identity it does not keep.** It says `apply` and `isNormalized` "return the
-  input itself" when the text is in the form; `NFKC_CASEFOLD.apply` returns a new `String` for text beyond ASCII
-  already folded (`NfkcCasefold.apply` always ends in `Normalizer.normalize`). `NFC.isNormalized` calls
-  `Normalizer.isNormalized` on every text, skipping `Nfc`'s allocation-free path. Return the input when the result
-  equals it, route `NFC.isNormalized` through the fast path, and pin both with `assertSame`.
-- [ ] **The Javadoc speaks in one consumer's terms.** `IdentifierProfile.invisible` keeps U+0020 as "how a name
-  type holds words", `Normalization.NONE` is "the value", and `ASCII_CASEFOLD` says the value "still compares in
-  NFC, as every text value does". A reader who has never seen the format these describe cannot follow them. Restate
-  each in this module's own terms.
 
 ## At any time
 

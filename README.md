@@ -1,13 +1,24 @@
 # ltr8-unicode-identifier
 
-ltr8-unicode-identifier answers the questions a program asks before it accepts a name or compares two strings: is
-this text an identifier under the rules I chose, which form should it be compared in, and does it read like another
-name. Each answer follows a Unicode standard: identifier syntax (UAX #31), normalization (UAX #15 and
-`NFKC_Casefold`) and the security mechanisms of UTS #39.
+ltr8-unicode-identifier is a Java library for validating names written in Unicode. It says whether a string is a
+valid identifier, puts text into a form in which two spellings of one name are equal, and finds names that look alike.
+It implements three Unicode standards:
 
-It is not a general Unicode library. It has no collation, segmentation, case mapping or bidi reordering, and no IDNA:
-IDNA2008, for host names, is a protocol over these properties and no part of it. It sets no policy either. The caller
-chooses the profile, the form and the restriction level, and this library says what that choice admits.
+- **Unicode Identifiers and Syntax**
+  ([UAX #31](https://www.unicode.org/reports/tr31/))
+  says which characters may start a name and which may continue one, the rule behind the identifiers of most
+  programming languages. An `IdentifierProfile` is that rule with the characters a format adds or leaves out.
+- **Unicode Normalization Forms**
+  ([UAX #15](https://www.unicode.org/reports/tr15/))
+  defines the forms in which equivalent spellings become one string: `é` may be a single character or an `e`
+  followed by a combining accent, and the two are equal only once both are in the same form. `Normalization` is
+  NFC, NFD, NFKC and NFKD, with `NFKC_Casefold` for names compared without case.
+- **Unicode Security Mechanisms**
+  ([UTS #39](https://www.unicode.org/reports/tr39/))
+  defends against names that deceive. It gives the characters recommended for identifiers, the skeleton that
+  look-alike strings share, as `admin` does with the same word begun by the Cyrillic letter U+0430, and the
+  restriction levels that limit how scripts mix in one name. These are methods of `Unicode`, and a
+  `ConfusableScope` checks a set of names.
 
 ## A first look
 
@@ -175,8 +186,9 @@ known, a `ConfusableScope` refuses only a real collision.
   incoherent profile to `IdentifierProfile.Builder.build`.
 - **Everything is immutable and thread-safe, save one.** The classes are static functions and immutable values; a
   `ConfusableScope` is a mutable set for one thread.
-- **Text already in a form comes back as itself.** `apply` returns the same instance when nothing changes, save
-  `NFKC_CASEFOLD` over text beyond ASCII, so a caller that normalises before every comparison rarely copies.
+- **Text already in a form comes back as itself.** Every form's `apply` returns the same instance when nothing
+  changes, so a caller that normalises before every comparison keeps the one string. `NFC.isNormalized` allocates
+  nothing on text with no character at or above U+0300, which is most names.
 
 ## Unicode version
 

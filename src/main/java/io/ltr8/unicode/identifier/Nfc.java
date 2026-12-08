@@ -19,7 +19,8 @@ import java.text.Normalizer;
 
 /**
  * Normalization Form C (UAX #15): {@link #of} puts a string into it, returning the string itself when it already
- * is, so a caller that normalises on every comparison pays only for text that needs it.
+ * is, so a caller that normalises on every comparison pays only for text that needs it, and {@link #isNormalized}
+ * says whether it is.
  *
  * <p><b>The common case allocates nothing.</b> Almost every name is already normalised, and most are ASCII.
  * {@link Normalizer#isNormalized} allocates working buffers whatever its input, so it is reached only for a
@@ -38,13 +39,16 @@ final class Nfc {
 
     /** {@code text} in NFC, returning it unchanged when it already is. */
     static String of(String text) {
+        return isNormalized(text) ? text : Normalizer.normalize(text, Normalizer.Form.NFC);
+    }
+
+    /** Whether {@code text} is in NFC, which the JDK is asked only of text the class comment's rule cannot answer. */
+    static boolean isNormalized(String text) {
         for (int i = 0; i < text.length(); i++) {
             if (text.charAt(i) >= FIRST_COMBINING) {
-                return Normalizer.isNormalized(text, Normalizer.Form.NFC)
-                        ? text
-                        : Normalizer.normalize(text, Normalizer.Form.NFC);
+                return Normalizer.isNormalized(text, Normalizer.Form.NFC);
             }
         }
-        return text;
+        return true;
     }
 }

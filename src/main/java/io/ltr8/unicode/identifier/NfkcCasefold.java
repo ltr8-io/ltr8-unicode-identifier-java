@@ -41,7 +41,10 @@ final class NfkcCasefold {
     private NfkcCasefold() {
     }
 
-    /** {@code toNFKC_Casefold(text)}. ASCII text is lowercased in place of the general path. */
+    /**
+     * {@code toNFKC_Casefold(text)}, which is {@code text} itself when it is folded already. ASCII text is lowercased
+     * in place of the general path.
+     */
     static String apply(String text) {
         int n = text.length();
         boolean ascii = true;
@@ -59,7 +62,9 @@ final class NfkcCasefold {
         }
         StringBuilder mapped = new StringBuilder(n);
         text.codePoints().forEach(cp -> mapped.append(map(cp)));
-        return Normalizer.normalize(mapped, Normalizer.Form.NFC);
+        String folded = Normalizer.normalize(mapped, Normalizer.Form.NFC);
+        // Every form answers text already in it with that text, so a caller can tell by identity that nothing changed.
+        return folded.equals(text) ? text : folded;
     }
 
     /** Whether {@code text} is already its own {@code toNFKC_Casefold}. */

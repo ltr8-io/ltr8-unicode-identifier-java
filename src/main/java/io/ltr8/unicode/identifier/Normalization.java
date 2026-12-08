@@ -21,11 +21,12 @@ import java.util.Objects;
 /**
  * A text form a string is put into before it is judged or compared: the four normalization forms of UAX #15, the
  * {@code NFKC_Casefold} mapping, ASCII case folding, or none. {@link #apply} puts text into the form and
- * {@link #isNormalized} tests whether it already is; {@code apply} returns the input itself when it is, so the
- * common case allocates nothing.
+ * {@link #isNormalized} tests whether it already is. Every form's {@code apply} returns the input itself when it
+ * is, so a caller that normalises before each comparison keeps the one string, and can tell by identity that
+ * nothing changed.
  */
 public enum Normalization {
-    /** The value is the text as written. */
+    /** No form: text is left as written, and every text is in it. */
     NONE,
     /** NFC: canonical composition, so a precomposed and a decomposed spelling are one text. */
     NFC,
@@ -44,12 +45,12 @@ public enum Normalization {
      * The text as written with U+0041..005A mapped to U+0061..007A and nothing else: the comparison the
      * case-insensitive ASCII naming systems state -- RFC 9110 field names, RFC 3986 §3.1 schemes, RFC 4343 DNS
      * names. A compatibility character is left as it is, so a profile of ASCII letters still refuses a full-width
-     * or Kelvin-sign spelling that {@link #NFKC_CASEFOLD} would fold into it. No Unicode normalization runs
-     * on the value, which still compares in NFC, as every text value does.
+     * or Kelvin-sign spelling that {@link #NFKC_CASEFOLD} would fold into it. No Unicode normalization runs: text
+     * in this form need not be in NFC.
      */
     ASCII_CASEFOLD;
 
-    /** {@code text} in this form, returning it unchanged when it already is. */
+    /** {@code text} in this form: {@code text} itself, the same instance, when it already is. */
     public String apply(String text) {
         Objects.requireNonNull(text, "text");
         return switch (this) {
@@ -63,12 +64,15 @@ public enum Normalization {
         };
     }
 
-    /** Whether {@code text} is already in this form. */
+    /**
+     * Whether {@code text} is already in this form. For {@link #NFC} it allocates nothing on text with no character
+     * at or above U+0300, where the combining marks begin.
+     */
     public boolean isNormalized(String text) {
         Objects.requireNonNull(text, "text");
         return switch (this) {
             case NONE -> true;
-            case NFC -> Normalizer.isNormalized(text, Normalizer.Form.NFC);
+            case NFC -> Nfc.isNormalized(text);
             case NFD -> Normalizer.isNormalized(text, Normalizer.Form.NFD);
             case NFKC -> Normalizer.isNormalized(text, Normalizer.Form.NFKC);
             case NFKD -> Normalizer.isNormalized(text, Normalizer.Form.NFKD);
