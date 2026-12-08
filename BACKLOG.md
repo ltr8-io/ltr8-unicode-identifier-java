@@ -3,13 +3,6 @@
 Outstanding work on the library and nothing else: every entry is something someone could pick up. An item that ships
 comes out entirely, and a won't-do is not an entry.
 
-## The first release
-
-- [ ] **Nothing is on Maven Central.** The build makes the signed bundle of a release and a script uploads it
-  (`CLAUDE.md`, Releasing), as `ltr8-iregex`'s do, and this library's have not met Maven Central. The first release,
-  1.0.0 of `io.ltr8:ltr8-unicode-identifier`, waits on its owner's word, and the artifact's name is permanent from
-  it.
-
 ## At any time
 
 - [ ] **A forced version does not reach General_Category.** `ltr8-iregex` takes a function from a code point to its
