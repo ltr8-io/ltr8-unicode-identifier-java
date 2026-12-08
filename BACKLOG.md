@@ -8,8 +8,7 @@ comes out entirely, and a won't-do is not an entry.
 - [ ] **Nothing is on Maven Central.** The build makes the signed bundle of a release and a script uploads it
   (`CLAUDE.md`, Releasing), as `ltr8-iregex`'s do, and this library's have not met Maven Central. The first release,
   1.0.0 of `io.ltr8:ltr8-unicode-identifier`, waits on its owner's word, and the artifact's name is permanent from
-  it. The repository the POM names, `ltr8-io/ltr8-unicode-identifier-java`, is private, and the release gives its
-  address to every reader of the POM.
+  it.
 
 ## At any time
 
