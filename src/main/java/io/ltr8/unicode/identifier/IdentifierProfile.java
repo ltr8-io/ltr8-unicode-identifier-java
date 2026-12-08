@@ -182,10 +182,14 @@ public final class IdentifierProfile {
 
         /**
          * What makes the profile admit no identifier, or admit one ambiguously: empty when there is nothing, and
-         * {@link #build} refuses a profile with any. A Start set left empty admits nothing at all; a medial
+         * {@link #build} refuses a profile with any. The rule of each is one of three, and no other. A Start set
+         * left empty admits nothing at all ({@link Violation.Rule#EMPTY_START_SET EMPTY_START_SET}); a medial
          * character that is also Start or Continue could be read as either, which the grammar's placement rule
-         * cannot decide; an addition that renders as nothing, or as a character it is not, would let two names
-         * that read the same both be names. For a caller that reports the problems to an author of its own.
+         * cannot decide ({@link Violation.Rule#MEDIAL_ALSO_START_OR_CONTINUE MEDIAL_ALSO_START_OR_CONTINUE}); an
+         * addition that renders as nothing, or as a character it is not, would let two names that read the same
+         * both be names ({@link Violation.Rule#INVISIBLE_ADDITION INVISIBLE_ADDITION}). None has an index, there
+         * being no text, and the two about a character name its code point. For a caller that reports the
+         * problems to an author of its own.
          */
         public List<Violation> incoherence() {
             return new IdentifierProfile(this).problems();
@@ -221,7 +225,17 @@ public final class IdentifierProfile {
         return normalization;
     }
 
-    /** This profile over {@code text}: the violation, or empty if {@code text} is an identifier under it. */
+    /**
+     * This profile over {@code text}: the violation, or empty if {@code text} is an identifier under it. The rule
+     * is one of seven, and no other. The text is judged whole before any character of it is, and those two
+     * refusals have no place: {@link Violation.Rule#EMPTY EMPTY}, then
+     * {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}. The rest is the first character out of place, from the
+     * left: {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER} at the first character, then
+     * {@link Violation.Rule#JOINER_OUT_OF_CONTEXT JOINER_OUT_OF_CONTEXT},
+     * {@link Violation.Rule#MEDIAL_AFTER_MEDIAL MEDIAL_AFTER_MEDIAL} or
+     * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} at a later one, and
+     * {@link Violation.Rule#MEDIAL_AT_END MEDIAL_AT_END} at the last.
+     */
     public Optional<Violation> violation(String text) {
         if (text.isEmpty()) {
             return Optional.of(new Violation(Violation.Rule.EMPTY, -1, -1, "an identifier may not be empty"));
