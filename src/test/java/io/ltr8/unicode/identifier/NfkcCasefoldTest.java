@@ -40,6 +40,13 @@ class NfkcCasefoldTest {
     }
 
     @Test
+    void foldedTextBeyondAsciiComesBackAsItIs() {
+        String name = "caf\u00E9_\u03B1\u03B2";
+        assertSame(name, Unicode.nfkcCasefold(name));
+        assertSame(name, Normalization.NFKC_CASEFOLD.apply(name));
+    }
+
+    @Test
     void compatibilityCharactersFoldToTheirAsciiForms() {
         assertEquals("content", Unicode.nfkcCasefold("Ｃｏｎｔｅｎｔ"));
         assertEquals("file", Unicode.nfkcCasefold("ﬁle"));

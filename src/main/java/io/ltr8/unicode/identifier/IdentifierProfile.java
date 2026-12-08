@@ -292,7 +292,7 @@ public final class IdentifierProfile {
      * addition would carry a soft hyphen or a bidi override into names past every UTS #39 rule -- {@code
      * pass\u00ADword} beside {@code password}, under the strictest policy. Default_Ignorable_Code_Point covers
      * Bidi_Control and the format characters that matter; a control and a space other than U+0020 are the rest
-     * (U+0020 itself stays, a medial space being how a name type holds words).
+     * (U+0020 itself stays: a profile may make it medial, for names of several words).
      */
     private static Optional<String> invisible(int cp) {
         if (NfkcCasefold.isDefaultIgnorable(cp)) {

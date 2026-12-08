@@ -23,8 +23,8 @@
  *       {@code XID_Start} and {@code XID_Continue}, exactly, and {@code ID_Start} and {@code ID_Continue};
  *       {@code Default_Ignorable_Code_Point}, {@code White_Space}, {@code Pattern_White_Space}, Joining_Type and
  *       the viramas, which {@link java.lang.Character} lacks; UTS #39's limited contexts for ZWNJ and ZWJ;
- *       Normalization Form C, allocation-free on text already in it; the {@code NFKC_Casefold} mapping; and, from
- *       the Unicode version it is configured with, the JDK's or one forced, UTS #39's
+ *       Normalization Form C, allocation-free on text below the combining marks; the {@code NFKC_Casefold}
+ *       mapping; and, from the Unicode version it is configured with, the JDK's or one forced, UTS #39's
  *       {@code Identifier_Status=Allowed} and {@code skeleton()}, which decides whether two strings are
  *       confusable, Script_Extensions (UAX #24), and which restriction levels' script conditions text meets.</li>
  *   <li>{@link io.ltr8.unicode.identifier.UnicodeVersion} -- the versions UTS #39's tables and Script_Extensions are carried
@@ -55,8 +55,8 @@
  * effect. Text not in the form a method requires is a stated precondition: the answer is unspecified, and never an
  * exception.
  *
- * <p><b>Nothing here is a policy.</b> Which profile a format names with, which form a type applies, and how
- * strictly a processor refuses look-alikes are the caller's decisions; this package states what the Unicode
- * standards say a code point or a string is, and decides what a caller's chosen profile or level admits.
+ * <p><b>Nothing here is a policy.</b> Which profile names follow, which form text is compared in, and how strictly
+ * look-alikes are refused are the caller's decisions; this package states what the Unicode standards say a code
+ * point or a string is, and decides what a caller's chosen profile or level admits.
  */
 package io.ltr8.unicode.identifier;

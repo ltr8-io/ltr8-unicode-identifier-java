@@ -17,14 +17,17 @@ package io.ltr8.unicode.identifier;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.management.ManagementFactory;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * {@link Normalization#ASCII_CASEFOLD}: A..Z lowercased, and no other character touched; and the decomposed forms
- * the JDK's {@code Normalizer} computes.
+ * {@link Normalization#ASCII_CASEFOLD}: A..Z lowercased, and no other character touched; the decomposed forms the
+ * JDK's {@code Normalizer} computes; and what every form answers for text already in it.
  */
 class NormalizationTest {
 
@@ -68,11 +71,43 @@ class NormalizationTest {
         for (Normalization form : Normalization.values()) {
             String text = form.apply("Caf\u00E9 \uFB01le");
             assertTrue(form.isNormalized(text), form.toString());
-            // NFKC_CASEFOLD copies text beyond ASCII even when it is folded already.
-            if (form != Normalization.NFKC_CASEFOLD) {
-                assertSame(text, form.apply(text), form.toString());
-            }
+            assertSame(text, form.apply(text), form.toString());
         }
+    }
+
+    /**
+     * An NFC profile asks this of every name it judges, and {@code Normalizer.isNormalized} allocates working
+     * buffers whatever its input: text below the combining marks is answered without it.
+     */
+    @Test
+    void nfcIsToldOfTextBelowTheCombiningMarksWithoutAllocating() {
+        var threads = ManagementFactory.getThreadMXBean();
+        assumeTrue(threads instanceof com.sun.management.ThreadMXBean);
+        var allocation = (com.sun.management.ThreadMXBean) threads;
+        assumeTrue(allocation.isThreadAllocatedMemorySupported() && allocation.isThreadAllocatedMemoryEnabled());
+        String name = "caf\u00E9_total";
+        int calls = 1_000;
+        int normalized = 0;
+        // The least of several rounds: an allocation by the call shows in every round, and one by the JVM on this
+        // thread while the code is being compiled shows in one.
+        long least = Long.MAX_VALUE;
+        for (int round = 0; round < 5; round++) {
+            long before = allocation.getCurrentThreadAllocatedBytes();
+            for (int i = 0; i < calls; i++) {
+                normalized += Normalization.NFC.isNormalized(name) ? 1 : 0;
+            }
+            least = Math.min(least, allocation.getCurrentThreadAllocatedBytes() - before);
+        }
+        assertEquals(5 * calls, normalized);
+        assertEquals(0, least, "bytes allocated by " + calls + " calls");
+    }
+
+    /** Above the combining marks the JDK answers: a composed and a decomposed spelling of one text. */
+    @Test
+    void nfcIsToldOfTextAboveTheCombiningMarks() {
+        assertTrue(Normalization.NFC.isNormalized("\u03B1\u03B2\u03B3"));
+        assertFalse(Normalization.NFC.isNormalized("cafe\u0301"));
+        assertTrue(Normalization.NFC.isNormalized(""));
     }
 
     @Test
