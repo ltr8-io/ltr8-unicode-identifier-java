@@ -44,8 +44,8 @@
  * the property, a table carried at a newer version is read only at the code points the JDK assigns, where the two
  * versions agree, and UTS #39's two tables and Script_Extensions are carried for each version and answer from the
  * JDK's ({@link io.ltr8.unicode.identifier.Unicode#runtime()}), so a caller combining them never mixes two versions'
- * answers unless it forces one ({@link io.ltr8.unicode.identifier.Unicode#ofVersion}). The rule a restriction level
- * applies is its version's, as the tables are.
+ * answers unless it forces one ({@link io.ltr8.unicode.identifier.Unicode#ofVersion}). The rules a skeleton and a
+ * restriction level apply are their version's, as the tables are.
  *
  * <p><b>Data never throws; a caller's error does, at once.</b> Input that is data has an answer, and where a rule
  * cannot hold on it the answer is the refusing one: an {@code int} that is no code point has no property, and empty

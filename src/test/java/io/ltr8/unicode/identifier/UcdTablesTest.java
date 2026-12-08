@@ -149,11 +149,16 @@ class UcdTablesTest {
                 Unicode.ofVersion(version)::isIdentifierAllowed);
     }
 
-    /** UTS #39 §4's skeleton, computed from the file's mapping, of each code point alone. */
+    /**
+     * UTS #39 §4's skeleton, computed from the file's mapping, of each code point alone. From Unicode 15.1 the
+     * default ignorable code points are removed before the mapping (Revision 28); 15.0 has no such step.
+     */
     @ParameterizedTest
     @EnumSource(UnicodeVersion.class)
     void eachVersionsSkeletonIsItsFile(UnicodeVersion version) throws IOException {
         Map<Integer, String> mapping = file(directory(version), "confusables.txt").mapping(0, null, 1);
+        BitSet removed = version == UnicodeVersion.V15_0 ? new BitSet()
+                : file(NEWEST, "DerivedCoreProperties.txt").where(1, "Default_Ignorable_Code_Point");
         Unicode unicode = Unicode.ofVersion(version);
         List<String> differences = new ArrayList<>();
         int count = 0;
@@ -163,6 +168,7 @@ class UcdTablesTest {
             }
             StringBuilder mapped = new StringBuilder();
             Normalizer.normalize(Character.toString(cp), Normalizer.Form.NFD).codePoints()
+                    .filter(c -> !removed.get(c))
                     .forEach(c -> mapped.append(mapping.getOrDefault(c, Character.toString(c))));
             String expected = Normalizer.normalize(mapped, Normalizer.Form.NFD);
             String actual = unicode.skeleton(Character.toString(cp));

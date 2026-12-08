@@ -121,7 +121,9 @@ Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining
 confusable exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a
 string never being confusable with itself, `unicode.firstCollision(names)` checks a whole set, and a
 `ConfusableScope` takes names one at a time. A skeleton folds no case, so `PayPal` and `paypal` are not confusable:
-fold names compared without regard to case first, with `NFKC_CASEFOLD`.
+fold names compared without regard to case first, with `NFKC_CASEFOLD`. From Unicode 15.1 a skeleton leaves out the
+characters that render as nothing, as UTS #39 does from that version, so a soft hyphen or a joiner inside a name
+does not tell it from the name without one.
 
 ```java
 ConfusableScope keys = Unicode.runtime().confusableScope();
@@ -210,11 +212,30 @@ A JDK that matches none, one newer than every table or one with a character back
 of whose newly assigned characters it assigns (the oldest, if none), and one warning through `System.Logger` naming
 that version.
 
-`Unicode.ofVersion(UnicodeVersion.V16_0)` forces a version. It changes those three tables and the rules a restriction
-level applies, and nothing else: the rule a level applies is its version's, as the tables are -- the writing systems
-UTS #39 §5.1 adds to a script set (Hntl from 18.0) and UAX #31 Table 5's Recommended scripts (Bopomofo until 16.0).
-General_Category, Script, the identifier properties and normalization stay the JDK's. A version newer than
-the JDK's names scripts the JDK's `UnicodeScript` has no constant for, and `scriptExtensions` leaves those out.
+`Unicode.ofVersion(UnicodeVersion.V16_0)` forces a version. It changes those three tables and the rules a skeleton
+and a restriction level apply, and nothing else: a rule is its version's, as the tables are -- whether a skeleton
+removes the default ignorable code points (from 15.1), the writing systems UTS #39 §5.1 adds to a script set (Hntl
+from 18.0) and UAX #31 Table 5's Recommended scripts (Bopomofo until 16.0). General_Category, Script, the identifier
+properties and normalization stay the JDK's. A version newer than the JDK's names scripts the JDK's `UnicodeScript`
+has no constant for, and `scriptExtensions` leaves those out.
+
+**A forced version answers as that version does only for text whose every character both it and the JDK assign.**
+Where the two disagree about a character, the tables are the forced version's and its Script and decomposition the
+JDK's, and the answer is neither version's own:
+
+- **Forced newer than the JDK.** A character the JDK does not assign has the Script Unknown, whatever the forced
+  tables say of it. On Java 21 forcing 15.1, U+2EBF0, a Han ideograph new in 15.1, is `Identifier_Status=Allowed`
+  and Han text holding it is not single-script; and two scripts the JDK cannot name are one script, Unknown. A
+  script set cut to the scripts the JDK names can part two characters that share only a script it lacks: U+0CE6 and
+  U+A8F1 share Tulu-Tigalari from 16.0, and are mixed-script on Java 21. A character that gained a decomposition
+  after the JDK's version is its own skeleton.
+- **Forced older than the JDK.** A character newer than the forced version keeps the JDK's Script and
+  decomposition, so text holding one can meet a level that version would refuse. No such character is
+  `Identifier_Status=Allowed` in the forced version, so `restrictedCharacter` and the forms that take a profile
+  refuse it.
+
+For the same answer on every Java, force a version no newer than the oldest Java's and admit only the characters
+that version allows: each of them is assigned on every one of those Javas.
 
 ## What it implements
 
@@ -234,8 +255,9 @@ the JDK's names scripts the JDK's `UnicodeScript` has no constant for, and `scri
 | `Unicode`, `RestrictionLevel`    | UTS #39 §5.1 resolved script set and §5.2 restriction levels       | Script_Extensions, per version  |
 
 Not covered: UAX #31's immutable identifiers (R2), pattern syntax (R3) and hashtags; and UTS #39's
-`Identifier_Type`, `bidiSkeleton()`, mixed-number detection and whole-script confusable sets. General_Category and
-Script are `java.lang.Character`'s and are not wrapped here.
+`Identifier_Type`, `bidiSkeleton()`, mixed-number detection and whole-script confusable sets. Without
+`bidiSkeleton()` a skeleton reads text in the order it is stored, which UTS #39 names `internalSkeleton` from 16.0.
+General_Category and Script are `java.lang.Character`'s and are not wrapped here.
 
 ## Building
 

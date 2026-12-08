@@ -228,6 +228,45 @@ class RestrictionLevelTest {
         }
     }
 
+    /**
+     * A range is the text between its bounds and nothing beyond them. U+20000 is a Han ideograph of two chars, so a
+     * range that ends between them holds a lone surrogate, as the substring does, and not the ideograph.
+     */
+    @ParameterizedTest
+    @EnumSource(UnicodeVersion.class)
+    void aRangeThatEndsInsideAPairIsJudgedAsItsSubstring(UnicodeVersion version) {
+        Unicode unicode = Unicode.ofVersion(version);
+        String text = "a\uD840\uDC00";
+        List<Set<UnicodeScript>> latinWithHan = List.of(Set.of(UnicodeScript.LATIN, UnicodeScript.HAN));
+        assertEquals(MINIMALLY_RESTRICTIVE, unicode.restrictionLevel(text, 0, 2));
+        assertEquals(Set.of(UnicodeScript.LATIN, UnicodeScript.UNKNOWN), unicode.scripts(text, 0, 2));
+        assertFalse(unicode.admits(HIGHLY_RESTRICTIVE, text, 0, 2, List.of()));
+        assertFalse(unicode.admits(SINGLE_SCRIPT, text, 0, 2, latinWithHan));
+        assertTrue(unicode.admits(SINGLE_SCRIPT, text, 0, 3, latinWithHan));
+    }
+
+    @ParameterizedTest
+    @EnumSource(UnicodeVersion.class)
+    void everyRangeIsJudgedAsItsSubstring(UnicodeVersion version) {
+        Unicode unicode = Unicode.ofVersion(version);
+        List<Set<UnicodeScript>> latinWithHan = List.of(Set.of(UnicodeScript.LATIN, UnicodeScript.HAN));
+        for (String text : List.of("a\uD840\uDC00", "\uD840\uDC00\uD840\uDC01", "\uD800\uDF80\u0CE6",
+                "\uD83D\uDE00a", "\u4E2D\uD840\uDC00b")) {
+            for (int from = 0; from <= text.length(); from++) {
+                for (int to = from; to <= text.length(); to++) {
+                    String part = text.substring(from, to);
+                    String what = "[" + from + ", " + to + ") of " + text.codePoints().boxed().toList();
+                    assertEquals(unicode.restrictionLevel(part), unicode.restrictionLevel(text, from, to), what);
+                    assertEquals(unicode.scripts(part), unicode.scripts(text, from, to), what);
+                    for (RestrictionLevel level : RestrictionLevel.values()) {
+                        assertEquals(unicode.admits(level, part, latinWithHan),
+                                unicode.admits(level, text, from, to, latinWithHan), what + " at " + level);
+                    }
+                }
+            }
+        }
+    }
+
     /** Levels 5 and 6 differ only in the character condition, which no scan of scripts judges. */
     @ParameterizedTest
     @EnumSource(UnicodeVersion.class)

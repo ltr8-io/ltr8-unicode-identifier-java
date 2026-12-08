@@ -43,10 +43,12 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  *
  * <p>{@link #runtime()} is the version of the running JDK's character data, and the one to use unless a caller has a
  * reason to pin one. {@link #ofVersion} forces a version, and <b>a forced version changes these three tables and the
- * rules a restriction level applies, and nothing else</b>: the rule a level applies is its version's, as the tables
- * are -- the writing systems UTS #39 §5.1 augments a script set with, and the Recommended scripts of UAX #31 Table 5
- * that Moderately Restrictive reads. Every property this library reads from the JDK -- General_Category, Script,
- * the identifier properties and normalization -- stays the JDK's whatever the version here.
+ * rules a skeleton and a restriction level apply, and nothing else</b>: a rule is its version's, as the tables are
+ * -- whether a skeleton removes the default ignorable code points, the writing systems UTS #39 §5.1 augments a
+ * script set with, and the Recommended scripts of UAX #31 Table 5 that Moderately Restrictive reads. Every property
+ * this library reads from the JDK -- General_Category, Script, the identifier properties and normalization -- stays
+ * the JDK's whatever the version here, so a forced version answers as that version does only for text whose every
+ * character both it and the JDK assign.
  *
  * <p>The static methods are the properties and mappings of the running JDK's character data: the JDK's own, exact
  * where its own are not, and the properties it lacks, carried here; no version here changes them.
@@ -67,6 +69,7 @@ public final class Unicode {
     private final UnicodeVersion version;
     private final RangeTable allowed;
     private final ConfusableTable confusables;
+    private final boolean skeletonRemovesIgnorables;
     private final ScriptExtensionTable scriptExtensions;
     private final ScriptResolution resolution;
 
@@ -74,6 +77,7 @@ public final class Unicode {
         this.version = version;
         this.allowed = Uts39Tables.allowed(version);
         this.confusables = Uts39Tables.confusables(version);
+        this.skeletonRemovesIgnorables = skeletonRemovesIgnorables(version);
         this.scriptExtensions = ScriptExtensionTables.of(version);
         this.resolution = new ScriptResolution(version, scriptExtensions);
     }
@@ -252,23 +256,30 @@ public final class Unicode {
     }
 
     /**
-     * {@code skeleton(text)} (UTS #39 §4): {@code text} in NFD, each code point replaced by its mapping, and NFD
-     * again. Two strings are confusable exactly when their skeletons are equal; the value itself means nothing and
-     * is not for display. It is a relation, so it says nothing about one string alone: {@link ConfusableScope}
-     * applies it to a set. It folds no case, {@code PayPal} and {@code paypal} having different skeletons: names
-     * compared without regard to case are folded first ({@link Normalization#NFKC_CASEFOLD}).
+     * The skeleton of {@code text} (UTS #39 §4): {@code text} in NFD, its default ignorable code points removed,
+     * each code point left replaced by its mapping, and NFD again. The removal is the version's rule, as the mapping
+     * is its table: UTS #39 has it from Unicode 15.1, so a soft hyphen or a joiner in a name makes no difference to
+     * its skeleton from that version, and at 15.0 stays in it. Two strings are confusable exactly when their
+     * skeletons are equal; the value itself means nothing and is not for display. It is a relation, so it says
+     * nothing about one string alone: {@link ConfusableScope} applies it to a set. It folds no case, {@code PayPal}
+     * and {@code paypal} having different skeletons: names compared without regard to case are folded first
+     * ({@link Normalization#NFKC_CASEFOLD}).
+     *
+     * <p>From Unicode 16.0 UTS #39 names this operation {@code internalSkeleton}, and its {@code skeleton} first
+     * reorders the text as the Bidirectional Algorithm displays it, which this does not: it reads text in the order
+     * it is stored.
      */
     public String skeleton(String text) {
         String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
         // Scanned before it is built, because most names map nothing and the ones that do are the minority
-        // this exists for. A name with no confusable character is its own decomposition, and NFD is
+        // this exists for. A name with no confusable or ignorable character is its own decomposition, and NFD is
         // idempotent, so returning it is the same answer without a builder, a second normalisation or the
         // stream and capturing lambda a forEach over codePoints() costs. A caller judging every name of every
         // record it reads pays this per name, which is where that adds up.
         int first = -1;
         for (int i = 0; i < decomposed.length(); ) {
             int cp = decomposed.codePointAt(i);
-            if (confusables.mapping(cp) != null) {
+            if (confusables.mapping(cp) != null || removedFromSkeleton(cp)) {
                 first = i;
                 break;
             }
@@ -281,15 +292,34 @@ public final class Unicode {
         mapped.append(decomposed, 0, first);
         for (int i = first; i < decomposed.length(); ) {
             int cp = decomposed.codePointAt(i);
+            i += Character.charCount(cp);
+            // Before the mapping, as UTS #39 orders the steps: an ignorable character the table maps is removed.
+            if (removedFromSkeleton(cp)) {
+                continue;
+            }
             String replacement = confusables.mapping(cp);
             if (replacement == null) {
                 mapped.appendCodePoint(cp);
             } else {
                 mapped.append(replacement);
             }
-            i += Character.charCount(cp);
         }
         return Normalizer.normalize(mapped, Normalizer.Form.NFD);
+    }
+
+    private boolean removedFromSkeleton(int cp) {
+        return skeletonRemovesIgnorables && NfkcCasefold.isDefaultIgnorable(cp);
+    }
+
+    /**
+     * Whether the skeleton removes Default_Ignorable_Code_Point. UTS #39 Revision 28, for Unicode 15.1, adds the
+     * step between the first NFD and the mapping; Revision 26, for 15.0, has NFD, the mapping and NFD alone.
+     */
+    private static boolean skeletonRemovesIgnorables(UnicodeVersion version) {
+        return switch (version) {
+            case V15_0 -> false;
+            case V15_1, V16_0, V17_0, V18_0 -> true;
+        };
     }
 
     /**
