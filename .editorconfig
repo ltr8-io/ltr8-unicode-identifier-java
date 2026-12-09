@@ -1,0 +1,33 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+# scripts/check-line-length.sh holds this, and passes what cannot be wrapped: a row of a Markdown table and a line
+# holding a URL.
+max_line_length = 125
+
+[*.{md,sh,yml}]
+indent_size = 2
+
+# Gradle writes the wrapper's scripts, and its update rewrites them whole.
+[{gradlew,gradlew.bat}]
+indent_size = unset
+max_line_length = off
+
+[gradlew.bat]
+end_of_line = crlf
+
+# The licences are their authors' texts, byte for byte: no editor reformats one.
+[{LICENSE,LICENSE-unicode.txt}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+max_line_length = unset
