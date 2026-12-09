@@ -153,7 +153,9 @@ The version released is the project's: every port releases it, each by its own s
 - A behaviour is pinned by a test that asserts results exactly, and a fix's test is shown to fail without the fix.
 - A test holds on every supported Java: it names no constant newer than Java 21, and where an answer is the JDK's
   version's it states the answer for each (`UnicodeTest.theRuntimeIsTheJdksVersion`).
-- Lines are at most 125 characters, comments and code.
+- Lines are at most 125 characters, comments and code. Java and Kotlin indent by four spaces, Markdown, shell and
+  YAML by two; files are UTF-8 with LF line ends, a final newline and no trailing whitespace. `.editorconfig` states
+  the same for an editor.
 - Every jar carries `LICENSE`, `NOTICE` and the Unicode License, `LICENSE-unicode.txt`, in its `META-INF`: the
   tables are derived from Unicode's data files. All three are committed, so that a jar waits on no fetch, and the
   build makes no jar where one is absent. `LICENSE-unicode.txt` is the `license.txt` beside the data files
