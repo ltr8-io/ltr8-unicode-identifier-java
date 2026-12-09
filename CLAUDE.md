@@ -7,12 +7,27 @@ joining-control contexts and restriction levels. It depends on nothing. IDNA2008
 this library's public properties, and belongs to whatever implements host names. What a format chooses — its own
 profile, the policy it applies, the words of a refusal — belongs to the format.
 
-`README.md` is the account a consumer reads. `BACKLOG.md` is the outstanding work and nothing else: an item that
-ships comes out entirely.
+`README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
+of its own.
+
+This repository is the Java port of the ltr8-unicode-identifier project, one library in several languages, managed
+from its hub, `../ltr8-unicode-identifier` (`ltr8-io/ltr8-unicode-identifier`). The hub holds what every port
+shares: the issues, the Unicode data files (`ucd/`), the comparison of the ports' answers (`conformance/`), each
+question's name in each language (`docs/surface.md`), the differences that are deliberate (`docs/differences.md`)
+and the rules of a release (`docs/releasing.md`).
+
+- **No port is the reference.** Two ports that differ are settled by the standards, UAX #31, UAX #15 and UTS #39,
+  for the Unicode version asked, and never by what another port answers.
+- **A change starts from an issue at the hub**, which commits and pull requests reference as
+  `Refs ltr8-io/ltr8-unicode-identifier#N` and never close: an issue that names ports is closed at the hub, when its
+  fix is released in every port it names. No issue is opened in this repository, and no pull request is taken from
+  outside the project: a change is made across every port at once.
+- **The version is the project's.** `X.Y.Z` means the same answers in every port on hosts of one Unicode version,
+  but for the differences `docs/differences.md` lists, and a release is cut in every port together.
 
 The library was developed as the module `ltr8-unicode` of the TSON Java implementation, and the commits before the
 build stood alone are that module's, with its files at the root: an issue or pull request such a message names is
-that repository's (`litterat/ltr8-io-tson-java#N`).
+that repository's (`litterat/ltr8-io-tson-java#N`). A bare `#N` in a message since is this repository's own.
 
 ## Build
 
@@ -50,15 +65,17 @@ committed, and CI fails where a committed table is not what the generator writes
 
 ## Shipping a change
 
-Code work follows the `/shipit` skill (`.claude/skills/shipit`): issue, branch off `main`, PR, CI green for the head
-commit, and a merge commit on the owner's word. Two stops hold on every change: before each commit, and at the open
+Code work follows the `/shipit` skill (`.claude/skills/shipit`): the hub issue, branch off `main`, PR, CI green for
+the head commit, and a merge commit on the owner's word. Two stops hold on every change: before each commit, and at the open
 PR. A merge is never unprompted, and the word to merge one PR is not the word for the next. A small change to prose
 alone commits to `main` when the owner says to commit.
 
 ## Releasing
 
 A release goes to Maven Central as one signed archive, and once published it is permanent: no step here is taken
-without the owner's word for that version. Only Gradle's own plugins take part; the upload is `curl`.
+without the owner's word for that version. The version released is the project's: every port releases it, each by
+its own steps and on the owner's word for that version of that port, under the rules of the hub's
+`docs/releasing.md`. Only Gradle's own plugins take part; the upload is `curl`.
 
 1. A change through `/shipit` sets `version` in `build.gradle.kts` to the release, and its merge commit is tagged
    `v<version>`.

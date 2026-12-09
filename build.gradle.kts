@@ -150,6 +150,11 @@ publishing {
                     connection.set("scm:git:https://github.com/ltr8-io/ltr8-unicode-identifier-java.git")
                     developerConnection.set("scm:git:ssh://git@github.com/ltr8-io/ltr8-unicode-identifier-java.git")
                 }
+                // The project's hub takes the issues of every port, so that a report is answered in each.
+                issueManagement {
+                    system.set("GitHub")
+                    url.set("https://github.com/ltr8-io/ltr8-unicode-identifier/issues")
+                }
             }
         }
     }

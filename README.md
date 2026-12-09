@@ -20,6 +20,10 @@ It implements three Unicode standards:
   restriction levels that limit how scripts mix in one name. These are methods of `Unicode`, and a
   `ConfusableScope` checks a set of names.
 
+It is the Java port of the ltr8-unicode-identifier project, one library in several languages, whose hub is
+[ltr8-io/ltr8-unicode-identifier](https://github.com/ltr8-io/ltr8-unicode-identifier). The project's documentation
+is published at https://ltr8.io.
+
 ## A first look
 
 `Unicode` is the way in: the library is its methods, the values they return and the enums those take (`Normalization`,
@@ -296,6 +300,19 @@ where each came from. `scripts/fetch-references.sh` checks that directory out in
 the script pins. The tests and the table generator need it, and the build says so where it is absent; compiling and
 the jars need only what is committed. The data files are no part of the published jar.
 
+## Issues and contributions
+
+Every port of the project answers the same questions, and the same version number means the same answers in each
+on hosts of one Unicode version, but for the
+[differences the hub lists](https://github.com/ltr8-io/ltr8-unicode-identifier/blob/main/docs/differences.md).
+
+A problem with this library, or with the project, is reported at the hub's
+[issues](https://github.com/ltr8-io/ltr8-unicode-identifier/issues), whichever port it concerns. Pull requests are
+not accepted here: the ports must answer alike, so a change is made by the project across every port at once, from
+an issue at the hub, which a pull request to one port cannot do. The hub's
+[CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-unicode-identifier/blob/main/CONTRIBUTING.md) gives the policy in
+full.
+
 ## Origin
 
 ltr8-unicode-identifier was written for [TSON](https://tson.io) (Typed Schema Object Notation), whose names are
@@ -304,6 +321,8 @@ Java implementation, [litterat/ltr8-io-tson-java](https://github.com/litterat/lt
 with its history because it knows nothing of TSON and is useful without it.
 
 ## Licence
+
+Copyright (c) 2026, [Litterat Pty Ltd](https://litterat.io).
 
 Apache License 2.0; see [LICENSE](LICENSE).
 
