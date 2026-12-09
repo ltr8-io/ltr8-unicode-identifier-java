@@ -17,9 +17,10 @@ that repository's (`litterat/ltr8-io-tson-java#N`).
 ## Build
 
 ```
+scripts/fetch-references.sh      # fetches the Unicode data files into .references/, at the commit it pins
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
-./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the carried data files
+./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the fetched data files
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -31,9 +32,21 @@ under each (`JAVA_HOME`); a change to a table or to version detection is run on 
 JDKs on the development machine are installed with SDKMAN, one directory a version under
 `~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
 
-Three source sets: `main` is the library, `tables` the generator and the Unicode data files it reads, which no jar
-carries, and `test` reads the data files through the generator's parser. The generator's output is committed, and
-CI fails where a committed table is not what the generator writes.
+The Unicode data files are not in this repository. They are in `ucd/` of `ltr8-io/ltr8-unicode-identifier`, the
+repository of what the ports of this library share: each file as unicode.org serves it, one directory a Unicode
+version, and a data file is added there and never here. `scripts/fetch-references.sh` checks its `ucd/` out, and
+nothing else of it, into the gitignored `.references/` at one commit, a full SHA which the script states and
+nothing else does, so the files a table is generated from change with that line. It fetches nothing where the
+commit is already checked out, and `--force` fetches from scratch.
+
+Gradle fetches nothing. The tests and `generateUnicodeTables` read the files, and without them fail before they
+start, naming the script; no test is skipped for want of a file. Everything else builds from what is committed, the
+tables and `LICENSE-unicode.txt`: `./gradlew classes`, the jars and `publishToMavenLocal`. CI fetches before it
+builds.
+
+Three source sets: `main` is the library, `tables` the generator, with the fetched data files as its resources,
+which no jar carries, and `test` reads the data files through the generator's parser. The generator's output is
+committed, and CI fails where a committed table is not what the generator writes.
 
 ## Shipping a change
 
@@ -53,7 +66,9 @@ without the owner's word for that version. Only Gradle's own plugins take part; 
    the jars, the POM and the module metadata, each with its signature and checksums. It refuses a snapshot. The
    signer is the `gpg` on the path, with its default key or the one `signing.gnupg.keyName` names in
    `~/.gradle/gradle.properties`. A machine with no keyring passes the private key, ascii-armoured, in
-   `ORG_GRADLE_PROJECT_signingKey` and its passphrase in `ORG_GRADLE_PROJECT_signingPassword`.
+   `ORG_GRADLE_PROJECT_signingKey` and its passphrase in `ORG_GRADLE_PROJECT_signingPassword`. The bundle is made
+   from what is committed and needs nothing fetched: CI, which fetches the data files, holds the tables and
+   `LICENSE-unicode.txt` to them on the commit the tag names.
 3. `scripts/upload-central-bundle.sh <the zip>` uploads it, with a Central Portal user token in
    `CENTRAL_TOKEN_USERNAME` and `CENTRAL_TOKEN_PASSWORD`. Maven Central validates the bundle and holds it.
 4. The owner publishes the held deployment in the Central Portal. Nothing else publishes it.
@@ -70,8 +85,10 @@ without the owner's word for that version. Only Gradle's own plugins take part; 
 - A test holds on every supported Java: it names no constant newer than Java 21, and where an answer is the JDK's
   version's it states the answer for each (`UnicodeTest.theRuntimeIsTheJdksVersion`).
 - Lines are at most 125 characters, comments and code.
-- Every jar carries `LICENSE`, `NOTICE` and the Unicode License as `META-INF/LICENSE-unicode.txt`, which is the
-  `license.txt` beside the data files: the tables are derived from them.
+- Every jar carries `LICENSE`, `NOTICE` and the Unicode License, `LICENSE-unicode.txt`, in its `META-INF`: the
+  tables are derived from Unicode's data files. All three are committed, so that a jar waits on no fetch, and the
+  build makes no jar where one is absent. `LICENSE-unicode.txt` is the `license.txt` beside the data files
+  (`UcdTablesTest.theUnicodeLicenseTheJarsCarryIsTheDataFiles`).
 
 ## Invariants
 
@@ -83,10 +100,10 @@ without the owner's word for that version. Only Gradle's own plugins take part; 
 - A range form judges `text[from, to)` as it judges the substring, and reads nothing past `to`: a range that ends
   inside a surrogate pair holds a lone surrogate (`RestrictionLevelTest.everyRangeIsJudgedAsItsSubstring`).
 - A table that changes for existing characters (UTS #39's two, Script_Extensions) is carried per version; one that
-  changes only at new code points is carried at the newest and read only where the JDK assigns. A data file is
-  carried for a version only where what is read from it changes, for a character that already existed, against the
-  next copy carried, so a test reads the oldest copy at or after the JDK's version. `UcdTablesTest` holds each table
-  to its files, and `./gradlew generateUnicodeTables` writes them all.
+  changes only at new code points is carried at the newest and read only where the JDK assigns. The shared `ucd/`
+  holds a data file for a version only where what is read from it changes, for a character that already existed,
+  against the next copy held, so a test reads the oldest copy at or after the JDK's version. `UcdTablesTest` holds
+  each table to its files, and `./gradlew generateUnicodeTables` writes them all.
 - A generated table is a whole file in `io.ltr8.unicode.identifier.data`, which is not exported; the generator edits no
   hand-written file. The class path does not hide that package, so no public member there exposes an array or a
   mutable collection: what crosses to `io.ltr8.unicode.identifier` is a lookup, which may answer an immutable set per code
