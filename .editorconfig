@@ -22,7 +22,8 @@ max_line_length = off
 [gradlew.bat]
 end_of_line = crlf
 
-# The licences are their authors' texts, byte for byte: no editor reformats one.
+# Each licence is the same bytes wherever it stands: LICENSE is the one file every ltr8-io repository carries, and
+# LICENSE-unicode.txt the one beside the Unicode data files. No editor reformats either.
 [{LICENSE,LICENSE-unicode.txt}]
 charset = unset
 end_of_line = unset
