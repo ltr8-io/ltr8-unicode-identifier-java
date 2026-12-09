@@ -39,8 +39,9 @@ public enum Normalization implements UnaryOperator<String> {
     /** NFKD: compatibility decomposition, NFKC's folds with every character left decomposed. */
     NFKD,
     /**
-     * {@code toNFKC_Casefold}, UAX #31 §5's form for names compared without case: NFKC, a full case fold, and the
-     * default ignorables removed. Over ASCII it is lowercasing.
+     * {@code toNFKC_Casefold} of the text in NFD, UAX #31 §5's form for names compared without case: NFKC, a full
+     * case fold, and the default ignorables removed. Two spellings of one text fold to one string, whatever form
+     * each is in. Over ASCII it is lowercasing.
      */
     NFKC_CASEFOLD,
     /**

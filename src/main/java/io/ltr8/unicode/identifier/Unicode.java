@@ -137,8 +137,10 @@ public final class Unicode {
     }
 
     /**
-     * {@code toNFKC_Casefold(text)} (The Unicode Standard §3.13), the form UAX #31 §5 gives identifiers compared
-     * without case: {@code text} itself when it is folded already.
+     * {@code toNFKC_Casefold(NFD(text))} (The Unicode Standard §3.13), the form UAX #31 §5 gives identifiers
+     * compared without case: {@code text} itself when it is folded already. Two texts are an identifier caseless
+     * match (D147) exactly when this is equal for both, so canonically equivalent spellings fold to one string
+     * whatever form they arrive in.
      */
     public static String nfkcCasefold(String text) {
         return NfkcCasefold.apply(text);

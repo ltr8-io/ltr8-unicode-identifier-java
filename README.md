@@ -123,7 +123,8 @@ Unicode.isVirama('\u094D');              // true: DEVANAGARI SIGN VIRAMA
 `ASCII_CASEFOLD`. `apply(text)` puts text into the form and `isNormalized(text)` says whether it already is. A form
 is a `UnaryOperator<String>`, so it stands where a function over text is wanted, as in
 `names.map(Normalization.NFKC_CASEFOLD)`. `Unicode.nfc`, `Unicode.nfkc` and `Unicode.nfkcCasefold` are the same
-forms as static calls.
+forms as static calls. `NFKC_CASEFOLD` folds the text in NFD, as the Unicode Standard's identifier caseless match
+does (D147), so two spellings of one text fold to one string whatever form each arrives in.
 
 ```java
 Normalization.NFKC.apply("\uFB01le");                // "file", from the fi ligature
