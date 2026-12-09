@@ -121,6 +121,26 @@ class NormalizationTest {
         assertEquals("content-type", lowercase.apply("Content-Type"));
     }
 
+    /**
+     * U+0345 is a mark that folds to a letter, iota. Alpha, ypogegrammeni, acute is one text with alpha, acute,
+     * ypogegrammeni, its NFD, and with U+1FB4, its NFC: all three fold to alpha-with-acute and iota.
+     */
+    @Test
+    void spellingsOfOneTextFoldToOneStringWhateverFormTheyAreIn() {
+        String written = "\u03B1\u0345\u0301";
+        String composed = Normalization.NFC.apply(written);
+        String decomposed = Normalization.NFD.apply(written);
+        assertEquals("\u1FB4", composed);
+        assertEquals("\u03B1\u0301\u0345", decomposed);
+        for (String spelling : List.of(written, composed, decomposed)) {
+            assertEquals("\u03AC\u03B9", Normalization.NFKC_CASEFOLD.apply(spelling), spelling);
+            assertEquals("\u03AC\u03B9", Unicode.nfkcCasefold(spelling), spelling);
+            assertFalse(Normalization.NFKC_CASEFOLD.isNormalized(spelling), spelling);
+        }
+        assertTrue(Normalization.NFKC_CASEFOLD.isNormalized("\u03AC\u03B9"));
+        assertEquals("\u0301\u03B9", Unicode.nfkcCasefold("\u0345\u0301"));
+    }
+
     /** {@link Unicode#nfkc} is the form {@link Normalization#NFKC}: the fi ligature and a full-width letter fold. */
     @Test
     void nfkcAsAStaticCallIsTheForm() {
