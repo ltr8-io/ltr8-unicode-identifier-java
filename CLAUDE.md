@@ -65,20 +65,72 @@ committed, and CI fails where a committed table is not what the generator writes
 
 ## Shipping a change
 
-Code work follows the `/shipit` skill (`.claude/skills/shipit`): the hub issue, branch off `main`, PR, CI green for
-the head commit, and a merge commit on the owner's word. Two stops hold on every change: before each commit, and at the open
-PR. A merge is never unprompted, and the word to merge one PR is not the word for the next. A small change to prose
-alone commits to `main` when the owner says to commit.
+Every change reaches `main` through a pull request, prose included, and nothing is committed to `main` directly.
+`main` is protected: it takes only a pull request whose checks passed, and the checks required are CI's jobs by the
+names its matrix gives them, `Java 21` and `Java 27`, which move when the matrix does. A commit to a branch waits for
+nothing; only a release waits for the owner's word (Releasing).
+
+1. The hub issue the work starts from (`gh issue view <n> -R ltr8-io/ltr8-unicode-identifier`): the defect or the
+   goal, with its reproduction, and the record of why. It exists before the work does. No issue is opened in this
+   repository; where the work has none at the hub, say so and wait for it.
+2. A branch off an up-to-date `main`.
+3. The checks below, all passing, before the pull request is opened.
+4. Each commit's message ends `Refs ltr8-io/ltr8-unicode-identifier#N`, then the co-author line, and the pull
+   request names the issue the same way. Never a closing keyword (`Closes`, `Fixes`), in a commit or in the pull
+   request: it would close the hub issue at the merge, and an issue that names ports closes when its fix is released
+   in every port it names.
+5. `git push -u origin <branch>`, then `gh pr create --base main`.
+6. A CI result is believed only once it is matched to the head commit's SHA. `gh pr checks --watch` can return at once
+   with the previous commit's finished run:
+
+   ```
+   SHA=$(git rev-parse HEAD)
+   gh run list --branch "$(git branch --show-current)" --json headSha,databaseId,status,conclusion \
+     --jq ".[] | select(.headSha == \"$SHA\")"
+   gh run watch <id> --exit-status        # never piped: a pipe reports the last command's status
+   gh run view <id> --json headSha,status,conclusion
+   ```
+
+7. A pull request of code is assessed by an agent that did not write it, given the project and the pull request and
+   nothing else: not the writer's session, nor the manager's brief or conclusions. A finding goes back to the writer,
+   and the pull request is assessed again. A pull request of documentation alone needs no assessment.
+8. The manager merges it, once its assessment is clean, with a merge commit, which keeps the branch visible in
+   history: `gh pr merge <n> --merge`. Whoever wrote the change does not merge it. The hub issue stays open, the pull
+   request linked from it: closing it is the hub's, at the release, and the merged branch is deleted once it is
+   closed.
+
+The checks before a pull request is opened:
+
+- `scripts/fetch-references.sh`, then the tests for the area and `./gradlew build`, on Java 21 and on the newest Java
+  installed, `JAVA_HOME` set to each. The build compiles for 21 whichever JDK runs it, runs Javadoc under doclint, so
+  a dangling `{@link}` fails it, and runs the tests on that JDK. The count of tests that ran comes from
+  `build/test-results`, not the last line of the output.
+- A fix's test fails without the fix: undo the change to the main code in the working tree, run the new test and see
+  it fail, then restore the change. The pull request says this was done. A test that passes either way guards nothing.
+- `scripts/check-line-length.sh main` reports no line the branch adds over 125 characters. A long line already in a
+  touched file is not the change's to fix.
+- The comments of every edited class say why, never what (Conventions): those the edit made untrue or needless are
+  deleted, and none describes the change.
+- `README.md` says what the library now does. A change a caller can see changes the README in the same pull request:
+  the public types, the rules a newcomer meets, the refusals, the versions carried and what is implemented.
+- The invariants below hold, each still naming the test that holds it, and change only where an invariant changed.
+- A change to a table, the generator, the commit the data files are pinned at or version detection is run on every
+  carried Unicode version: `./gradlew generateUnicodeTables` leaves `git status` clean, the generated files being
+  committed, and the build passes on a Java of each version (`UnicodeVersion` says which Java ships which), not on 21
+  and the newest alone.
+- The hub's open issues, which are the outstanding work, are swept (`gh issue list -R ltr8-io/ltr8-unicode-identifier`):
+  of each, not only the one the work started from, whether the branch settles it or makes it false. The pull request
+  names each one it does, for the manager; closing an issue is the hub's.
 
 ## Releasing
 
-A release goes to Maven Central as one signed archive, and once published it is permanent: no step here is taken
-without the owner's word for that version. The version released is the project's: every port releases it, each by
-its own steps and on the owner's word for that version of that port, under the rules of the hub's
+A release goes to Maven Central as one signed archive, and once published it is permanent: a release waits for the
+owner's word for that version of this port, its tag and its publishing alike, and publishing is the owner's own act.
+The version released is the project's: every port releases it, each by its own steps, under the rules of the hub's
 `docs/releasing.md`. Only Gradle's own plugins take part; the upload is `curl`.
 
-1. A change through `/shipit` sets `version` in `build.gradle.kts` to the release, and its merge commit is tagged
-   `v<version>`.
+1. A pull request, by Shipping a change, sets `version` in `build.gradle.kts` to the release, and on the owner's word
+   its merge commit is tagged `v<version>`.
 2. `./gradlew centralBundle`, on that tag, makes `build/central/ltr8-unicode-identifier-<version>-central-bundle.zip`:
    the jars, the POM and the module metadata, each with its signature and checksums. It refuses a snapshot. The
    signer is the `gpg` on the path, with its default key or the one `signing.gnupg.keyName` names in
@@ -89,7 +141,7 @@ its own steps and on the owner's word for that version of that port, under the r
 3. `scripts/upload-central-bundle.sh <the zip>` uploads it, with a Central Portal user token in
    `CENTRAL_TOKEN_USERNAME` and `CENTRAL_TOKEN_PASSWORD`. Maven Central validates the bundle and holds it.
 4. The owner publishes the held deployment in the Central Portal. Nothing else publishes it.
-5. A change sets `version` to the next snapshot, and the README's coordinates name the version released.
+5. A pull request sets `version` to the next snapshot, and the README's coordinates name the version released.
 
 ## Conventions
 
