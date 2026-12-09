@@ -40,15 +40,17 @@ import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
  * Every carried table against the Unicode data files it is written from, the generator's resources in
- * {@code ucd/<version>/}, over every code point but the surrogates.
+ * {@code ucd/<version>/}, over every code point but the surrogates. The files are those of the repository the ports
+ * of this library share, which {@code scripts/fetch-references.sh} fetches at the commit it pins.
  *
- * <p>A data file is carried for a version only where what this library reads from it changes, for a character
- * that already existed, against the next copy carried. So the oldest copy at or after the running JDK's Unicode
+ * <p>A data file is held there for a version only where what this library reads from it changes, for a character
+ * that already existed, against the next copy held. So the oldest copy at or after the running JDK's Unicode
  * version, usually the newest, agrees with that version's own file at every code point the JDK assigns, and that
  * is where a predicate reading the JDK ({@link Xid}, {@link NfkcCasefold}, {@link JoiningControls}) is held to it;
  * at a code point the JDK leaves unassigned, the predicate answers the default every version's file gives one. A
@@ -275,6 +277,16 @@ class UcdTablesTest {
                 Unicode::isPatternWhitespace);
     }
 
+    /**
+     * The jars take the licence from the root, where it is committed, so that none is built without it: this is
+     * what keeps that copy the one beside the data files.
+     */
+    @Test
+    void theUnicodeLicenseTheJarsCarryIsTheDataFiles() throws IOException {
+        assertArrayEquals(Files.readAllBytes(ucd("license.txt")), Files.readAllBytes(Path.of("LICENSE-unicode.txt")),
+                "LICENSE-unicode.txt is not ucd/license.txt");
+    }
+
     /** The directory of {@code version}'s files: {@code 16.0.0} for {@code 16.0}. */
     static String directory(UnicodeVersion version) {
         return version + ".0";
@@ -286,13 +298,9 @@ class UcdTablesTest {
 
     /** The directories holding a copy of {@code name}, oldest first. */
     private static List<String> copies(String name) throws IOException {
-        URL url = UcdTablesTest.class.getResource("ucd");
-        assertNotNull(url, "no ucd directory in the generator's resources");
-        try (Stream<Path> dirs = Files.list(Path.of(url.toURI()))) {
+        try (Stream<Path> dirs = Files.list(ucd(""))) {
             return dirs.filter(dir -> Files.isRegularFile(dir.resolve(name))).map(dir -> dir.getFileName().toString())
                     .sorted(Comparator.comparing(UcdTablesTest::numeric, Arrays::compare)).toList();
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
         }
     }
 
@@ -312,10 +320,15 @@ class UcdTablesTest {
     }
 
     static UcdFile file(String version, String name) throws IOException {
-        URL url = UcdTablesTest.class.getResource("ucd/" + version + "/" + name);
-        assertNotNull(url, "no ucd/" + version + "/" + name + " in the generator's resources");
+        return UcdFile.read(ucd(version + "/" + name));
+    }
+
+    /** A file of {@code ucd/}, or the directory itself for the empty path. */
+    private static Path ucd(String path) {
+        URL url = UcdTablesTest.class.getResource("/ucd/" + path);
+        assertNotNull(url, "no ucd/" + path + " in the generator's resources: run scripts/fetch-references.sh");
         try {
-            return UcdFile.read(Path.of(url.toURI()));
+            return Path.of(url.toURI());
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }

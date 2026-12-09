@@ -17,10 +17,34 @@ java {
     withJavadocJar()
 }
 
-// The generator that writes the carried tables, and the Unicode data files it writes them from as its resources:
-// a source set of its own, so neither is in the published jar. The tests read the files through its parser.
-val tables = sourceSets.create("tables")
-val ucd = "src/tables/resources/io/ltr8/unicode/identifier/ucd"
+// The Unicode data files are the ucd/ of the repository of what the ports of this library share, which
+// scripts/fetch-references.sh checks out here at the commit it pins. This build fetches nothing: the tables written
+// from the files are committed, so only the generator and the tests read them.
+val shared = file(".references/ltr8-unicode-identifier")
+val ucd = shared.resolve("ucd")
+
+// The generator that writes the carried tables, with the data files as its resources: a source set of its own, so
+// neither is in the published jar. The tests read the files from its class path, through its parser.
+val tables = sourceSets.create("tables") {
+    resources {
+        setSrcDirs(listOf(shared))
+        include("ucd/**")
+    }
+}
+
+// A source directory that is absent is an empty one to Gradle, which would run the generator and the tests as far as
+// the first file they miss. Whatever reads the files fails here first, with the command that fetches them.
+val requireUnicodeDataFiles = tasks.register("requireUnicodeDataFiles") {
+    doLast {
+        if (!ucd.isDirectory) {
+            throw GradleException("The Unicode data files are not in $ucd: run scripts/fetch-references.sh")
+        }
+    }
+}
+
+tasks.named(tables.processResourcesTaskName) {
+    dependsOn(requireUnicodeDataFiles)
+}
 
 dependencies {
     testImplementation(tables.output)
@@ -62,13 +86,17 @@ tasks.withType<Test> {
 }
 
 // Each jar is redistributed on its own, the sources and the Javadoc too, so each carries the terms it is under:
-// the library's, and the Unicode License's for the tables derived from Unicode's data files.
+// the library's, and the Unicode License's for the tables derived from Unicode's data files. The Unicode License is
+// committed beside the others, so that a jar needs nothing fetched; UcdTablesTest holds it to the data files' own.
+val terms = listOf("LICENSE", "NOTICE", "LICENSE-unicode.txt").map { file(it) }
+
 tasks.withType<Jar> {
     metaInf {
-        from("LICENSE", "NOTICE")
-        from("$ucd/license.txt") {
-            rename { "LICENSE-unicode.txt" }
-        }
+        from(terms)
+    }
+    // A copy leaves out a file that is absent and says nothing, and a jar published without its terms stays so.
+    doFirst {
+        terms.filterNot { it.isFile }.forEach { throw GradleException("$it is absent, and every jar carries it") }
     }
 }
 
@@ -76,9 +104,10 @@ tasks.register<JavaExec>("generateUnicodeTables") {
     group = "build"
     description = "Writes the carried Unicode tables, as io.ltr8.unicode.identifier.data, from every carried " +
         "version's data files."
+    dependsOn(requireUnicodeDataFiles)
     classpath = tables.runtimeClasspath
     mainClass.set("io.ltr8.unicode.identifier.tables.GenerateTables")
-    args(file(ucd), file("src/main/java/io/ltr8/unicode/identifier/data"))
+    args(ucd, file("src/main/java/io/ltr8/unicode/identifier/data"))
 }
 
 // Maven Central takes a release as one archive laid out as a Maven repository, uploaded whole. This directory is that
