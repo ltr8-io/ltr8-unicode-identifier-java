@@ -22,7 +22,8 @@ max_line_length = off
 [gradlew.bat]
 end_of_line = crlf
 
-# The licences are their authors' texts, byte for byte: no editor reformats one.
+# Each licence is the same bytes as a file kept elsewhere, so no editor reformats either: LICENSE as the hub and
+# every port of this project carry it, and LICENSE-unicode.txt as the hub's ucd/license.txt.
 [{LICENSE,LICENSE-unicode.txt}]
 charset = unset
 end_of_line = unset
