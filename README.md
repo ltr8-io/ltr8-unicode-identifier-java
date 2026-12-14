@@ -401,7 +401,7 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 ## Building
 
 ```
-scripts/fetch-references.sh      # fetches the Unicode data files the tests and the table generator read
+scripts/fetch-references.sh      # fetches the Unicode data files and the stated cases the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
 ./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.2-SNAPSHOT in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
@@ -413,9 +413,11 @@ Unicode version. To test on another, run the build with `JAVA_HOME` set to it.
 The Unicode data files the tables are generated from, and the tests hold them to, are in `ucd/` of
 [ltr8-io/ltr8-unicode-identifier](https://github.com/ltr8-io/ltr8-unicode-identifier), the repository of what this
 library's implementations in each language share: each file as unicode.org serves it, and `SOURCES.txt` there names
-where each came from. `scripts/fetch-references.sh` checks that directory out into `.references/`, at the commit
-the script pins. The tests and the table generator need it, and the build says so where it is absent; compiling and
-the jars need only what is committed. The data files are no part of the published jar.
+where each came from. `conformance/cases/` there states texts and the answer a parser of identifiers gives each,
+worked out from the standards, and the tests ask this library every one that a `CharSequence` can hold.
+`scripts/fetch-references.sh` checks both directories out into `.references/`, at the commit the script pins. The
+tests need them, and the table generator the first, and the build says so where one is absent; compiling and the jars
+need only what is committed. Neither is any part of the published jar.
 
 ## Issues and contributions
 
