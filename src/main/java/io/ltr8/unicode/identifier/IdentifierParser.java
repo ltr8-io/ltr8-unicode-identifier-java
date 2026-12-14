@@ -49,12 +49,15 @@ import java.util.stream.IntStream;
  * limit of its own, and may be longer than its text: up to 11 times as many bytes, in {@link Normalization#NFKC},
  * {@link Normalization#NFKD} and {@link Normalization#NFKC_CASEFOLD}.
  *
- * <p><b>The four ways in agree on every text.</b> {@link #parse(CharSequence) parse} answers the value and throws an
+ * <p><b>The ways in agree on every text.</b> {@link #parse(CharSequence) parse} answers the value and throws an
  * {@link IdentifierSyntaxException} for a text that is no identifier of the profile, or an
  * {@link IdentifierConstraintException} for a length the parser declines. {@link #tryParse(CharSequence) tryParse}
  * answers the value or empty, and {@link #isValid(CharSequence) isValid} whether there is one.
- * {@link #parse(CharSequence, int, int, IdentifierRefusal)} answers a refusal by a function of the caller's, and no
- * exception is made.
+ *
+ * <p>The caller can decide what a parse builds and what a refusal answers:
+ * {@link #parse(CharSequence, IdentifierValue, IdentifierRefusal)} takes the function that makes the value and the one that
+ * answers a refusal, with no exception made, and {@link #reader} binds the two once. {@link #parse(CharSequence)} is that
+ * form with the value as it is and {@link IdentifierRefusal#throwing()}.
  *
  * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)} of a larger one. It must not change during
  * a call. A text that is refused for its length is not read past {@link #maxLength()}.
@@ -65,6 +68,8 @@ public final class IdentifierParser {
     private static final int MAX_LENGTH_LIMIT = 2_048;
 
     private static final int DEFAULT_MAX_LENGTH = 256;
+
+    private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
 
     /** Answers a refusal with null, which no value is. */
     private static final IdentifierRefusal<String> NO_VALUE = new IdentifierRefusal<>() {
@@ -176,19 +181,46 @@ public final class IdentifierParser {
      * @throws IndexOutOfBoundsException     if {@code [from, to)} is not a range of {@code text}
      */
     public String parse(CharSequence text, int from, int to) {
-        return parse(text, from, to, IdentifierRefusal.throwing());
+        return read(text, from, to, AS_IT_IS, IdentifierRefusal.throwing());
     }
 
     /**
-     * The identifier {@code text[from, to)} is, and otherwise what {@code refusal} answers: for a caller that words its
-     * own diagnostics, or that must not pay for an exception. {@link IdentifierRefusal#throwing()} is the refusal the
-     * other two {@code parse} methods use.
+     * What {@code value} makes of the identifier {@code text} is, and otherwise what {@code refusal} answers:
+     * {@link #parse(CharSequence)} with the caller deciding what is built, and wording its own diagnostics with no exception
+     * made. Whatever either function returns or throws is the parse's.
+     *
+     * @throws NullPointerException if an argument is null
+     */
+    public <T> T parse(CharSequence text, IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
+        return parse(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
+    }
+
+    /**
+     * {@link #parse(CharSequence, IdentifierValue, IdentifierRefusal)} of the text that {@code text[from, to)} holds.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     * @throws NullPointerException      if an argument is null
      */
-    public String parse(CharSequence text, int from, int to, IdentifierRefusal<String> refusal) {
-        Objects.checkFromToIndex(from, to, text.length());
+    public <T> T parse(CharSequence text, int from, int to, IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(value, "value");
         Objects.requireNonNull(refusal, "refusal");
+        return read(text, from, to, value, refusal);
+    }
+
+    /**
+     * This parser with {@code value} and {@code refusal} bound to it, for a caller that reads many texts with the same two
+     * functions.
+     *
+     * @throws NullPointerException if an argument is null
+     */
+    public <T> IdentifierReader<T> reader(IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
+        return new IdentifierReader<>(this, value, refusal);
+    }
+
+    /** The one read behind every way in but {@code isValid}, which makes no value. */
+    <T> T read(CharSequence text, int from, int to, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
+        Objects.checkFromToIndex(from, to, text.length());
         if (Utf8Length.isShorterThan(text, from, to, minLength)) {
             return refusal.constraint(text, from, to, Constraint.MIN_LENGTH);
         }
@@ -201,24 +233,24 @@ public final class IdentifierParser {
         // A lone surrogate is refused before anything else of the text, and is looked for only where there can be one: the
         // profile refuses it in a text that the form did not change.
         if (value == given && found == null && !surrogateAdded) {
-            return value;
+            return made.of(text, from, to, value);
         }
-        return judged(text, from, to, given, value, found, refusal);
+        return judged(text, from, to, given, value, found, made, refusal);
     }
 
     /**
-     * What {@code parse} answers for a range that the form changed to {@code value}, or that {@code found} refuses. It is
+     * What {@code read} answers for a range that the form changed to {@code value}, or that {@code found} refuses. It is
      * apart from the read of an ordinary name, which is faster without it.
      */
-    private static String judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
-                                 IdentifierRefusal<String> refusal) {
+    private static <T> T judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
+                                IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
         int lone = TextRange.loneSurrogate(text, from, to);
         if (lone >= 0) {
             return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
                     : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty());
         }
         if (found == null) {
-            return value;
+            return made.of(text, from, to, value);
         }
         return value.equals(given)
                 ? refusal.syntax(text, from, to, found.rule(), from + found.index(), Optional.empty())
@@ -236,7 +268,7 @@ public final class IdentifierParser {
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
     public Optional<String> tryParse(CharSequence text, int from, int to) {
-        return Optional.ofNullable(parse(text, from, to, NO_VALUE));
+        return Optional.ofNullable(read(text, from, to, AS_IT_IS, NO_VALUE));
     }
 
     /**

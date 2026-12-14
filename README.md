@@ -121,14 +121,16 @@ one call. It judges the text's length, puts the text in the profile's form, judg
 and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a profile in NFC, as the
 one character `é`.
 
-| Method                           | Answers                                                                         |
-|----------------------------------|---------------------------------------------------------------------------------|
-| `parse(text)`                    | the identifier, or throws                                                       |
-| `tryParse(text)`                 | an `Optional` of the identifier, empty where the text is refused                |
-| `isValid(text)`                  | whether the text reads                                                          |
-| `parse(text, from, to, refusal)` | the identifier, or what your function answers of the refusal, with no exception |
+| Method                        | Answers                                                                            |
+|-------------------------------|------------------------------------------------------------------------------------|
+| `parse(text)`                 | the identifier, or throws                                                          |
+| `tryParse(text)`              | an `Optional` of the identifier, empty where the text is refused                   |
+| `isValid(text)`               | whether the text reads                                                             |
+| `parse(text, value, refusal)` | what your function `value` makes of the identifier, or what your `refusal` answers |
+| `reader(value, refusal)`      | an `IdentifierReader`, the parser with the two functions bound to it               |
 
-The first three take a range `[from, to)` too. A refusal is one of two kinds, neither a kind of the other:
+The first four take a range `[from, to)` too, after the text. A refusal is one of two kinds, neither a kind of the
+other:
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
@@ -144,16 +146,35 @@ no parser without a limit: it is what keeps the time of a read small, whatever t
 own, and can be 11 times as many bytes as the text (`U+FDFA` in NFKC), so a caller who must bound what it stores checks
 the value.
 
-A caller with diagnostics of its own passes an `IdentifierRefusal`, a lambda for the syntax alone. A refused length still
-throws, unless `constraint` is overridden as well:
+**How do I build my own value, or word my own refusal?** Give the parser two functions, and bind them once where many texts
+are read. They are the two that the family's other Java parsers take:
 
 ```java
-IdentifierParser columns = IdentifierParser.builder(names).maxLength(64).build();
-String column = columns.parse(buffer, from, to, (text, start, end, rule, index, value) -> {
-    errors.add(rule + " at " + index);
-    return "invalid";
-});
+record Column(String name, int at) {}
+
+IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64).build().reader(
+        (text, from, to, value) -> new Column(value, from),
+        (text, from, to, rule, index, value) -> {
+            errors.add("the column " + IdentifierRefusal.detail(text, from, to, rule, index, value));
+            return null;
+        });
+
+columns.read("total, 2nd", 0, 5);    // Column[name=total, at=0]
+columns.read("total, 2nd", 7, 10);   // null, and errors holds
+                                     // "the column has U+0032 at index 7, which cannot start an identifier"
 ```
+
+- **The value function**, an `IdentifierValue`, is given the text, its range and the identifier in the profile's form. It
+  is called once for a text that reads, and never for one refused. A rule of your own, a pattern or a list of names, is
+  judged there.
+- **The refusal function**, an `IdentifierRefusal`, is given the text, its range and what `IdentifierSyntaxException`
+  would carry, with no exception made. `IdentifierRefusal.detail` words it, as the exception's `detail()` and message do.
+  `IdentifierRefusal.throwing()` throws what `parse` throws.
+- **A refused length still throws** from a lambda, so that none is passed over unseen. A caller that must not be thrown at
+  implements `constraint` beside `syntax`.
+
+What either returns, `null` included, or throws is the read's. A reader is immutable, and safe to share between threads
+where its functions are.
 
 **Is this character space, or invisible?** The properties `java.lang.Character` lacks are static methods of `Unicode`.
 `isWhitespace(cp)` is Unicode's White_Space, which `Character.isWhitespace` is not; `isPatternWhitespace(cp)` is the
@@ -302,7 +323,8 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than `maxLength` bytes is refused with no copy.
+  already is answered itself, and a text of more than `maxLength` bytes is refused with no copy. A parse with functions
+  that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
   `String`, so `apply` takes no other sequence.

@@ -85,6 +85,23 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+// What a parse allocates is measured in the interpreter, which allocates exactly what the bytecode does. Compiled code
+// can only allocate less, and C2 removes an allocation at one call site and not at another, so a compiled figure moves
+// with what was inlined. On its own task so that the rest of the suite keeps the JIT; `test` runs it.
+val parseAllocation = tasks.register<Test>("parseAllocation") {
+    description = "Measures what each parse of an identifier allocates, in the interpreter."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("*ParseAllocationTest") }
+    jvmArgs("-Xint")
+}
+
+tasks.test {
+    filter { excludeTestsMatching("*ParseAllocationTest") }
+    dependsOn(parseAllocation)
+}
+
 // Each jar is redistributed on its own, the sources and the Javadoc too, so each carries the terms it is under:
 // the library's, and the Unicode License's for the tables derived from Unicode's data files. The Unicode License is
 // committed beside the others, so that a jar needs nothing fetched; UcdTablesTest holds it to the data files' own.

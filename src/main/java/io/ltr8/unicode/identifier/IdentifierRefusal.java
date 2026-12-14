@@ -20,7 +20,7 @@ import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
 import java.util.Optional;
 
 /**
- * What a read of {@link IdentifierParser} answers in place of a value, where it refuses a text: a function of the
+ * What a parse of {@link IdentifierParser} answers in place of a value, where it refuses a text: a function of the
  * caller's, so that a caller with diagnostics of its own words them with no exception made or caught. A refusal of the
  * syntax alone is a lambda. Each method is given the sequence and the range the read was given, answers the read's
  * result, and may throw an exception of its own.
@@ -34,7 +34,7 @@ import java.util.Optional;
 public interface IdentifierRefusal<T> {
 
     /**
-     * Answers {@code text[from, to)}, which is no identifier of the parser's profile.
+     * Answers {@code text[from, to)}, which is no identifier of the parser's profile. {@link #detail} words it.
      *
      * @param rule  the rule broken, one of the six {@link IdentifierSyntaxException#rule()} names
      * @param index the index of the character refused: into {@code value} where there is one, from 0, and otherwise into
@@ -62,5 +62,21 @@ public interface IdentifierRefusal<T> {
         return (text, from, to, rule, index, value) -> {
             throw new IdentifierSyntaxException(text, from, to, rule, index, value);
         };
+    }
+
+    /**
+     * What is wrong with {@code text[from, to)}, which a parse refused with these arguments, as
+     * {@link IdentifierSyntaxException#detail()} words it: a predicate on the text that quotes neither it nor {@code value},
+     * {@code "has U+0032 at index 0, which cannot start an identifier"}.
+     */
+    static String detail(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
+        if (rule == Violation.Rule.EMPTY) {
+            return value.isPresent() ? "is empty once normalized, and an identifier may not be"
+                    : "is empty, and an identifier may not be";
+        }
+        int codePoint = value.isPresent() ? TextRange.codePointAt(value.get(), index, value.get().length())
+                : TextRange.codePointAt(text, index, to);
+        return "has U+%04X at index %d".formatted(codePoint, index) + (value.isPresent() ? " of its normalized form" : "")
+                + ", which" + IdentifierProfile.words(rule);
     }
 }
