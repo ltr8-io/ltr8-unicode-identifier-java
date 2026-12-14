@@ -58,4 +58,15 @@ class Utf8LengthTest {
             assertTrue(Utf8Length.isShorterThan(text, 0, text.length(), 100 * each + 1));
         }
     }
+
+    /** The unit before the surrogates is not the high half of a pair, nor the one after them the low half. */
+    @Test
+    void aSurrogateBesideItsNeighboursCountsThree() {
+        for (String text : new String[] {"\uD7FF\uDC00", "\uD800\uE000", "\uDC00\uD800"}) {
+            assertFalse(Utf8Length.isLongerThan(text, 0, 2, 6));
+            assertTrue(Utf8Length.isLongerThan(text, 0, 2, 5));
+            assertFalse(Utf8Length.isShorterThan(text, 0, 2, 6));
+            assertTrue(Utf8Length.isShorterThan(text, 0, 2, 7));
+        }
+    }
 }
