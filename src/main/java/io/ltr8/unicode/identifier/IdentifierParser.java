@@ -20,6 +20,7 @@ import io.ltr8.unicode.identifier.IdentifierProfile.Misplaced;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 /**
  * Reads a text as an identifier of one profile: puts it in the profile's {@link Normalization} form, judges what that
@@ -34,10 +35,13 @@ import java.util.Optional;
  * </pre>
  *
  * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against
- * {@link #minLength()}, then against {@link #maxLength()}, before anything else is asked of it; then the value its form
- * makes. The form is applied once, and a value that is not in it is refused as
- * {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}. Only a text that is not well formed makes one: a character that
- * {@link Normalization#NFKC_CASEFOLD} removes from between two lone surrogates leaves them a pair.
+ * {@link #minLength()}, then against {@link #maxLength()}, before anything else is asked of it; then a lone surrogate, at
+ * the first; then the value its form makes. A text with a lone surrogate is not well formed, and is refused whatever the
+ * profile and its form would make of it: where {@link Normalization#NFKC_CASEFOLD} removes a character from between two
+ * halves, they would become a pair that the text does not hold. It is refused in the text as it is given, as
+ * {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER} where it comes first and
+ * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} after that. A well-formed text's value is in the
+ * form, so nothing is refused as {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}.
  *
  * <p><b>A length is the text's as it is given, in bytes of UTF-8</b>, which every port of this library counts alike. A
  * lone surrogate, which has no UTF-8, counts three, and so does the half of a pair that a range cuts. No parser reads
@@ -79,11 +83,15 @@ public final class IdentifierParser {
     private final IdentifierProfile profile;
     private final int minLength;
     private final int maxLength;
+    /** Whether the profile admits a lone surrogate, which only one that adds it does. */
+    private final boolean surrogateAdded;
 
     private IdentifierParser(Builder builder) {
         this.profile = builder.profile;
         this.minLength = builder.minLength;
         this.maxLength = builder.maxLength;
+        this.surrogateAdded = IntStream.rangeClosed(Character.MIN_SURROGATE, Character.MAX_SURROGATE)
+                .anyMatch(profile::adds);
     }
 
     /** A builder of a parser of {@code profile}'s identifiers, of a text of any length to 256 bytes of UTF-8. */
@@ -181,13 +189,34 @@ public final class IdentifierParser {
     public String parse(CharSequence text, int from, int to, IdentifierRefusal<String> refusal) {
         Objects.checkFromToIndex(from, to, text.length());
         Objects.requireNonNull(refusal, "refusal");
-        Constraint broken = brokenLength(text, from, to);
-        if (broken != null) {
-            return refusal.constraint(text, from, to, broken);
+        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+            return refusal.constraint(text, from, to, Constraint.MIN_LENGTH);
+        }
+        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+            return refusal.constraint(text, from, to, Constraint.MAX_LENGTH);
         }
         String given = TextRange.string(text, from, to);
         String value = profile.normalization().apply(given);
-        Misplaced found = misplaced(value, given);
+        Misplaced found = profile.misplaced(value, 0, value.length());
+        // A lone surrogate is refused before anything else of the text, and is looked for only where there can be one: the
+        // profile refuses it in a text that the form did not change.
+        if (value == given && found == null && !surrogateAdded) {
+            return value;
+        }
+        return judged(text, from, to, given, value, found, refusal);
+    }
+
+    /**
+     * What {@code parse} answers for a range that the form changed to {@code value}, or that {@code found} refuses. It is
+     * apart from the read of an ordinary name, which is faster without it.
+     */
+    private static String judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
+                                 IdentifierRefusal<String> refusal) {
+        int lone = TextRange.loneSurrogate(text, from, to);
+        if (lone >= 0) {
+            return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
+                    : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty());
+        }
         if (found == null) {
             return value;
         }
@@ -226,47 +255,17 @@ public final class IdentifierParser {
      */
     public boolean isValid(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
-        if (brokenLength(text, from, to) != null) {
+        if (Utf8Length.isShorterThan(text, from, to, minLength) || Utf8Length.isLongerThan(text, from, to, maxLength)) {
             return false;
         }
-        Normalization form = profile.normalization();
-        if (form.isNormalized(text, from, to)) {
-            return profile.misplaced(text, from, to) == null;
+        if (profile.normalization().isNormalized(text, from, to)) {
+            return profile.misplaced(text, from, to) == null
+                    && !(surrogateAdded && TextRange.loneSurrogate(text, from, to) >= 0);
         }
-        String given = TextRange.string(text, from, to);
-        return misplaced(form.apply(given), given) == null;
-    }
-
-    /**
-     * What {@code value} breaks, being {@code given} in the profile's form, or null. A value that is not in the form itself
-     * is of a text with a lone surrogate: {@link Normalization#NFKC_CASEFOLD} removed a character between the two halves
-     * of a pair, and the character they make has a form of its own.
-     */
-    private Misplaced misplaced(String value, String given) {
-        if (value != given && !profile.normalization().isNormalized(value)) {
-            return new Misplaced(Violation.Rule.NOT_NORMALIZED, 0, -1);
+        if (TextRange.loneSurrogate(text, from, to) >= 0) {
+            return false;
         }
-        return profile.misplaced(value, 0, value.length());
-    }
-
-    /**
-     * The length that refuses {@code text[from, to)}, or null. A UTF-16 unit is one byte of UTF-8 to three, a pair being
-     * four of two, so most texts are told by their units alone, and no text is counted past {@code maxLength}.
-     */
-    private Constraint brokenLength(CharSequence text, int from, int to) {
-        int units = to - from;
-        if (units > maxLength) {
-            return Constraint.MAX_LENGTH;
-        }
-        if (units >= minLength && 3 * units <= maxLength) {
-            return null;
-        }
-        int bytes = 0;
-        for (int i = from; i < to && bytes <= maxLength; ) {
-            int cp = TextRange.codePointAt(text, i, to);
-            bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-            i += Character.charCount(cp);
-        }
-        return bytes < minLength ? Constraint.MIN_LENGTH : bytes > maxLength ? Constraint.MAX_LENGTH : null;
+        String value = profile.normalization().apply(TextRange.string(text, from, to));
+        return profile.misplaced(value, 0, value.length()) == null;
     }
 }

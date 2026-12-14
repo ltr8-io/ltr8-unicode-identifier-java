@@ -212,10 +212,11 @@ The version released is the project's: every port releases it, each by its own s
   text. It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
   seconds over a long text (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInBytesOfUtf8`,
   `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with each other and with `violation` of the
-  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), and it applies the form once: a value that is
-  not in it is refused, which no well-formed text makes (`aValueThatIsNotInTheFormIsRefused`,
-  `noWellFormedTextMakesAValueThatIsNotInTheForm`). A refusal's index is into the caller's sequence, or into the value
-  where there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
+  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate, which it refuses
+  before the form is applied, whatever the form and the profile (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
+  It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
+  (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
+  there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
   `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`).
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.

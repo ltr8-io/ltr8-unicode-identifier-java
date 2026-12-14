@@ -41,7 +41,7 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     }
 
     /**
-     * The rule broken: {@link Violation.Rule#EMPTY EMPTY}, {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED},
+     * The rule broken: {@link Violation.Rule#EMPTY EMPTY},
      * {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER},
      * {@link Violation.Rule#JOINER_OUT_OF_CONTEXT JOINER_OUT_OF_CONTEXT},
      * {@link Violation.Rule#MEDIAL_AFTER_MEDIAL MEDIAL_AFTER_MEDIAL},
@@ -55,7 +55,7 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     /**
      * Where the character refused starts, in UTF-16 units: into {@link #value()} where there is one, from 0, and
      * otherwise into the sequence passed, which where a range of it was read is the larger text. An empty text is
-     * refused at its start, and a value that is not in the form at 0, where a {@link Violation} has no index.
+     * refused at its start, where a {@link Violation} has no index.
      */
     public int index() {
         return index;
@@ -63,7 +63,8 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
 
     /**
      * What the profile's form made of the text, where that is not the text itself: normalizing can move a character, and
-     * refuse one that the text does not hold. Empty where the text was in the form.
+     * refuse one that the text does not hold. Empty where the text was in the form, and where it holds a lone surrogate,
+     * which is refused before the form is applied.
      */
     public Optional<String> value() {
         return Optional.ofNullable(value);
@@ -74,10 +75,6 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
         String normalized = value.isPresent() ? "once normalized, " : "";
         if (rule == Violation.Rule.EMPTY) {
             return normalized + "an identifier may not be empty";
-        }
-        if (rule == Violation.Rule.NOT_NORMALIZED) {
-            return normalized + "'" + value.orElseGet(() -> TextRange.string(text, from, to))
-                    + "' is not in the form of its profile";
         }
         int codePoint = value.isPresent() ? TextRange.codePointAt(value.get(), index, value.get().length())
                 : TextRange.codePointAt(text, index, to);

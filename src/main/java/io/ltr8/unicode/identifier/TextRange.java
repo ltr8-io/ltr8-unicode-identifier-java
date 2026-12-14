@@ -57,6 +57,18 @@ final class TextRange {
         return low;
     }
 
+    /** Where the first surrogate of the range with no other half in it stands, or -1. */
+    static int loneSurrogate(CharSequence text, int from, int to) {
+        for (int i = from; i < to; ) {
+            int cp = codePointAt(text, i, to);
+            if (cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE) {
+                return i;
+            }
+            i += Character.charCount(cp);
+        }
+        return -1;
+    }
+
     /** The range as a {@code String}, which is {@code text} itself where that is a {@code String} and whole. */
     static String string(CharSequence text, int from, int to) {
         return from == 0 && to == text.length() ? text.toString() : text.subSequence(from, to).toString();

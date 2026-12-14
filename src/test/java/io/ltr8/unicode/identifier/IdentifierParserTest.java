@@ -324,34 +324,47 @@ class IdentifierParserTest {
     }
 
     /**
-     * Removing U+200C joins the halves of U+1D400, whose form is {@code a}. A character that the form removes as well,
-     * U+E0001, and one that is its own form, U+20000, are beside it.
-     */
-    @Test
-    void aValueThatIsNotInTheFormIsRefused() {
-        IdentifierParser casefold = parser(Normalization.NFKC_CASEFOLD);
-        for (String broken : List.of("\uD835\u200C\uDC00", "b\uD835\u00AD\uDC00", "\uDB40\u200C\uDC01",
-                "\uD835\uDB40\u200C\uDC01\uDC00")) {
-            String value = Normalization.NFKC_CASEFOLD.apply(broken);
-            Refused refused = new Refused(Rule.NOT_NORMALIZED, 0, value);
-            assertEquals(refused, read(casefold, broken));
-            assertEquals(refused, read(casefold, "{" + broken + "}", 1, 1 + broken.length()));
-            assertFalse(casefold.isValid(broken));
-            assertEquals(Optional.empty(), casefold.tryParse(broken));
-        }
-        assertEquals("once normalized, '\uD835\uDC00' is not in the form of its profile", assertThrows(
-                IdentifierSyntaxException.class, () -> casefold.parse("\uD835\u200C\uDC00")).getMessage());
-        assertEquals("\uD840\uDC00", read(casefold, "\uD840\u200C\uDC00"));
-        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0, "\uD835a"), read(casefold, "\uD835A"));
-    }
-
-    /**
-     * The characters are those a form changes, and the marks, whose order it does: the ones that could leave a value out
-     * of its form.
+     * Whatever the form would make of it: U+200C removed joins the halves of U+1D400, whose form is {@code a}, and those of
+     * U+20000, which is its own. A profile that adds a surrogate admits one, and a parser of it does not.
      */
     @ParameterizedTest
     @EnumSource(Normalization.class)
-    void noWellFormedTextMakesAValueThatIsNotInTheForm(Normalization form) {
+    void aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText(Normalization form) {
+        IdentifierProfile adding = Unicode.identifierProfile().startAdd("\uD835\uD840").continueAdd("\uDC00")
+                .normalization(form).build();
+        assertEquals(Optional.empty(), adding.violation("\uD835"));
+        for (IdentifierParser parser : List.of(parser(form), IdentifierParser.builder(adding).build())) {
+            refusedAt(0, parser, "\uD835");
+            refusedAt(0, parser, "\uD835\u200C\uDC00");
+            refusedAt(0, parser, "\uD840\u200C\uDC00");
+            refusedAt(0, parser, "\uDC00\uD835");
+            refusedAt(0, parser, "\uD835A");
+            refusedAt(1, parser, "b\uD835\u00AD\uDC00");
+            refusedAt(1, parser, "1\uD835");
+            refusedAt(1, parser, "A\uDC00");
+            refusedAt(3, parser, "e\u0301!\uD840");
+            refusedAt(2, parser, "\uD840\uDC00\uDC00");
+            refusedAt(1, parser, "\uFDFA\uD840\uD840\uDC00");
+        }
+    }
+
+    private static void refusedAt(int index, IdentifierParser parser, String text) {
+        Rule rule = index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER;
+        String larger = "\uD840" + text + "\uDC00";
+        assertEquals(new Refused(rule, index, Optional.empty()), read(parser, text));
+        assertEquals(new Refused(rule, index + 1, Optional.empty()), read(parser, larger, 1, 1 + text.length()));
+        assertFalse(parser.isValid(text));
+        assertFalse(parser.isValid(larger, 1, 1 + text.length()));
+        assertEquals(Optional.empty(), parser.tryParse(text));
+    }
+
+    /**
+     * Why a parser gives no NOT_NORMALIZED, and does not ask. The characters are those a form changes, and the marks, whose
+     * order it does: the ones that could leave a value out of its form.
+     */
+    @ParameterizedTest
+    @EnumSource(Normalization.class)
+    void theValueOfAWellFormedTextIsInTheForm(Normalization form) {
         int[] characters = IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
                 .filter(cp -> cp < Character.MIN_SURROGATE || cp > Character.MAX_SURROGATE)
                 .filter(cp -> Character.getType(cp) == Character.NON_SPACING_MARK
@@ -362,9 +375,7 @@ class IdentifierParserTest {
         for (int t = 0; t < 100_000; t++) {
             int[] text = random.ints(1 + random.nextInt(6), 0, characters.length).map(i -> characters[i]).toArray();
             String value = form.apply(new String(text, 0, text.length));
-            if (!form.isNormalized(value)) {
-                assertEquals(form.apply(value), value, Arrays.toString(text));
-            }
+            assertTrue(form.isNormalized(value), () -> Arrays.toString(text));
         }
     }
 
@@ -396,6 +407,13 @@ class IdentifierParserTest {
         int bytes = text.codePoints().map(cp -> cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4).sum();
         if (bytes > parser.maxLength()) {
             expected = Constraint.MAX_LENGTH;
+        } else if (text.codePoints().anyMatch(cp -> cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE)) {
+            int index = 0;
+            while (Character.charCount(text.codePointAt(index)) == 2 || !Character.isSurrogate(text.charAt(index))) {
+                index += Character.charCount(text.codePointAt(index));
+            }
+            expected = new Refused(index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER, index,
+                    Optional.empty());
         } else {
             String value = parser.profile().normalization().apply(text);
             expected = parser.profile().violation(value)
