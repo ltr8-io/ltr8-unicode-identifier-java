@@ -55,6 +55,10 @@
  * effect. Text not in the form a method requires is a stated precondition: the answer is unspecified, and never an
  * exception.
  *
+ * <p><b>Text that is judged is read in place.</b> It is any {@link CharSequence}, whole or as a range of a larger one,
+ * and must not change during a call ({@link io.ltr8.unicode.identifier.Unicode}). What is kept is a {@code String}: a
+ * name in a {@link io.ltr8.unicode.identifier.ConfusableScope}, the characters a profile adds.
+ *
  * <p><b>Nothing here is a policy.</b> Which profile names follow, which form text is compared in, and how strictly
  * look-alikes are refused are the caller's decisions; this package states what the Unicode standards say a code
  * point or a string is, and decides what a caller's chosen profile or level admits.

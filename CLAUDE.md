@@ -113,6 +113,8 @@ The checks before a pull request is opened:
   deleted, and none describes the change.
 - `README.md` says what the library now does. A change a caller can see changes the README in the same pull request:
   the public types, the rules a newcomer meets, the refusals, the versions carried and what is implemented.
+- `CHANGELOG.md` has an entry for a change a user of the library sees, under `## Unreleased`, naming its hub issue. What
+  breaks comes first. A change to the tests, the build or the documents alone has none.
 - The invariants below hold, each still naming the test that holds it, and change only where an invariant changed.
 - A change to a table, the generator, the commit the data files are pinned at or version detection is run on every
   carried Unicode version: `./gradlew generateUnicodeTables` leaves `git status` clean, the generated files being
@@ -129,8 +131,10 @@ owner's word for that version of this port, its tag and its publishing alike, an
 The version released is the project's: every port releases it, each by its own steps, under the rules of the hub's
 `docs/releasing.md`. Only Gradle's own plugins take part; the upload is `curl`.
 
-1. A pull request, by Shipping a change, sets `version` in `build.gradle.kts` to the release, and on the owner's word
-   its merge commit is tagged `v<version>`.
+1. A pull request, by Shipping a change, sets `version` in `build.gradle.kts` to the release and heads the
+   `Unreleased` section of `CHANGELOG.md` with that version and the day, and on the owner's word its merge commit is
+   tagged `v<version>`. The day is the one Maven Central publishes the version on, and is corrected where it turns out
+   another.
 2. `./gradlew centralBundle`, on that tag, makes `build/central/ltr8-unicode-identifier-<version>-central-bundle.zip`:
    the jars, the POM and the module metadata, each with its signature and checksums. It refuses a snapshot. The
    signer is the `gpg` on the path, with its default key or the one `signing.gnupg.keyName` names in
@@ -168,8 +172,19 @@ The version released is the project's: every port releases it, each by its own s
   rules a skeleton and a restriction level apply, and nothing else: a rule is its version's, as the tables are
   (`Unicode.skeleton`, which removes the default ignorables from 15.1, and `ScriptResolution`). Script and
   normalization stay the JDK's, so a forced version is that version's answer only for text both assign.
-- A range form judges `text[from, to)` as it judges the substring, and reads nothing past `to`: a range that ends
-  inside a surrogate pair holds a lone surrogate (`RestrictionLevelTest.everyRangeIsJudgedAsItsSubstring`).
+- Text to judge is a `CharSequence`, read by `charAt` within `[from, to)`, and never by `toString()`, `subSequence()`
+  or a copy but for a refusal's message and for `java.text.Normalizer`, which takes a whole `String`
+  (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no `String` overload stands beside
+  either. What is kept or is configuration is a `String`. `CharSequenceInputTest` holds it with a sequence that throws on
+  a copy or an out-of-range read, and a new method that judges text joins its `entries`.
+- A range form judges `text[from, to)` as it judges the substring, and reads nothing outside it: a range that cuts a
+  surrogate pair holds a lone surrogate, and a joiner's context ends where the range does. An index, in a violation and
+  in its message, is into the caller's sequence
+  (`CharSequenceInputTest.aRangeIsJudgedAsTheTextItHoldsAndIsIndexedInTheWhole`, `aJoinersContextIsWithinTheRange`). So
+  a code point is read through `TextRange`, never `Character.codePointAt`.
+- `Normalization` has `apply(String)` alone, which `UnaryOperator<String>` asks for. An `apply(CharSequence)` beside it
+  would stop source that compiles from compiling: `Comparator.comparing(Normalization.NFC::apply).reversed()` could no
+  longer infer its type.
 - A table that changes for existing characters (UTS #39's two, Script_Extensions) is carried per version; one that
   changes only at new code points is carried at the newest and read only where the JDK assigns. The shared `ucd/`
   holds a data file for a version only where what is read from it changes, for a character that already existed,
@@ -189,8 +204,8 @@ The version released is the project's: every port releases it, each by its own s
   `UnicodeVersion.of`, the version's own parser.
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
-- A check is written for the text that passes: the valid path allocates nothing and does the least work, and a
-  refusal may allocate and be slow.
+- A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of
+  any sequence too (`CharSequenceInputTest.aRangeThatPassesAllocatesNothing`), and a refusal may allocate and be slow.
 - Input that is data never throws, and where a rule cannot hold the answer is the refusing one; a caller's error
   (`null`, an index out of bounds) throws at entry, before any other effect. Text not in a form a method requires is
   a stated precondition, unchecked, whose answer is unspecified and never an exception. `InvalidInputTest` holds it

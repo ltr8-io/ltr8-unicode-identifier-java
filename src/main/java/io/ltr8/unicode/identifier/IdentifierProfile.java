@@ -60,7 +60,11 @@ import java.util.stream.IntStream;
  * when there is none. That matters twice over. It lets the same check serve a caller that owes a parse error
  * and one that owes a diagnostic, where a signature that threw would force one answer on every caller. And it
  * keeps the check off the allocation budget: {@code Optional.empty()} is a singleton, the sets are built once
- * with the profile, and only the failure path -- which is already building a message -- allocates at all.
+ * with the profile, and only the failure path -- which is already building a message -- allocates at all, the JDK's
+ * normalizer aside ({@link Normalization#isNormalized(CharSequence, int, int)}).
+ *
+ * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)}, read in place as {@link Unicode} reads
+ * it. It must not change during a call.
  */
 public final class IdentifierProfile {
 
@@ -236,43 +240,58 @@ public final class IdentifierProfile {
      * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} at a later one, and
      * {@link Violation.Rule#MEDIAL_AT_END MEDIAL_AT_END} at the last.
      */
-    public Optional<Violation> violation(String text) {
-        if (text.isEmpty()) {
+    public Optional<Violation> violation(CharSequence text) {
+        return violation(text, 0, text.length());
+    }
+
+    /**
+     * This profile over {@code text[from, to)}, judged as {@link #violation(CharSequence)} judges the text the range
+     * holds: nothing outside it is read, a joiner's context included. A violation's index is into {@code text}, and its
+     * message quotes the range. The range is copied only for that message, and where the profile's form can be told only
+     * by the JDK ({@link Normalization#isNormalized(CharSequence, int, int)}).
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public Optional<Violation> violation(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, text.length());
+        if (from == to) {
             return Optional.of(new Violation(Violation.Rule.EMPTY, -1, -1, "an identifier may not be empty"));
         }
         // Before anything else: UTS #39 §3.1.1.1's global conditions include NFC, and Unicode.joinerPermitted is
         // written to that assumption rather than re-checking it per joiner.
-        if (!normalization.isNormalized(text)) {
+        if (!normalization.isNormalized(text, from, to)) {
             return Optional.of(new Violation(Violation.Rule.NOT_NORMALIZED, -1, -1,
-                    "'" + text + "' is not in " + normalization + " form"));
+                    "'" + TextRange.string(text, from, to) + "' is not in " + normalization + " form"));
         }
-        int first = text.codePointAt(0);
+        int first = TextRange.codePointAt(text, from, to);
         if (!isStart(first)) {
-            return at(Violation.Rule.NOT_START_CHARACTER, text, first, 0,
+            return at(Violation.Rule.NOT_START_CHARACTER, text, from, to, first, from,
                     " cannot start an identifier" + whyNotStart(first));
         }
         boolean afterMedial = false;
-        for (int i = Character.charCount(first); i < text.length(); ) {
-            int cp = text.codePointAt(i);
+        for (int i = from + Character.charCount(first); i < to; ) {
+            int cp = TextRange.codePointAt(text, i, to);
             if (isContinue(cp)) {
-                if ((cp == Unicode.ZWNJ || cp == Unicode.ZWJ) && !Unicode.joinerPermitted(text, i)) {
-                    return at(Violation.Rule.JOINER_OUT_OF_CONTEXT, text, cp, i, " is a join control outside the "
-                            + "contexts UTS #39 §3.1.1.1 permits -- it has no shaping effect here, so it is invisible");
+                if ((cp == Unicode.ZWNJ || cp == Unicode.ZWJ) && !JoiningControls.permitted(text, from, to, i)) {
+                    return at(Violation.Rule.JOINER_OUT_OF_CONTEXT, text, from, to, cp, i, " is a join control outside "
+                            + "the contexts UTS #39 §3.1.1.1 permits -- it has no shaping effect here, so it is invisible");
                 }
                 afterMedial = false;
             } else if (contains(medial, cp)) {
                 if (afterMedial) {
-                    return at(Violation.Rule.MEDIAL_AFTER_MEDIAL, text, cp, i, " follows another medial character");
+                    return at(Violation.Rule.MEDIAL_AFTER_MEDIAL, text, from, to, cp, i,
+                            " follows another medial character");
                 }
                 afterMedial = true;
             } else {
-                return at(Violation.Rule.NOT_IDENTIFIER_CHARACTER, text, cp, i, " cannot appear in an identifier");
+                return at(Violation.Rule.NOT_IDENTIFIER_CHARACTER, text, from, to, cp, i,
+                        " cannot appear in an identifier");
             }
             i += Character.charCount(cp);
         }
         if (afterMedial) {
-            int last = text.codePointBefore(text.length());
-            return at(Violation.Rule.MEDIAL_AT_END, text, last, text.length() - Character.charCount(last),
+            int last = TextRange.codePointBefore(text, to, from);
+            return at(Violation.Rule.MEDIAL_AT_END, text, from, to, last, to - Character.charCount(last),
                     " is a medial character and cannot end an identifier");
         }
         return Optional.empty();
@@ -283,27 +302,36 @@ public final class IdentifierProfile {
      * {@code Start Continue* (Medial Continue+)*}, or {@code from} where no Start character stands: for a tokenizer,
      * which reads a name from {@code from} to the index returned. A medial character is part of the run only where
      * a Continue character follows it. The shape is all this judges; {@link #violation} judges the form and the
-     * joiner contexts of the text it found.
+     * joiner contexts of the text it found. Allocates nothing.
      *
      * @throws IndexOutOfBoundsException if {@code from} is negative or beyond the text's length
      */
-    public int identifierEnd(String text, int from) {
-        int length = text.length();
-        Objects.checkIndex(from, length + 1);
-        if (from == length) {
+    public int identifierEnd(CharSequence text, int from) {
+        return identifierEnd(text, from, text.length());
+    }
+
+    /**
+     * Where the run that starts at {@code from} ends, as {@link #identifierEnd(CharSequence, int)} finds it in text that
+     * ends at {@code to}: nothing from {@code to} on is read, and the answer is never beyond it.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public int identifierEnd(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, text.length());
+        if (from == to) {
             return from;
         }
-        int cp = text.codePointAt(from);
+        int cp = TextRange.codePointAt(text, from, to);
         if (!isStart(cp)) {
             return from;
         }
         int end = from + Character.charCount(cp);
-        for (int i = end; i < length; ) {
-            cp = text.codePointAt(i);
+        for (int i = end; i < to; ) {
+            cp = TextRange.codePointAt(text, i, to);
             int next = i + Character.charCount(cp);
             if (isContinue(cp)) {
                 end = next;
-            } else if (!contains(medial, cp) || next == length || !isContinue(text.codePointAt(next))) {
+            } else if (!contains(medial, cp) || next == to || !isContinue(TextRange.codePointAt(text, next, to))) {
                 break;
             }
             i = next;
@@ -518,18 +546,18 @@ public final class IdentifierProfile {
      * <em>form</em> and so {@link #violation}'s: a joiner outside those contexts is not an identifier at all,
      * where a restricted character makes an identifier a caller may decline.
      */
-    Optional<Violation> restrictedCharacter(String text, Unicode unicode) {
-        int i = restrictedIndex(text, unicode);
+    Optional<Violation> restrictedCharacter(CharSequence text, int from, int to, Unicode unicode) {
+        int i = restrictedIndex(text, from, to, unicode);
         return i < 0
                 ? Optional.empty()
-                : at(Violation.Rule.RESTRICTED_CHARACTER, text, text.codePointAt(i), i,
+                : at(Violation.Rule.RESTRICTED_CHARACTER, text, from, to, TextRange.codePointAt(text, i, to), i,
                         " is Identifier_Status=Restricted (UTS #39)");
     }
 
-    /** The index of the first restricted character of {@code text}, or -1. */
-    int restrictedIndex(String text, Unicode unicode) {
-        for (int i = 0; i < text.length(); ) {
-            int cp = text.codePointAt(i);
+    /** The index of the first restricted character of {@code text[from, to)}, or -1. */
+    int restrictedIndex(CharSequence text, int from, int to, Unicode unicode) {
+        for (int i = from; i < to; ) {
+            int cp = TextRange.codePointAt(text, i, to);
             if (cp != Unicode.ZWNJ && cp != Unicode.ZWJ && !unicode.isIdentifierAllowed(cp) && !adds(cp)) {
                 return i;
             }
@@ -544,7 +572,9 @@ public final class IdentifierProfile {
     }
 
     /** Names the offending code point rather than printing it -- much of what this rejects is invisible. */
-    private static Optional<Violation> at(Violation.Rule rule, String text, int cp, int index, String why) {
-        return Optional.of(new Violation(rule, index, cp, "'%s': U+%04X at index %d".formatted(text, cp, index) + why));
+    private static Optional<Violation> at(Violation.Rule rule, CharSequence text, int from, int to, int cp, int index,
+                                          String why) {
+        return Optional.of(new Violation(rule, index, cp,
+                "'%s': U+%04X at index %d".formatted(TextRange.string(text, from, to), cp, index) + why));
     }
 }

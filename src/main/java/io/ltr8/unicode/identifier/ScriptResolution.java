@@ -156,7 +156,7 @@ final class ScriptResolution {
         mask[bit >>> 6] |= 1L << bit;
     }
 
-    boolean admits(RestrictionLevel level, String text, int from, int to, List<Set<UnicodeScript>> alsoAdmitted) {
+    boolean admits(RestrictionLevel level, CharSequence text, int from, int to, List<Set<UnicodeScript>> alsoAdmitted) {
         if (!level.restrictsScripts()) {
             return true;
         }
@@ -180,7 +180,7 @@ final class ScriptResolution {
     }
 
     /** The tightest level whose script conditions {@code text[from, to)} meets, in one scan. */
-    RestrictionLevel level(String text, int from, int to) {
+    RestrictionLevel level(CharSequence text, int from, int to) {
         int latin = LATIN.ordinal() * WORDS;
         boolean ascii = true;
         // The intersection of every augmented set, and of those without Latin: §5.2's algorithm removes the
@@ -200,7 +200,7 @@ final class ScriptResolution {
                 continue;
             }
             ascii = false;
-            int codePoint = codePointAt(text, i, to);
+            int codePoint = TextRange.codePointAt(text, i, to);
             i += Character.charCount(codePoint);
             int index = table.listedIndex(codePoint);
             long[] masks = index >= 0 ? listed : script;
@@ -234,9 +234,9 @@ final class ScriptResolution {
     }
 
     /** Whether {@code scripts} covers {@code text[from, to)}, §5.1: it meets every character's augmented set. */
-    private boolean covers(Set<UnicodeScript> scripts, String text, int from, int to) {
+    private boolean covers(Set<UnicodeScript> scripts, CharSequence text, int from, int to) {
         for (int i = from; i < to; ) {
-            int codePoint = codePointAt(text, i, to);
+            int codePoint = TextRange.codePointAt(text, i, to);
             i += Character.charCount(codePoint);
             int index = table.listedIndex(codePoint);
             long[] masks = index >= 0 ? listed : script;
@@ -266,26 +266,11 @@ final class ScriptResolution {
         return false;
     }
 
-    /**
-     * The code point at {@code i} of {@code text[.., to)}, as the substring has it: a high surrogate that ends the
-     * range stands alone, its low surrogate lying outside, where {@link String#codePointAt} would read the pair.
-     */
-    private static int codePointAt(String text, int i, int to) {
-        char high = text.charAt(i);
-        if (Character.isHighSurrogate(high) && i + 1 < to) {
-            char low = text.charAt(i + 1);
-            if (Character.isLowSurrogate(low)) {
-                return Character.toCodePoint(high, low);
-            }
-        }
-        return high;
-    }
-
     /** The union of each character's Script_Extensions, leaving out a character whose set is ALL. */
-    Set<UnicodeScript> scripts(String text, int from, int to) {
+    Set<UnicodeScript> scripts(CharSequence text, int from, int to) {
         EnumSet<UnicodeScript> seen = EnumSet.noneOf(UnicodeScript.class);
         for (int i = from; i < to; ) {
-            int codePoint = codePointAt(text, i, to);
+            int codePoint = TextRange.codePointAt(text, i, to);
             i += Character.charCount(codePoint);
             Set<UnicodeScript> extensions = table.scriptExtensions(codePoint);
             if (!extensions.contains(COMMON) && !extensions.contains(INHERITED)) {

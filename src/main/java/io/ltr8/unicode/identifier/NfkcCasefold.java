@@ -73,9 +73,19 @@ final class NfkcCasefold {
         return folded.equals(text) ? text : folded;
     }
 
-    /** Whether {@code text} is already its own {@code toNFKC_Casefold}. */
-    static boolean isFolded(String text) {
-        return apply(text).equals(text);
+    /** Whether {@code text[from, to)} is already its own {@code toNFKC_Casefold}, in which no {@code A..Z} is left. */
+    static boolean isFolded(CharSequence text, int from, int to) {
+        for (int i = from; i < to; i++) {
+            char c = text.charAt(i);
+            if (c >= 0x80) {
+                String range = TextRange.string(text, from, to);
+                return apply(range).equals(range);
+            }
+            if (c >= 'A' && c <= 'Z') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** One code point's {@code NFKC_Casefold} value. */

@@ -39,14 +39,17 @@ final class Nfc {
 
     /** {@code text} in NFC, returning it unchanged when it already is. */
     static String of(String text) {
-        return isNormalized(text) ? text : Normalizer.normalize(text, Normalizer.Form.NFC);
+        return isNormalized(text, 0, text.length()) ? text : Normalizer.normalize(text, Normalizer.Form.NFC);
     }
 
-    /** Whether {@code text} is in NFC, which the JDK is asked only of text the class comment's rule cannot answer. */
-    static boolean isNormalized(String text) {
-        for (int i = 0; i < text.length(); i++) {
+    /**
+     * Whether {@code text[from, to)} is in NFC, which the JDK is asked only of text the class comment's rule cannot
+     * answer. The JDK takes the {@code toString()} of what it is passed, so a view of the range would be copied too.
+     */
+    static boolean isNormalized(CharSequence text, int from, int to) {
+        for (int i = from; i < to; i++) {
             if (text.charAt(i) >= FIRST_COMBINING) {
-                return Normalizer.isNormalized(text, Normalizer.Form.NFC);
+                return Normalizer.isNormalized(TextRange.string(text, from, to), Normalizer.Form.NFC);
             }
         }
         return true;
