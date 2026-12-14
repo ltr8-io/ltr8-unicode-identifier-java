@@ -41,15 +41,17 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The one rule for invalid input, over every public method of the package: input that is data never throws, and
- * where a rule cannot hold, the answer is the refusing one; a caller's error throws at once. Characters beyond ASCII
- * are escapes.
+ * The one rule for invalid input, over every public method of the package: input that is data never throws, but for a
+ * {@code parse}, whose exception is its refusal, and where a rule cannot hold, the answer is the refusing one; a
+ * caller's error throws at once. Characters beyond ASCII are escapes.
  */
 class InvalidInputTest {
 
     private static final Unicode UNICODE = Unicode.ofVersion(UnicodeVersion.V16_0);
 
     private static final IdentifierProfile PROFILE = Unicode.identifierProfile().build();
+
+    private static final IdentifierParser PARSER = IdentifierParser.builder(PROFILE).build();
 
     /** One profile on each base, so that every branch of membership meets an {@code int} that is no code point. */
     private static final List<IdentifierProfile> PROFILES = List.of(PROFILE,
@@ -104,6 +106,16 @@ class InvalidInputTest {
                 call("IdentifierProfile.violation over a range", () -> PROFILE.violation(null, 0, 0)),
                 call("IdentifierProfile.identifierEnd", () -> PROFILE.identifierEnd(null, 0)),
                 call("IdentifierProfile.identifierEnd over a range", () -> PROFILE.identifierEnd(null, 0, 0)),
+                call("IdentifierParser.builder", () -> IdentifierParser.builder(null)),
+                call("IdentifierParser.parse", () -> PARSER.parse(null)),
+                call("IdentifierParser.parse over a range", () -> PARSER.parse(null, 0, 0)),
+                call("IdentifierParser.parse with a refusal, text",
+                        () -> PARSER.parse(null, 0, 0, IdentifierRefusal.throwing())),
+                call("IdentifierParser.parse with a refusal, refusal", () -> PARSER.parse("a", 0, 1, null)),
+                call("IdentifierParser.tryParse", () -> PARSER.tryParse(null)),
+                call("IdentifierParser.tryParse over a range", () -> PARSER.tryParse(null, 0, 0)),
+                call("IdentifierParser.isValid", () -> PARSER.isValid(null)),
+                call("IdentifierParser.isValid over a range", () -> PARSER.isValid(null, 0, 0)),
                 call("IdentifierProfile.Builder.base", () -> Unicode.identifierProfile().base(null)),
                 call("IdentifierProfile.Builder.startBase", () -> Unicode.identifierProfile().startBase(null)),
                 call("IdentifierProfile.Builder.continueBase", () -> Unicode.identifierProfile().continueBase(null)),
@@ -270,6 +282,15 @@ class InvalidInputTest {
         assertEquals(List.of(Rule.EMPTY, -1, -1), List.of(violation.rule(), violation.index(), violation.codePoint()));
     }
 
+    /** A parser's refusal always has a place, and this one's is where a Start character is wanted. */
+    @Test
+    void aParserRefusesAnEmptyTextWhereItStands() {
+        assertEquals(0, assertThrows(IdentifierSyntaxException.class, () -> PARSER.parse("")).index());
+        assertEquals(1, assertThrows(IdentifierSyntaxException.class, () -> PARSER.parse("abc", 1, 1)).index());
+        assertEquals(Optional.empty(), PARSER.tryParse(""));
+        assertFalse(PARSER.isValid("abc", 1, 1));
+    }
+
     static Stream<Arguments> indicesOutOfBounds() {
         String text = "a\u200Cb";
         Stream<Arguments> indices = Stream.of(-1, text.length(), Integer.MIN_VALUE, Integer.MAX_VALUE)
@@ -293,7 +314,13 @@ class InvalidInputTest {
                         call("IdentifierProfile.violation [" + range[0] + ", " + range[1] + ")",
                                 () -> PROFILE.violation(text, range[0], range[1])),
                         call("IdentifierProfile.identifierEnd [" + range[0] + ", " + range[1] + ")",
-                                () -> PROFILE.identifierEnd(text, range[0], range[1]))),
+                                () -> PROFILE.identifierEnd(text, range[0], range[1])),
+                        call("IdentifierParser.parse [" + range[0] + ", " + range[1] + ")",
+                                () -> PARSER.parse(text, range[0], range[1])),
+                        call("IdentifierParser.tryParse [" + range[0] + ", " + range[1] + ")",
+                                () -> PARSER.tryParse(text, range[0], range[1])),
+                        call("IdentifierParser.isValid [" + range[0] + ", " + range[1] + ")",
+                                () -> PARSER.isValid(text, range[0], range[1]))),
                 Arrays.stream(Normalization.values()).map(form -> call(
                         "Normalization." + form + ".isNormalized [" + range[0] + ", " + range[1] + ")",
                         () -> form.isNormalized(text, range[0], range[1])))));

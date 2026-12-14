@@ -33,6 +33,8 @@
  *   <li>{@link io.ltr8.unicode.identifier.Normalization} -- the text forms a string is judged and compared in.</li>
  *   <li>{@link io.ltr8.unicode.identifier.IdentifierProfile} -- a UAX #31 R1 identifier profile: its sets, its form, and
  *       which strings it admits.</li>
+ *   <li>{@link io.ltr8.unicode.identifier.IdentifierParser} -- reads a text as an identifier of one profile: judges its
+ *       length, puts it in the profile's form and answers what that makes.</li>
  *   <li>{@link io.ltr8.unicode.identifier.ConfusableScope} -- skeleton distinctness over a set of names.</li>
  *   <li>{@link io.ltr8.unicode.identifier.RestrictionLevel} -- UTS #39's restriction levels, which a {@code Unicode} applies
  *       to one run of text.</li>
@@ -47,13 +49,14 @@
  * answers unless it forces one ({@link io.ltr8.unicode.identifier.Unicode#ofVersion}). The rules a skeleton and a
  * restriction level apply are their version's, as the tables are.
  *
- * <p><b>Data never throws; a caller's error does, at once.</b> Input that is data has an answer, and where a rule
- * cannot hold on it the answer is the refusing one: an {@code int} that is no code point has no property, and empty
- * text that a rule cannot judge is a {@link io.ltr8.unicode.identifier.Violation}. An index in bounds that is not at
- * the character a rule is about answers false. {@code null}, or a collection holding {@code null}, is a {@link
- * NullPointerException}, and an index outside the text an {@link IndexOutOfBoundsException}, each before any other
- * effect. Text not in the form a method requires is a stated precondition: the answer is unspecified, and never an
- * exception.
+ * <p><b>Data never throws, but at {@code parse}; a caller's error does, at once.</b> An {@link
+ * io.ltr8.unicode.identifier.IdentifierParser} throws for a text it refuses, and has ways in that do not. Other input
+ * that is data has an answer, and where a rule cannot hold on it the answer is the refusing one: an {@code int} that is
+ * no code point has no property, and empty text that a rule cannot judge is a {@link
+ * io.ltr8.unicode.identifier.Violation}. An index in bounds that is not at the character a rule is about answers false.
+ * {@code null}, or a collection holding {@code null}, is a {@link NullPointerException}, and an index outside the text
+ * an {@link IndexOutOfBoundsException}, each before any other effect. Text not in the form a method requires is a stated
+ * precondition: the answer is unspecified, and never an exception.
  *
  * <p><b>Text that is judged is read in place.</b> It is any {@link CharSequence}, whole or as a range of a larger one,
  * and must not change during a call ({@link io.ltr8.unicode.identifier.Unicode}). What is kept is a {@code String}: a
