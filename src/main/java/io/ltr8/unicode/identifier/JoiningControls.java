@@ -65,7 +65,7 @@ final class JoiningControls {
 
     /** {@link Unicode#joinerPermitted}, of which no context reaches outside {@code [from, to)}. */
     static boolean permitted(CharSequence text, int from, int to, int index) {
-        char c = text.charAt(index);
+        char c = TextRange.charAt(text, index);
         if (c == Unicode.ZWNJ) {
             return breaksCursiveConnection(text, from, to, index) || inConjunct(text, from, to, index, true);
         }

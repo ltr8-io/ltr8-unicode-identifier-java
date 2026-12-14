@@ -48,7 +48,7 @@ final class Nfc {
      */
     static boolean isNormalized(CharSequence text, int from, int to) {
         for (int i = from; i < to; i++) {
-            if (text.charAt(i) >= FIRST_COMBINING) {
+            if (TextRange.charAt(text, i) >= FIRST_COMBINING) {
                 return Normalizer.isNormalized(TextRange.string(text, from, to), Normalizer.Form.NFC);
             }
         }

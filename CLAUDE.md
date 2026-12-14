@@ -182,6 +182,9 @@ The version released is the project's: every port releases it, each by its own s
   in its message, is into the caller's sequence
   (`CharSequenceInputTest.aRangeIsJudgedAsTheTextItHoldsAndIsIndexedInTheWhole`, `aJoinersContextIsWithinTheRange`). So
   a code point is read through `TextRange`, never `Character.codePointAt`.
+- A character of a text is read by `TextRange.charAt`, never by the sequence's own, which is a virtual call in a program
+  that has passed three kinds of sequence and made a `String` several times slower to judge
+  (`CharSequenceInputTest.everyCharacterIsReadThroughTextRange`).
 - `Normalization` has `apply(String)` alone, which `UnaryOperator<String>` asks for. An `apply(CharSequence)` beside it
   would stop source that compiles from compiling: `Comparator.comparing(Normalization.NFC::apply).reversed()` could no
   longer infer its type.

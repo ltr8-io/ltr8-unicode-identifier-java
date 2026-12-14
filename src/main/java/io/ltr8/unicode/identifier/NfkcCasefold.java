@@ -56,7 +56,7 @@ final class NfkcCasefold {
         boolean ascii = true;
         boolean upper = false;
         for (int i = 0; i < n; i++) {
-            char c = text.charAt(i);
+            char c = TextRange.charAt(text, i);
             if (c >= 0x80) {
                 ascii = false;
                 break;
@@ -76,7 +76,7 @@ final class NfkcCasefold {
     /** Whether {@code text[from, to)} is already its own {@code toNFKC_Casefold}, in which no {@code A..Z} is left. */
     static boolean isFolded(CharSequence text, int from, int to) {
         for (int i = from; i < to; i++) {
-            char c = text.charAt(i);
+            char c = TextRange.charAt(text, i);
             if (c >= 0x80) {
                 String range = TextRange.string(text, from, to);
                 return apply(range).equals(range);

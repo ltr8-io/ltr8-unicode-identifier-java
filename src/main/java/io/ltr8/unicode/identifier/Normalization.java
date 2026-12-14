@@ -103,7 +103,7 @@ public enum Normalization implements UnaryOperator<String> {
     /** ASCII is in every form of UAX #15, so only other text is worth a copy. */
     private static boolean jdkIsNormalized(CharSequence text, int from, int to, Normalizer.Form form) {
         for (int i = from; i < to; i++) {
-            if (text.charAt(i) >= 0x80) {
+            if (TextRange.charAt(text, i) >= 0x80) {
                 return Normalizer.isNormalized(TextRange.string(text, from, to), form);
             }
         }
@@ -133,7 +133,7 @@ public enum Normalization implements UnaryOperator<String> {
     /** The index of the first A..Z of {@code text[from, to)}, or {@code to}. */
     private static int firstAsciiUppercase(CharSequence text, int from, int to) {
         int i = from;
-        while (i < to && (text.charAt(i) < 'A' || text.charAt(i) > 'Z')) {
+        while (i < to && (TextRange.charAt(text, i) < 'A' || TextRange.charAt(text, i) > 'Z')) {
             i++;
         }
         return i;

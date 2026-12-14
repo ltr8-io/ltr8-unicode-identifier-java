@@ -246,6 +246,10 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   | `NFKC_CASEFOLD`                  | a character beyond ASCII, unless an ASCII capital before it settles the answer |
 
   Every other read of a text that passes is without a copy, and allocates nothing but the set `scripts` answers.
+- **In place is not always faster.** In a program that passes several kinds of sequence, copying a short text to a
+  `String` first can be: with three kinds in use beside `String`, `violation` of a 21-character name in a
+  `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
+  keeps most of its speed whatever else is passed.
 - A method that answers a text takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and `confusable`. It
   copies a sequence that is not a `String` into one first. A `Normalization` is a function over a `String`, so
   `apply` takes no other sequence.

@@ -19,9 +19,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.io.IOException;
 import java.lang.Character.UnicodeScript;
 import java.lang.management.ManagementFactory;
 import java.nio.CharBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +33,8 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -274,6 +280,29 @@ class CharSequenceInputTest {
         Violation low = profile.violation(new Guarded(text, 3, 5, true), 3, 5).orElseThrow();
         assertEquals(List.of(Violation.Rule.NOT_START_CHARACTER, 3, 0xDC00),
                 List.of(low.rule(), low.index(), low.codePoint()));
+    }
+
+    /**
+     * The sources are read, since no answer shows it: a {@code charAt} on the sequence itself is right and several times
+     * slower over a {@code String}, once the program has passed three kinds of sequence.
+     */
+    @Test
+    void everyCharacterIsReadThroughTextRange() throws IOException {
+        List<Path> sources;
+        try (Stream<Path> files = Files.list(Path.of("src/main/java/io/ltr8/unicode/identifier"))) {
+            sources = files.filter(file -> file.toString().endsWith(".java")).toList();
+        }
+        Pattern direct = Pattern.compile("(?<!TextRange)\\.charAt\\(|Character\\.codePoint(At|Before)\\(");
+        List<String> found = new ArrayList<>();
+        for (Path source : sources) {
+            for (String line : Files.readAllLines(source, StandardCharsets.UTF_8)) {
+                if (direct.matcher(line).find()) {
+                    found.add(source.getFileName() + ": " + line.strip());
+                }
+            }
+        }
+        assertEquals(List.of("TextRange.java: return text instanceof String string ? string.charAt(i) : text.charAt(i);"),
+                found);
     }
 
     /** The names a profile in each form can be asked of without the JDK's normalizer, each within a larger text. */

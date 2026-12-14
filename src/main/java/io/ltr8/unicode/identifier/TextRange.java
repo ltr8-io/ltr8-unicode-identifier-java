@@ -25,11 +25,19 @@ final class TextRange {
     private TextRange() {
     }
 
+    /**
+     * The character at {@code i}. Every loop over a text reads it here: a {@code String} is asked as one, so that its
+     * reads stay direct where a program passes other sequences too, and {@code charAt} would be a virtual call.
+     */
+    static char charAt(CharSequence text, int i) {
+        return text instanceof String string ? string.charAt(i) : text.charAt(i);
+    }
+
     /** The code point that begins at {@code i}, for {@code i} in a range that ends at {@code to}. */
     static int codePointAt(CharSequence text, int i, int to) {
-        char high = text.charAt(i);
+        char high = charAt(text, i);
         if (Character.isHighSurrogate(high) && i + 1 < to) {
-            char low = text.charAt(i + 1);
+            char low = charAt(text, i + 1);
             if (Character.isLowSurrogate(low)) {
                 return Character.toCodePoint(high, low);
             }
@@ -39,9 +47,9 @@ final class TextRange {
 
     /** The code point that ends before {@code i}, for {@code i} past the start {@code from} of a range. */
     static int codePointBefore(CharSequence text, int i, int from) {
-        char low = text.charAt(i - 1);
+        char low = charAt(text, i - 1);
         if (Character.isLowSurrogate(low) && i - 1 > from) {
-            char high = text.charAt(i - 2);
+            char high = charAt(text, i - 2);
             if (Character.isHighSurrogate(high)) {
                 return Character.toCodePoint(high, low);
             }

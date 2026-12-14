@@ -162,7 +162,7 @@ final class ScriptResolution {
         }
         if (level == RestrictionLevel.ASCII_ONLY) {
             for (int i = from; i < to; i++) {
-                if (text.charAt(i) >= 0x80) {
+                if (TextRange.charAt(text, i) >= 0x80) {
                     return false;
                 }
             }
@@ -188,7 +188,7 @@ final class ScriptResolution {
         long all0 = -1L, all1 = -1L, all2 = -1L, all3 = -1L;
         long rest0 = -1L, rest1 = -1L, rest2 = -1L, rest3 = -1L;
         for (int i = from; i < to; ) {
-            char c = text.charAt(i);
+            char c = TextRange.charAt(text, i);
             if (c < 0x80) {
                 i++;
                 if ((c | 0x20) >= 'a' && (c | 0x20) <= 'z') {
