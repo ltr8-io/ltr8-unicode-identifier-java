@@ -27,8 +27,8 @@ is published at https://ltr8.io.
 ## A first look
 
 `Unicode` is the way in: the library is its methods, the values they return and the enums those take (`Normalization`,
-`RestrictionLevel`, `UnicodeVersion`). Its static methods need no Unicode version; `Unicode.runtime()` is the version
-of the running JDK, for those that read a version's tables.
+`RestrictionLevel`, `UnicodeVersion`), and an `IdentifierParser`, made of a profile. Its static methods need no Unicode
+version; `Unicode.runtime()` is the version of the running JDK, for those that read a version's tables.
 
 An identifier profile says which strings are names: the UAX #31 shape `Start Continue* (Medial Continue+)*`, each set
 drawn from a Unicode property and adjusted, and the form the text must be in.
@@ -49,6 +49,15 @@ refused.index();       // 0
 refused.codePoint();   // 0x32, the digit 2
 refused.message();
 // '2nd_place': U+0032 at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
+```
+
+`violation` judges a name as it stands. An `IdentifierParser` takes the name as it was written, puts it in the
+profile's form and answers the identifier:
+
+```java
+IdentifierParser parser = IdentifierParser.builder(names).build();
+parser.parse("Total");       // "total"
+parser.parse("2nd_place");   // IdentifierSyntaxException: '2nd_place': U+0032 at index 0 cannot start an identifier
 ```
 
 Two names that read alike share a skeleton, so a set of names can be checked for look-alikes:
@@ -105,6 +114,45 @@ header.violation("content-type");   // Optional.empty
 header.violation("content--type");
 // Optional[Violation[rule=MEDIAL_AFTER_MEDIAL, index=8, codePoint=45,
 //     message='content--type': U+002D at index 8 follows another medial character]]
+```
+
+**Which identifier is this text?** `IdentifierParser.builder(profile)` makes a parser, once, which then reads a text in
+one call. It judges the text's length, puts the text in the profile's form, judges what that makes as `violation` does,
+and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a profile in NFC, as the
+one character `é`.
+
+| Method                           | Answers                                                                         |
+|----------------------------------|---------------------------------------------------------------------------------|
+| `parse(text)`                    | the identifier, or throws                                                       |
+| `tryParse(text)`                 | an `Optional` of the identifier, empty where the text is refused                |
+| `isValid(text)`                  | whether the text reads                                                          |
+| `parse(text, from, to, refusal)` | the identifier, or what your function answers of the refusal, with no exception |
+
+The first three take a range `[from, to)` too. A refusal is one of two kinds, neither a kind of the other:
+
+- `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
+  `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
+  `MEDIAL_AT_END`. `value()` is what the form made of the text, where that is not the text. `index()` is the character
+  refused, in the value where there is one, and in the text otherwise. A lone surrogate is refused before anything else
+  of the text, whatever the form would make of it.
+- `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
+  `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
+
+**A length is in bytes of UTF-8**, of the text as it is given, so that every port of the library refuses the same texts. A
+text may be 256 bytes unless `maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. There is
+no parser without a limit: it is what keeps the time of a read small, whatever the text. The value has no limit of its
+own, and can be 11 times as many bytes as the text (`U+FDFA` in NFKC), so a caller who must bound what it stores checks
+the value.
+
+A caller with diagnostics of its own passes an `IdentifierRefusal`, a lambda for the syntax alone. A refused length still
+throws, unless `constraint` is overridden as well:
+
+```java
+IdentifierParser columns = IdentifierParser.builder(names).maxLength(64).build();
+String column = columns.parse(buffer, from, to, (text, start, end, rule, index, value) -> {
+    errors.add(rule + " at " + index);
+    return "invalid";
+});
 ```
 
 **Is this character space, or invisible?** The properties `java.lang.Character` lacks are static methods of `Unicode`.
@@ -195,21 +243,23 @@ known, a `ConfusableScope` refuses only a real collision.
   `U+XXXX` because much of what is refused is invisible, and may change.
 - **A profile judges text already in its form.** `violation` refuses text that is not in the profile's `Normalization`
   rather than normalising it. Put the text into the form first and store it that way; equal names are then equal
-  strings.
+  strings. An `IdentifierParser` does it for you, and the value it answers is the one to store.
 - **ZWNJ and ZWJ are `XID_Continue`, and a profile admits them only where they shape text.** `violation` admits a joiner
   only in UTS #39 §3.1.1.1's contexts: under an NFC profile, a Persian word that needs ZWNJ passes and `ad`, U+200C,
   `min` does not. `NFKC_CASEFOLD` removes both joiners, so a profile in that form admits neither. The property holds
   the joiners from Unicode 15.1; `isXidContinue` and `isIdContinue` answer the same on Java 21, whose Unicode is 15.0.
-- **Data never throws; a caller's error does, at once.** Input that is data has an answer, and where a rule cannot
-  hold on it the answer is the refusing one. An `int` outside 0..10FFFF is no code point: every predicate answers
-  false and `Unicode.joiningType` answers `NON_JOINING`. Empty text has an answer, and an identifier profile's
-  `violation("")` is an `EMPTY` violation with no place. An index in bounds that is not at the character a rule is
-  about answers false, so `Unicode.joinerPermitted` is false off a joiner. `null`, or a collection holding `null`,
-  throws `NullPointerException`, and an index or range outside the text `IndexOutOfBoundsException`, each before any
-  other effect. Text not in the form a method requires, NFC for `Unicode.joinerPermitted`, stays a precondition,
-  since a check on every call would undo the cheap valid path: the answer is unspecified, and never an exception.
-  `UnicodeVersion.of` parses configuration, so a version not carried is an `IllegalArgumentException`, and so is an
-  incoherent profile to `IdentifierProfile.Builder.build`.
+- **Data never throws, but at `parse`; a caller's error does, at once.** `IdentifierParser.parse` throws for a text it
+  refuses, and `tryParse`, `isValid` and the `parse` that takes a refusal are there for a caller who wants no exception.
+  Other input that is data has an answer, and where a rule cannot hold on it the answer is the refusing one. An `int`
+  outside 0..10FFFF is no code point: every predicate answers false and `Unicode.joiningType` answers `NON_JOINING`.
+  Empty text has an answer, and an identifier profile's `violation("")` is an `EMPTY` violation with no place. An index
+  in bounds that is not at the character a rule is about answers false, so `Unicode.joinerPermitted` is false off a
+  joiner. `null`, or a collection holding `null`, throws `NullPointerException`, and an index or range outside the text
+  `IndexOutOfBoundsException`, each before any other effect. Text not in the form a method requires, NFC for
+  `Unicode.joinerPermitted`, stays a precondition, since a check on every call would undo the cheap valid path: the
+  answer is unspecified, and never an exception. `UnicodeVersion.of` parses configuration, so a version not carried is
+  an `IllegalArgumentException`, and so is an incoherent profile to `IdentifierProfile.Builder.build` and a length to
+  `IdentifierParser.Builder.build`.
 - **Everything is immutable and thread-safe, save one.** The classes are static functions and immutable values; a
   `ConfusableScope` is a mutable set for one thread.
 - **Text already in a form comes back as itself.** Every form's `apply` returns the same instance when nothing
@@ -220,8 +270,8 @@ known, a `ConfusableScope` refuses only a real collision.
 
 A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
 `CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
-`identifierEnd`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`, `restrictedCharacter`, `admits`,
-`restrictionLevel` and `scripts`.
+`identifierEnd`, `IdentifierParser.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
+`restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
 
 ```java
 StringBuilder buffer = new StringBuilder("{ total_count: 3 }");
@@ -245,14 +295,17 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   | `NFD`, `NFKC`, `NFKD`            | a character beyond ASCII         |
   | `NFKC_CASEFOLD`                  | a character beyond ASCII, unless an ASCII capital before it settles the answer |
 
+  `IdentifierParser.isValid` copies as `violation` does, and copies a range that is not in the form, to normalize it.
   Every other read of a text that passes is without a copy, and allocates nothing but the set `scripts` answers.
 - **In place is not always faster.** In a program that passes several kinds of sequence, copying a short text to a
   `String` first can be: with three kinds in use beside `String`, `violation` of a 21-character name in a
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
-- A method that answers a text takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and `confusable`. It
-  copies a sequence that is not a `String` into one first. A `Normalization` is a function over a `String`, so
-  `apply` takes no other sequence.
+- `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
+  already is answered itself, and a text of more than `maxLength` bytes is refused with no copy.
+- A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
+  `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
+  `String`, so `apply` takes no other sequence.
 
 ## Unicode version
 
@@ -311,6 +364,7 @@ version carried, 18.0, which is the same tables on every Java and is newer than 
 | `Unicode`, `JoiningType`         | UCD Joining_Type and `Canonical_Combining_Class=9`                 | carried, JDK General_Category   |
 | `Normalization`                  | UAX #15 NFC, NFD, NFKC, NFKD; `toNFKC_Casefold`; ASCII case folding | JDK                             |
 | `IdentifierProfile`              | UAX #31 R1 default identifier syntax, with a profile               | the rows above and below        |
+| `IdentifierParser`               | the profile over a text it normalizes, of a limited length         | the row above                   |
 | `Unicode`, `UnicodeVersion`      | UTS #39 §3.1 `Identifier_Status=Allowed` and §4 `skeleton()`       | carried, per version            |
 | `Unicode`, `UnicodeVersion`      | UAX #24 Script_Extensions                                          | carried per version, JDK Script |
 | `Unicode` (static)               | UTS #39 §3.1.1.1 limited contexts for ZWNJ and ZWJ                 | carried, JDK General_Category   |

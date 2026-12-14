@@ -54,7 +54,8 @@ import java.util.stream.IntStream;
  *
  * <p><b>The profile judges text already in its {@link Normalization} form.</b> {@link #violation} refuses text
  * not in the form rather than normalising it, so a caller that holds a value puts it into the form first, the stored
- * name equals the compared name, and duplicate detection is string equality.
+ * name equals the compared name, and duplicate detection is string equality. An {@link IdentifierParser} puts it there
+ * and answers it.
  *
  * <p><b>Every check reports a violation rather than throwing one</b>, and returns {@link Optional#empty()}
  * when there is none. That matters twice over. It lets the same check serve a caller that owes a parse error
@@ -263,38 +264,67 @@ public final class IdentifierProfile {
             return Optional.of(new Violation(Violation.Rule.NOT_NORMALIZED, -1, -1,
                     "'" + TextRange.string(text, from, to) + "' is not in " + normalization + " form"));
         }
+        Misplaced found = misplaced(text, from, to);
+        if (found == null) {
+            return Optional.empty();
+        }
+        String why = found.rule == Violation.Rule.NOT_START_CHARACTER ? whyNotStart(found.codePoint) : "";
+        return at(found.rule, text, from, to, found.codePoint, found.index, words(found.rule) + why);
+    }
+
+    /** The rule a text in the profile's form breaks, with the character that breaks it, or -1 where the text is empty. */
+    record Misplaced(Violation.Rule rule, int index, int codePoint) {
+    }
+
+    /**
+     * What {@code text[from, to)} breaks, or null where it is an identifier. The text is in this profile's form, which is
+     * not checked: {@link IdentifierParser} puts it there. No message is worded, so that a caller who needs none copies
+     * nothing. An empty text is refused at {@code from}.
+     */
+    Misplaced misplaced(CharSequence text, int from, int to) {
+        if (from == to) {
+            return new Misplaced(Violation.Rule.EMPTY, from, -1);
+        }
         int first = TextRange.codePointAt(text, from, to);
         if (!isStart(first)) {
-            return at(Violation.Rule.NOT_START_CHARACTER, text, from, to, first, from,
-                    " cannot start an identifier" + whyNotStart(first));
+            return new Misplaced(Violation.Rule.NOT_START_CHARACTER, from, first);
         }
         boolean afterMedial = false;
         for (int i = from + Character.charCount(first); i < to; ) {
             int cp = TextRange.codePointAt(text, i, to);
             if (isContinue(cp)) {
                 if ((cp == Unicode.ZWNJ || cp == Unicode.ZWJ) && !JoiningControls.permitted(text, from, to, i)) {
-                    return at(Violation.Rule.JOINER_OUT_OF_CONTEXT, text, from, to, cp, i, " is a join control outside "
-                            + "the contexts UTS #39 §3.1.1.1 permits -- it has no shaping effect here, so it is invisible");
+                    return new Misplaced(Violation.Rule.JOINER_OUT_OF_CONTEXT, i, cp);
                 }
                 afterMedial = false;
             } else if (contains(medial, cp)) {
                 if (afterMedial) {
-                    return at(Violation.Rule.MEDIAL_AFTER_MEDIAL, text, from, to, cp, i,
-                            " follows another medial character");
+                    return new Misplaced(Violation.Rule.MEDIAL_AFTER_MEDIAL, i, cp);
                 }
                 afterMedial = true;
             } else {
-                return at(Violation.Rule.NOT_IDENTIFIER_CHARACTER, text, from, to, cp, i,
-                        " cannot appear in an identifier");
+                return new Misplaced(Violation.Rule.NOT_IDENTIFIER_CHARACTER, i, cp);
             }
             i += Character.charCount(cp);
         }
         if (afterMedial) {
             int last = TextRange.codePointBefore(text, to, from);
-            return at(Violation.Rule.MEDIAL_AT_END, text, from, to, last, to - Character.charCount(last),
-                    " is a medial character and cannot end an identifier");
+            return new Misplaced(Violation.Rule.MEDIAL_AT_END, to - Character.charCount(last), last);
         }
-        return Optional.empty();
+        return null;
+    }
+
+    /** What a refusal says of the character a {@link Misplaced} names. */
+    static String words(Violation.Rule rule) {
+        return switch (rule) {
+            case NOT_START_CHARACTER -> " cannot start an identifier";
+            case JOINER_OUT_OF_CONTEXT -> " is a join control outside the contexts UTS #39 §3.1.1.1 permits -- it has no "
+                    + "shaping effect here, so it is invisible";
+            case MEDIAL_AFTER_MEDIAL -> " follows another medial character";
+            case NOT_IDENTIFIER_CHARACTER -> " cannot appear in an identifier";
+            case MEDIAL_AT_END -> " is a medial character and cannot end an identifier";
+            default -> " is refused as " + rule;
+        };
     }
 
     /**
@@ -574,7 +604,10 @@ public final class IdentifierProfile {
     /** Names the offending code point rather than printing it -- much of what this rejects is invisible. */
     private static Optional<Violation> at(Violation.Rule rule, CharSequence text, int from, int to, int cp, int index,
                                           String why) {
-        return Optional.of(new Violation(rule, index, cp,
-                "'%s': U+%04X at index %d".formatted(TextRange.string(text, from, to), cp, index) + why));
+        return Optional.of(new Violation(rule, index, cp, message(TextRange.string(text, from, to), cp, index, why)));
+    }
+
+    static String message(String judged, int cp, int index, String why) {
+        return "'%s': U+%04X at index %d".formatted(judged, cp, index) + why;
     }
 }

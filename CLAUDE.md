@@ -172,11 +172,12 @@ The version released is the project's: every port releases it, each by its own s
   rules a skeleton and a restriction level apply, and nothing else: a rule is its version's, as the tables are
   (`Unicode.skeleton`, which removes the default ignorables from 15.1, and `ScriptResolution`). Script and
   normalization stay the JDK's, so a forced version is that version's answer only for text both assign.
-- Text to judge is a `CharSequence`, read by `charAt` within `[from, to)`, and never by `toString()`, `subSequence()`
-  or a copy but for a refusal's message and for `java.text.Normalizer`, which takes a whole `String`
-  (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no `String` overload stands beside
-  either. What is kept or is configuration is a `String`. `CharSequenceInputTest` holds it with a sequence that throws on
-  a copy or an out-of-range read, and a new method that judges text joins its `entries`.
+- Text to judge is a `CharSequence`, read by `charAt` within `[from, to)`, and never by `toString()`, `subSequence()` or
+  a copy but for a refusal's message, for `java.text.Normalizer`, which takes a whole `String`, and for the `String` an
+  `IdentifierParser` answers (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no
+  `String` overload stands beside either. What is kept or is configuration is a `String`. `CharSequenceInputTest` holds
+  it with a sequence that throws on a copy or an out-of-range read, and a new method that judges text joins its
+  `entries`.
 - A range form judges `text[from, to)` as it judges the substring, and reads nothing outside it: a range that cuts a
   surrogate pair holds a lone surrogate, and a joiner's context ends where the range does. An index, in a violation and
   in its message, is into the caller's sequence
@@ -203,13 +204,25 @@ The version released is the project's: every port releases it, each by its own s
   Java (`UcdTablesTest.xidContinueIsTheProperty`).
 - `Unicode` is the way in: a static method where the JDK answers or the value made holds no version, an instance
   method where the version's tables are read. No other type takes a `Unicode`, or has a public constructor or
-  factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`) and
-  `UnicodeVersion.of`, the version's own parser.
+  factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`),
+  `UnicodeVersion.of`, the version's own parser, and `IdentifierParser.builder`, which takes a profile and needs no
+  version. An exception's constructor is the package's, and a caller who wants one thrown passes
+  `IdentifierRefusal.throwing()`.
+- An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and the other methods do not normalize or limit a
+  text. It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
+  seconds over a long text (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInBytesOfUtf8`,
+  `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with each other and with `violation` of the
+  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate, which it refuses
+  before the form is applied, whatever the form and the profile (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
+  It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
+  (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
+  there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
+  `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`).
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of
   any sequence too (`CharSequenceInputTest.aRangeThatPassesAllocatesNothing`), and a refusal may allocate and be slow.
-- Input that is data never throws, and where a rule cannot hold the answer is the refusing one; a caller's error
-  (`null`, an index out of bounds) throws at entry, before any other effect. Text not in a form a method requires is
-  a stated precondition, unchecked, whose answer is unspecified and never an exception. `InvalidInputTest` holds it
-  over every public method.
+- Input that is data never throws, save in `IdentifierParser.parse`, whose exception is its refusal, and where a rule
+  cannot hold the answer is the refusing one; a caller's error (`null`, an index out of bounds) throws at entry, before
+  any other effect. Text not in a form a method requires is a stated precondition, unchecked, whose answer is
+  unspecified and never an exception. `InvalidInputTest` holds it over every public method.

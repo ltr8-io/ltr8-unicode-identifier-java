@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -71,14 +72,9 @@ class CharSequenceInputTest {
     }
 
     /**
-     * One method that judges text, whole and over a range; {@code limit} is the first character that may make it copy
-     * text it does not refuse.
+     * One method that judges text, whole and over a range; {@code readsInPlace} is the texts it copies only to refuse.
      */
-    record Entry(String name, int limit, Whole whole, Ranged ranged) {
-
-        boolean readsInPlace(String text) {
-            return text.chars().allMatch(c -> c < limit);
-        }
+    record Entry(String name, Predicate<String> readsInPlace, Whole whole, Ranged ranged) {
 
         @Override
         public String toString() {
@@ -91,17 +87,19 @@ class CharSequenceInputTest {
     }
 
     static List<Entry> entries() {
-        int never = Character.MAX_VALUE + 1;
+        Predicate<String> never = text -> true;
         List<Entry> entries = new ArrayList<>();
         for (Normalization form : Normalization.values()) {
-            int limit = switch (form) {
+            Predicate<String> limit = switch (form) {
                 case NONE, ASCII_CASEFOLD -> never;
-                case NFC -> 0x300;
-                case NFD, NFKC, NFKD, NFKC_CASEFOLD -> 0x80;
+                case NFC -> below(0x300);
+                case NFD, NFKC, NFKD, NFKC_CASEFOLD -> below(0x80);
             };
             IdentifierProfile profile = profile(form);
             entries.add(new Entry(form + ".isNormalized", limit, form::isNormalized, form::isNormalized));
             entries.add(new Entry("violation in " + form, limit, profile::violation, profile::violation));
+            IdentifierParser parser = IdentifierParser.builder(profile).minLength(2).maxLength(9).build();
+            entries.add(new Entry("isValid in " + form, limit.and(form::isNormalized), parser::isValid, parser::isValid));
         }
         IdentifierProfile profile = profile(Normalization.NFC);
         entries.add(new Entry("identifierEnd", never, text -> profile.identifierEnd(text, 0),
@@ -126,6 +124,10 @@ class CharSequenceInputTest {
                     (text, from, to) -> UNICODE.admits(level, text, from, to, profile)));
         }
         return entries;
+    }
+
+    private static Predicate<String> below(int limit) {
+        return text -> text.chars().allMatch(c -> c < limit);
     }
 
     private static List<Integer> indices(int from, int to, IntPredicate test) {
@@ -212,7 +214,7 @@ class CharSequenceInputTest {
         int judged = 0;
         for (String text : texts) {
             Object expected = entry.whole.apply(text);
-            if (!entry.readsInPlace(text) || expected instanceof Optional<?> violation && violation.isPresent()) {
+            if (!entry.readsInPlace.test(text) || expected instanceof Optional<?> violation && violation.isPresent()) {
                 continue;
             }
             assertEquals(expected, entry.whole.apply(new Guarded(text, 0, text.length(), false)), text);
@@ -314,6 +316,7 @@ class CharSequenceInputTest {
         assumeTrue(allocation.isThreadAllocatedMemorySupported() && allocation.isThreadAllocatedMemoryEnabled());
         IdentifierProfile nfc = profile(Normalization.NFC);
         IdentifierProfile casefold = profile(Normalization.NFKC_CASEFOLD);
+        IdentifierParser parser = IdentifierParser.builder(nfc).minLength(11).maxLength(11).build();
         String text = "{ café_total: total_count }";
         for (CharSequence larger : List.of(text, new StringBuilder(text), CharBuffer.wrap(text.toCharArray()))) {
             int calls = 1_000;
@@ -327,13 +330,14 @@ class CharSequenceInputTest {
                     passed += nfc.identifierEnd(larger, 2, 20) == 12 ? 1 : 0;
                     passed += nfc.violation(larger, 2, 12).isEmpty() ? 1 : 0;
                     passed += casefold.violation(larger, 14, 25).isEmpty() ? 1 : 0;
+                    passed += parser.isValid(larger, 2, 12) ? 1 : 0;
                     passed += UNICODE.restrictedCharacter(larger, 2, 12, nfc).isEmpty() ? 1 : 0;
                     passed += UNICODE.admits(RestrictionLevel.SINGLE_SCRIPT, larger, 2, 12, nfc) ? 1 : 0;
                     passed += UNICODE.restrictionLevel(larger, 2, 12) == RestrictionLevel.SINGLE_SCRIPT ? 1 : 0;
                 }
                 least = Math.min(least, allocation.getCurrentThreadAllocatedBytes() - before);
             }
-            assertEquals(5 * 6 * calls, passed);
+            assertEquals(5 * 7 * calls, passed);
             assertEquals(0, least, "bytes allocated by " + calls + " rounds over a " + larger.getClass().getSimpleName());
         }
     }
