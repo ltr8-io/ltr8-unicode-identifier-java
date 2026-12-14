@@ -63,41 +63,41 @@ final class JoiningControls {
     private JoiningControls() {
     }
 
-    /** {@link Unicode#joinerPermitted}. */
-    static boolean permitted(String text, int index) {
-        int cp = text.codePointAt(index);
-        if (cp == Unicode.ZWNJ) {
-            return breaksCursiveConnection(text, index) || inConjunct(text, index, true);
+    /** {@link Unicode#joinerPermitted}, of which no context reaches outside {@code [from, to)}. */
+    static boolean permitted(CharSequence text, int from, int to, int index) {
+        char c = TextRange.charAt(text, index);
+        if (c == Unicode.ZWNJ) {
+            return breaksCursiveConnection(text, from, to, index) || inConjunct(text, from, to, index, true);
         }
-        return cp == Unicode.ZWJ && inConjunct(text, index, false);
+        return c == Unicode.ZWJ && inConjunct(text, from, to, index, false);
     }
 
     /** A1: {@code /$LJ $T* ZWNJ $T* $RJ/}. */
-    private static boolean breaksCursiveConnection(String text, int index) {
+    private static boolean breaksCursiveConnection(CharSequence text, int from, int to, int index) {
         int left = index;
-        while (left > 0) {
-            int cp = text.codePointBefore(left);
+        while (left > from) {
+            int cp = TextRange.codePointBefore(text, left, from);
             if (!isTransparent(cp)) {
                 break;
             }
             left -= Character.charCount(cp);
         }
-        if (left == 0 || !inTable(JoiningTables.LEFT_JOINING, text.codePointBefore(left))) {
+        if (left == from || !inTable(JoiningTables.LEFT_JOINING, TextRange.codePointBefore(text, left, from))) {
             return false;
         }
-        int start = left - Character.charCount(text.codePointBefore(left));
+        int start = left - Character.charCount(TextRange.codePointBefore(text, left, from));
         int right = index + 1;
-        while (right < text.length()) {
-            int cp = text.codePointAt(right);
+        while (right < to) {
+            int cp = TextRange.codePointAt(text, right, to);
             if (!isTransparent(cp)) {
                 break;
             }
             right += Character.charCount(cp);
         }
-        if (right >= text.length() || !inTable(JoiningTables.RIGHT_JOINING, text.codePointAt(right))) {
+        if (right >= to || !inTable(JoiningTables.RIGHT_JOINING, TextRange.codePointAt(text, right, to))) {
             return false;
         }
-        return singleScript(text, start, right + Character.charCount(text.codePointAt(right)));
+        return singleScript(text, start, right + Character.charCount(TextRange.codePointAt(text, right, to)));
     }
 
     /**
@@ -110,15 +110,16 @@ final class JoiningControls {
      * scan would consume the very character it then has to find. This is what the regular expression's own
      * backtracking does.
      */
-    private static boolean inConjunct(String text, int index, boolean requireLetterAfter) {
+    private static boolean inConjunct(CharSequence text, int from, int to, int index,
+                                      boolean requireLetterAfter) {
         int at = index;
-        while (at > 0) {
-            int cp = text.codePointBefore(at);
+        while (at > from) {
+            int cp = TextRange.codePointBefore(text, at, from);
             int before = at - Character.charCount(cp);
             if (inTable(JoiningTables.VIRAMA, cp)) {
-                int start = letterRunStart(text, before);
-                if (start >= 0 && followsConjunctRule(text, index, requireLetterAfter)
-                        && singleScript(text, start, conjunctEnd(text, index, requireLetterAfter))) {
+                int start = letterRunStart(text, from, before);
+                if (start >= 0 && followsConjunctRule(text, to, index, requireLetterAfter)
+                        && singleScript(text, start, conjunctEnd(text, to, index, requireLetterAfter))) {
                     return true;
                 }
             }
@@ -131,10 +132,10 @@ final class JoiningControls {
     }
 
     /** {@code $L $M*} ending at {@code end}: the index the {@code $L} starts at, or -1. */
-    private static int letterRunStart(String text, int end) {
+    private static int letterRunStart(CharSequence text, int from, int end) {
         int at = end;
-        while (at > 0) {
-            int cp = text.codePointBefore(at);
+        while (at > from) {
+            int cp = TextRange.codePointBefore(text, at, from);
             int before = at - Character.charCount(cp);
             if (Character.isLetter(cp)) {
                 return before;
@@ -148,13 +149,13 @@ final class JoiningControls {
     }
 
     /** A2's trailing {@code $M₁* $L}, or B's "not followed by {@code $D}". */
-    private static boolean followsConjunctRule(String text, int index, boolean requireLetterAfter) {
+    private static boolean followsConjunctRule(CharSequence text, int to, int index, boolean requireLetterAfter) {
         int at = index + 1;
         if (!requireLetterAfter) {
-            return at >= text.length() || !inTable(JoiningTables.VOWEL_DEPENDENT, text.codePointAt(at));
+            return at >= to || !inTable(JoiningTables.VOWEL_DEPENDENT, TextRange.codePointAt(text, at, to));
         }
-        while (at < text.length()) {
-            int cp = text.codePointAt(at);
+        while (at < to) {
+            int cp = TextRange.codePointAt(text, at, to);
             if (!isCombiningMark(cp)) {
                 return Character.isLetter(cp);
             }
@@ -164,19 +165,19 @@ final class JoiningControls {
     }
 
     /** Where the matched sequence ends, for the script check. */
-    private static int conjunctEnd(String text, int index, boolean requireLetterAfter) {
+    private static int conjunctEnd(CharSequence text, int to, int index, boolean requireLetterAfter) {
         int at = index + 1;
         if (!requireLetterAfter) {
             return at;
         }
-        while (at < text.length()) {
-            int cp = text.codePointAt(at);
+        while (at < to) {
+            int cp = TextRange.codePointAt(text, at, to);
             at += Character.charCount(cp);
             if (!isCombiningMark(cp)) {
                 return at;
             }
         }
-        return text.length();
+        return to;
     }
 
     /**
@@ -184,10 +185,10 @@ final class JoiningControls {
      * Script property and not §5.1's Script_Extensions, which are a version's, so that the rule reads no version's
      * table and stays static.
      */
-    private static boolean singleScript(String text, int from, int to) {
+    private static boolean singleScript(CharSequence text, int from, int to) {
         UnicodeScript only = null;
         for (int i = from; i < to; ) {
-            int cp = text.codePointAt(i);
+            int cp = TextRange.codePointAt(text, i, to);
             i += Character.charCount(cp);
             UnicodeScript script = UnicodeScript.of(cp);
             if (script == UnicodeScript.COMMON || script == UnicodeScript.INHERITED) {

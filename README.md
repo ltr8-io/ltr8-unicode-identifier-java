@@ -88,11 +88,12 @@ or `NONE`); `startAdd`, `continueAdd`, `medial` and `exclude`, each adding the c
 `IllegalArgumentException`, and the builder's `incoherence()` lists why without throwing. The profile answers with the
 same names. `violation(text)` returns the `Violation` or empty. `identifierEnd(text, from)` is where the name that
 starts at an index ends, for a tokenizer, or that index where none starts; it judges the shape alone, and `violation`
-the form and the joiner contexts of the name found. `isStart(cp)`, `isContinue(cp)` and `isMedial(cp)` are the
-profile's character classes and `isIdentifierCharacter(cp)` their union, which leave where a medial may stand to the
-other two. `adds(cp)` says whether a code point is one of the profile's own additions. `Unicode.isXidStart`,
-`Unicode.isXidContinue`, `Unicode.isIdStart` and `Unicode.isIdContinue` are the bare properties, and
-`Unicode.joinerPermitted(text, index)` is UTS #39 §3.1.1.1's rule for the `Unicode.ZWNJ` or `Unicode.ZWJ` at an index,
+the form and the joiner contexts of the name found. Each judges a range of a larger text too, so a tokenizer need not
+copy a name to judge it ([Text is read in place](#text-is-read-in-place)). `isStart(cp)`, `isContinue(cp)`
+and `isMedial(cp)` are the profile's character classes and `isIdentifierCharacter(cp)` their union, which leave where a
+medial may stand to the other two. `adds(cp)` says whether a code point is one of the profile's own additions.
+`Unicode.isXidStart`, `Unicode.isXidContinue`, `Unicode.isIdStart` and `Unicode.isIdContinue` are the bare properties,
+and `Unicode.joinerPermitted(text, index)` is UTS #39 §3.1.1.1's rule for the `Unicode.ZWNJ` or `Unicode.ZWJ` at an index,
 which every profile applies.
 
 ```java
@@ -162,7 +163,7 @@ Script otherwise. `RestrictionLevel` is UTS #39 §5.2's levels, from `ASCII_ONLY
 `unicode.admits(level, text)` judges text by one, from those sets as §5.1 resolves them: Han with kana is one script,
 Japanese, and Latin with U+064B ARABIC FATHATAN two. `admits(level, text, alsoAdmitted)` adds script combinations
 the caller allows, `restrictionLevel(text)` names the tightest level the text meets in one scan, and `scripts(text)`
-names the scripts a refusal mixed; each has a form over a range, `(text, from, to)`. They judge scripts alone: §5.2
+names the scripts a refusal mixed. They judge scripts alone: §5.2
 also asks that every character be `Identifier_Status=Allowed` at each level but `UNRESTRICTED`
 (`level.restrictsCharacters()`), which is `restrictedCharacter(text, profile)`. `admits(level, text, profile)` and
 `restrictionLevel(text, profile)` judge the level entire, and only the second answers `UNRESTRICTED`:
@@ -182,8 +183,10 @@ known, a `ConfusableScope` refuses only a real collision.
 
 ## Rules a newcomer meets
 
-- **A code point is an `int`, text is a `String`, and an index counts UTF-16 units.** The ranges `Unicode.admits`
-  judges, the position `Unicode.joinerPermitted` takes, and a `Violation`'s `index` are `String` indices.
+- **A code point is an `int`, text is a `CharSequence`, and an index counts UTF-16 units.** The ranges a method judges,
+  the position `Unicode.joinerPermitted` takes, and a `Violation`'s `index` are all into the sequence passed. What is
+  kept, or is configuration, is a `String`: the names of a `ConfusableScope` and of `firstCollision`, the characters a
+  profile's builder adds, and a version's text.
 - **A check returns a `Violation`; it does not throw.** `IdentifierProfile.violation` and
   `Unicode.restrictedCharacter` return `Optional<Violation>`, empty when the text passes, and
   `IdentifierProfile.Builder.incoherence` a `List<Violation>`. Its `rule`, `index` and `codePoint` are the contract: a
@@ -212,6 +215,44 @@ known, a `ConfusableScope` refuses only a real collision.
 - **Text already in a form comes back as itself.** Every form's `apply` returns the same instance when nothing
   changes, so a caller that normalises before every comparison keeps the one string. `NFC.isNormalized` allocates
   nothing on text with no character at or above U+0300, which is most names.
+
+## Text is read in place
+
+A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
+`CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
+`identifierEnd`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`, `restrictedCharacter`, `admits`,
+`restrictionLevel` and `scripts`.
+
+```java
+StringBuilder buffer = new StringBuilder("{ total_count: 3 }");
+int end = names.identifierEnd(buffer, 2, buffer.length());   // 13
+names.violation(buffer, 2, end);                             // Optional.empty, and nothing was copied
+names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's place in the buffer
+```
+
+- A range is judged as its substring would be, and nothing outside it is read: not the other half of a surrogate pair
+  the range cuts, nor a letter beside it that would have put a joiner in context. An index answered, in a `Violation`
+  and in its message, is into the sequence passed.
+- The sequence must not change during a call, and nothing retains it after the call returns.
+- **What copies.** A refusal's message quotes the text, so a refused range is copied into it. `java.text.Normalizer`
+  takes a whole `String`, so `isNormalized`, and with it `violation`, copies a range, or a sequence that is not a
+  `String`, where only the JDK can tell the form:
+
+  | Form                             | Copies a range that holds        |
+  |----------------------------------|----------------------------------|
+  | `NONE`, `ASCII_CASEFOLD`         | nothing: it is never copied      |
+  | `NFC`                            | a character at or above U+0300   |
+  | `NFD`, `NFKC`, `NFKD`            | a character beyond ASCII         |
+  | `NFKC_CASEFOLD`                  | a character beyond ASCII, unless an ASCII capital before it settles the answer |
+
+  Every other read of a text that passes is without a copy, and allocates nothing but the set `scripts` answers.
+- **In place is not always faster.** In a program that passes several kinds of sequence, copying a short text to a
+  `String` first can be: with three kinds in use beside `String`, `violation` of a 21-character name in a
+  `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
+  keeps most of its speed whatever else is passed.
+- A method that answers a text takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and `confusable`. It
+  copies a sequence that is not a `String` into one first. A `Normalization` is a function over a `String`, so
+  `apply` takes no other sequence.
 
 ## Unicode version
 

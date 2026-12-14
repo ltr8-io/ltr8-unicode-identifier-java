@@ -53,6 +53,13 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  * <p>The static methods are the properties and mappings of the running JDK's character data: the JDK's own, exact
  * where its own are not, and the properties it lacks, carried here; no version here changes them.
  *
+ * <p><b>Text is any {@link CharSequence}.</b> A method that judges text takes it whole or as a range
+ * {@code [from, to)}, reads it in place, by index and nowhere outside the range, and copies it only to word a
+ * {@link Violation}; an index passed or answered is into the sequence passed. A range that cuts a surrogate pair holds
+ * the half within it, as the substring would. A method that answers a text takes a whole sequence, and copies one that
+ * is not a {@code String} into one. The sequence must not change during a call, and nothing retains it after the call
+ * returns.
+ *
  * <p>There is one instance per version, immutable and safe to share between threads.
  */
 public final class Unicode {
@@ -122,18 +129,18 @@ public final class Unicode {
 
     /**
      * {@code text} in Normalization Form C (UAX #15): {@code text} itself when it already is, which costs no
-     * allocation for text with no character at or above U+0300.
+     * allocation for a {@code String} with no character at or above U+0300.
      */
-    public static String nfc(String text) {
-        return Nfc.of(text);
+    public static String nfc(CharSequence text) {
+        return Nfc.of(text.toString());
     }
 
     /**
      * {@code text} in Normalization Form KC (UAX #15), its compatibility variants folded to their ordinary forms:
      * {@code text} itself when it already is.
      */
-    public static String nfkc(String text) {
-        return Normalization.NFKC.apply(text);
+    public static String nfkc(CharSequence text) {
+        return Normalization.NFKC.apply(text.toString());
     }
 
     /**
@@ -142,8 +149,8 @@ public final class Unicode {
      * match (D147) exactly when this is equal for both, so canonically equivalent spellings fold to one string
      * whatever form they arrive in.
      */
-    public static String nfkcCasefold(String text) {
-        return NfkcCasefold.apply(text);
+    public static String nfkcCasefold(CharSequence text) {
+        return NfkcCasefold.apply(text.toString());
     }
 
     /**
@@ -241,15 +248,30 @@ public final class Unicode {
      * Whether the ZWNJ or ZWJ at {@code index} in {@code text} stands in one of the three contexts UTS #39
      * §3.1.1.1 permits it in: where it has a shaping effect -- ZWNJ breaking a cursive connection, either joiner in
      * an Indic conjunct -- rather than being invisible. Each context must lie in one script, Common and Inherited
-     * aside. {@code index} is a {@code String} index, and a code point there other than a joiner is not permitted.
+     * aside. {@code index} counts UTF-16 units, and a code point there other than a joiner is not permitted.
      * {@code text} must be in NFC, which this does not check: on other text the answer is unspecified, and it is
      * never an exception.
      *
      * @throws IndexOutOfBoundsException if {@code index} is not an index of {@code text}
      */
-    public static boolean joinerPermitted(String text, int index) {
-        Objects.checkIndex(index, text.length());
-        return JoiningControls.permitted(text, index);
+    public static boolean joinerPermitted(CharSequence text, int index) {
+        return joinerPermitted(text, 0, text.length(), index);
+    }
+
+    /**
+     * Whether the ZWNJ or ZWJ at {@code index} stands in a context that permits it within {@code text[from, to)}, as
+     * {@link #joinerPermitted(CharSequence, int)} judges the text the range holds: a character outside the range is in
+     * no context and is not read. {@code index} is into {@code text}. Allocates nothing.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}, or {@code index} is not
+     *         in it
+     */
+    public static boolean joinerPermitted(CharSequence text, int from, int to, int index) {
+        Objects.checkFromToIndex(from, to, text.length());
+        if (index < from || index >= to) {
+            throw new IndexOutOfBoundsException("index " + index + " is not in [" + from + ", " + to + ")");
+        }
+        return JoiningControls.permitted(text, from, to, index);
     }
 
     /**
@@ -290,7 +312,7 @@ public final class Unicode {
      * reorders the text as the Bidirectional Algorithm displays it, which this does not: it reads text in the order
      * it is stored.
      */
-    public String skeleton(String text) {
+    public String skeleton(CharSequence text) {
         String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
         // Scanned before it is built, because most names map nothing and the ones that do are the minority
         // this exists for. A name with no confusable or ignorable character is its own decomposition, and NFD is
@@ -349,10 +371,12 @@ public final class Unicode {
      * confusable with itself; here a string is not, as {@link ConfusableScope} treats a repeat as a duplicate and
      * not a collision.
      */
-    public boolean confusable(String first, String second) {
+    public boolean confusable(CharSequence first, CharSequence second) {
         Objects.requireNonNull(first, "first");
         Objects.requireNonNull(second, "second");
-        return !first.equals(second) && skeleton(first).equals(skeleton(second));
+        String one = first.toString();
+        String other = second.toString();
+        return !one.equals(other) && skeleton(one).equals(skeleton(other));
     }
 
     /** An empty scope of names, judged by this version's skeletons as each is added. */
@@ -375,8 +399,21 @@ public final class Unicode {
      * {@code RESTRICTED_CHARACTER} violation, or empty. ZWNJ and ZWJ are passed over, their admission being
      * {@link IdentifierProfile#violation}'s.
      */
-    public Optional<Violation> restrictedCharacter(String text, IdentifierProfile profile) {
-        return profile.restrictedCharacter(text, this);
+    public Optional<Violation> restrictedCharacter(CharSequence text, IdentifierProfile profile) {
+        return restrictedCharacter(text, 0, text.length(), profile);
+    }
+
+    /**
+     * The restricted-character rule over {@code text[from, to)}, as
+     * {@link #restrictedCharacter(CharSequence, IdentifierProfile)} judges the text the range holds. A violation's index
+     * is into {@code text}, and its message quotes the range, which is copied for nothing else.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public Optional<Violation> restrictedCharacter(CharSequence text, int from, int to, IdentifierProfile profile) {
+        Objects.requireNonNull(profile, "profile");
+        Objects.checkFromToIndex(from, to, text.length());
+        return profile.restrictedCharacter(text, from, to, this);
     }
 
     /**
@@ -393,17 +430,17 @@ public final class Unicode {
 
     /**
      * Whether the whole of {@code text} meets {@code level}'s script conditions, as {@link #admits(RestrictionLevel,
-     * String, int, int, List)} judges them with no combination admitted beside the level's own.
+     * CharSequence, int, int, List)} judges them with no combination admitted beside the level's own.
      */
-    public boolean admits(RestrictionLevel level, String text) {
+    public boolean admits(RestrictionLevel level, CharSequence text) {
         return admits(level, text, 0, text.length(), List.of());
     }
 
     /**
      * Whether the whole of {@code text} meets {@code level}'s script conditions or is covered by one of
-     * {@code alsoAdmitted}, as {@link #admits(RestrictionLevel, String, int, int, List)} judges them.
+     * {@code alsoAdmitted}, as {@link #admits(RestrictionLevel, CharSequence, int, int, List)} judges them.
      */
-    public boolean admits(RestrictionLevel level, String text, List<Set<UnicodeScript>> alsoAdmitted) {
+    public boolean admits(RestrictionLevel level, CharSequence text, List<Set<UnicodeScript>> alsoAdmitted) {
         return admits(level, text, 0, text.length(), alsoAdmitted);
     }
 
@@ -421,15 +458,15 @@ public final class Unicode {
      * <p><b>It judges the script conditions alone.</b> \u00A75.2 also asks, at every level below
      * {@link RestrictionLevel#UNRESTRICTED}, that each character be {@code Identifier_Status=Allowed}, which this
      * does not check: {@code admits(SINGLE_SCRIPT, "abc\u01C0")} is true though U+01C0 is not Allowed. That condition
-     * is {@link #restrictedCharacter(String, IdentifierProfile)}, which counts a profile's own additions as allowed,
+     * is {@link #restrictedCharacter(CharSequence, IdentifierProfile)}, which counts a profile's own additions as allowed,
      * and {@link RestrictionLevel#restrictsCharacters()} says whether a level applies it.
-     * {@link #admits(RestrictionLevel, String, IdentifierProfile)} judges both.
+     * {@link #admits(RestrictionLevel, CharSequence, IdentifierProfile)} judges both.
      *
      * <p>Allocates nothing when the text passes, at every level.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
-    public boolean admits(RestrictionLevel level, String text, int from, int to,
+    public boolean admits(RestrictionLevel level, CharSequence text, int from, int to,
                           List<Set<UnicodeScript>> alsoAdmitted) {
         Objects.requireNonNull(level, "level");
         Objects.checkFromToIndex(from, to, text.length());
@@ -441,60 +478,84 @@ public final class Unicode {
 
     /**
      * Whether the whole of {@code text} meets {@code level} entire (UTS #39 \u00A75.2): its script conditions, as
-     * {@link #admits(RestrictionLevel, String)} judges them, and, at every level below
-     * {@link RestrictionLevel#UNRESTRICTED}, no {@link #restrictedCharacter(String, IdentifierProfile) restricted
+     * {@link #admits(RestrictionLevel, CharSequence)} judges them, and, at every level below
+     * {@link RestrictionLevel#UNRESTRICTED}, no {@link #restrictedCharacter(CharSequence, IdentifierProfile) restricted
      * character}, {@code profile}'s own additions counting as allowed. It does not ask that {@code text} be an
      * identifier of {@code profile}, which is {@link IdentifierProfile#violation}'s.
      *
      * <p>Allocates nothing.
      */
-    public boolean admits(RestrictionLevel level, String text, IdentifierProfile profile) {
+    public boolean admits(RestrictionLevel level, CharSequence text, IdentifierProfile profile) {
+        return admits(level, text, 0, text.length(), profile);
+    }
+
+    /**
+     * Whether {@code text[from, to)} meets {@code level} entire, as
+     * {@link #admits(RestrictionLevel, CharSequence, IdentifierProfile)} judges the text the range holds.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public boolean admits(RestrictionLevel level, CharSequence text, int from, int to, IdentifierProfile profile) {
         Objects.requireNonNull(profile, "profile");
-        return admits(level, text) && !(level.restrictsCharacters() && profile.restrictedIndex(text, this) >= 0);
+        return admits(level, text, from, to, List.of())
+                && !(level.restrictsCharacters() && profile.restrictedIndex(text, from, to, this) >= 0);
     }
 
     /**
      * The tightest level whose script conditions the whole of {@code text} meets, as
-     * {@link #restrictionLevel(String, int, int)} finds it.
+     * {@link #restrictionLevel(CharSequence, int, int)} finds it.
      */
-    public RestrictionLevel restrictionLevel(String text) {
+    public RestrictionLevel restrictionLevel(CharSequence text) {
         return restrictionLevel(text, 0, text.length());
     }
 
     /**
      * The tightest level whose script conditions {@code text[from, to)} meets, in one scan: the first level, in
-     * {@link RestrictionLevel}'s order, at which {@link #admits(RestrictionLevel, String, int, int, List) admits}
+     * {@link RestrictionLevel}'s order, at which {@link #admits(RestrictionLevel, CharSequence, int, int, List) admits}
      * with nothing also admitted is true, so a level admits the text exactly when it is this one or looser. Empty
      * text, and text all ASCII, is {@code ASCII_ONLY}.
      *
      * <p>The answer is {@code ASCII_ONLY} to {@code MINIMALLY_RESTRICTIVE}, and never {@code UNRESTRICTED}: \u00A75.2's
      * levels 5 and 6 restrict no scripts, and differ only in level 6 dropping the {@code Identifier_Status}
      * condition, which this judges no more than {@code admits} does ({@link #restrictedCharacter});
-     * {@link #restrictionLevel(String, IdentifierProfile)} judges it.
+     * {@link #restrictionLevel(CharSequence, IdentifierProfile)} judges it.
      *
      * <p>Allocates nothing.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
-    public RestrictionLevel restrictionLevel(String text, int from, int to) {
+    public RestrictionLevel restrictionLevel(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
         return resolution.level(text, from, to);
     }
 
     /**
      * The tightest level the whole of {@code text} meets entire, so that
-     * {@link #admits(RestrictionLevel, String, IdentifierProfile)} is true of a level exactly when it is this one or
-     * looser: {@code UNRESTRICTED} for text holding a {@link #restrictedCharacter(String, IdentifierProfile)
-     * restricted character}, and {@link #restrictionLevel(String)} otherwise.
+     * {@link #admits(RestrictionLevel, CharSequence, IdentifierProfile)} is true of a level exactly when it is this one or
+     * looser: {@code UNRESTRICTED} for text holding a {@link #restrictedCharacter(CharSequence, IdentifierProfile)
+     * restricted character}, and {@link #restrictionLevel(CharSequence)} otherwise.
      *
      * <p>Allocates nothing.
      */
-    public RestrictionLevel restrictionLevel(String text, IdentifierProfile profile) {
-        return profile.restrictedIndex(text, this) >= 0 ? RestrictionLevel.UNRESTRICTED : restrictionLevel(text);
+    public RestrictionLevel restrictionLevel(CharSequence text, IdentifierProfile profile) {
+        return restrictionLevel(text, 0, text.length(), profile);
     }
 
-    /** The scripts the whole of {@code text} is written in, as {@link #scripts(String, int, int)} names them. */
-    public Set<UnicodeScript> scripts(String text) {
+    /**
+     * The tightest level {@code text[from, to)} meets entire, as
+     * {@link #restrictionLevel(CharSequence, IdentifierProfile)} finds it of the text the range holds.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public RestrictionLevel restrictionLevel(CharSequence text, int from, int to, IdentifierProfile profile) {
+        Objects.requireNonNull(profile, "profile");
+        Objects.checkFromToIndex(from, to, text.length());
+        return profile.restrictedIndex(text, from, to, this) >= 0 ? RestrictionLevel.UNRESTRICTED
+                : restrictionLevel(text, from, to);
+    }
+
+    /** The scripts the whole of {@code text} is written in, as {@link #scripts(CharSequence, int, int)} names them. */
+    public Set<UnicodeScript> scripts(CharSequence text) {
         return scripts(text, 0, text.length());
     }
 
@@ -505,7 +566,7 @@ public final class Unicode {
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
-    public Set<UnicodeScript> scripts(String text, int from, int to) {
+    public Set<UnicodeScript> scripts(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
         return resolution.scripts(text, from, to);
     }

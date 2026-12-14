@@ -93,7 +93,7 @@ class NfkcCasefoldTest {
 
     @Test
     void isFoldedTellsAFoldedTextFromOneThatIsNot() {
-        assertTrue(NfkcCasefold.isFolded("straße".replace("ß", "ss")));
-        assertFalse(NfkcCasefold.isFolded("Straße"));
+        assertTrue(Normalization.NFKC_CASEFOLD.isNormalized("straße".replace("ß", "ss")));
+        assertFalse(Normalization.NFKC_CASEFOLD.isNormalized("Straße"));
     }
 }

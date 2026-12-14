@@ -25,7 +25,9 @@ import java.util.function.UnaryOperator;
  * {@link #isNormalized} tests whether it already is. Every form's {@code apply} returns the input itself when it
  * is, so a caller that normalises before each comparison keeps the one string, and can tell by identity that
  * nothing changed. A form is a function over text and stands wherever one is wanted, as in
- * {@code names.map(Normalization.NFKC_CASEFOLD)}.
+ * {@code names.map(Normalization.NFKC_CASEFOLD)}. That function is over a {@code String}, so text in another sequence
+ * is put into a form by its {@code toString()}, or by {@link Unicode#nfc}, {@link Unicode#nfkc} or
+ * {@link Unicode#nfkcCasefold}.
  */
 public enum Normalization implements UnaryOperator<String> {
     /** No form: text is left as written, and every text is in it. */
@@ -69,20 +71,43 @@ public enum Normalization implements UnaryOperator<String> {
     }
 
     /**
-     * Whether {@code text} is already in this form. For {@link #NFC} it allocates nothing on text with no character
-     * at or above U+0300, where the combining marks begin.
+     * Whether the whole of {@code text} is already in this form, as {@link #isNormalized(CharSequence, int, int)} judges
+     * a range. A {@code String} is never copied.
      */
-    public boolean isNormalized(String text) {
-        Objects.requireNonNull(text, "text");
+    public boolean isNormalized(CharSequence text) {
+        return isNormalized(text, 0, text.length());
+    }
+
+    /**
+     * Whether {@code text[from, to)} is already in this form. The text must not change during the call. It is read in
+     * place and nothing is allocated where the form is told without the JDK's normalizer: always for {@link #NONE} and
+     * {@link #ASCII_CASEFOLD}; for {@link #NFC} where no character is at or above U+0300, where the combining marks
+     * begin; and for the other forms where every character is ASCII. The normalizer takes a whole {@code String}, so
+     * for any other text a range, or a sequence that is not a {@code String}, is copied into one.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public boolean isNormalized(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, text.length());
         return switch (this) {
             case NONE -> true;
-            case NFC -> Nfc.isNormalized(text);
-            case NFD -> Normalizer.isNormalized(text, Normalizer.Form.NFD);
-            case NFKC -> Normalizer.isNormalized(text, Normalizer.Form.NFKC);
-            case NFKD -> Normalizer.isNormalized(text, Normalizer.Form.NFKD);
-            case NFKC_CASEFOLD -> NfkcCasefold.isFolded(text);
-            case ASCII_CASEFOLD -> asciiLowercase(text) == text;
+            case NFC -> Nfc.isNormalized(text, from, to);
+            case NFD -> jdkIsNormalized(text, from, to, Normalizer.Form.NFD);
+            case NFKC -> jdkIsNormalized(text, from, to, Normalizer.Form.NFKC);
+            case NFKD -> jdkIsNormalized(text, from, to, Normalizer.Form.NFKD);
+            case NFKC_CASEFOLD -> NfkcCasefold.isFolded(text, from, to);
+            case ASCII_CASEFOLD -> firstAsciiUppercase(text, from, to) == to;
         };
+    }
+
+    /** ASCII is in every form of UAX #15, so only other text is worth a copy. */
+    private static boolean jdkIsNormalized(CharSequence text, int from, int to, Normalizer.Form form) {
+        for (int i = from; i < to; i++) {
+            if (TextRange.charAt(text, i) >= 0x80) {
+                return Normalizer.isNormalized(TextRange.string(text, from, to), form);
+            }
+        }
+        return true;
     }
 
     private static String jdk(String text, Normalizer.Form form) {
@@ -92,10 +117,7 @@ public enum Normalization implements UnaryOperator<String> {
     /** {@code text} with A..Z lowercased, the same instance when it has none. */
     private static String asciiLowercase(String text) {
         int n = text.length();
-        int i = 0;
-        while (i < n && (text.charAt(i) < 'A' || text.charAt(i) > 'Z')) {
-            i++;
-        }
+        int i = firstAsciiUppercase(text, 0, n);
         if (i == n) {
             return text;
         }
@@ -106,5 +128,14 @@ public enum Normalization implements UnaryOperator<String> {
             }
         }
         return new String(chars);
+    }
+
+    /** The index of the first A..Z of {@code text[from, to)}, or {@code to}. */
+    private static int firstAsciiUppercase(CharSequence text, int from, int to) {
+        int i = from;
+        while (i < to && (TextRange.charAt(text, i) < 'A' || TextRange.charAt(text, i) > 'Z')) {
+            i++;
+        }
+        return i;
     }
 }

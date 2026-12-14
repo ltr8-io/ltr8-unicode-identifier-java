@@ -25,8 +25,8 @@ import java.util.Objects;
  * <p>{@code rule}, {@code index} and {@code codePoint} are the contract a caller routes on; {@code message} is not.
  *
  * @param rule      the rule broken
- * @param index     the {@code String} (UTF-16) index of the offending character in the text judged, or -1 where the
- *                  refusal has no place
+ * @param index     the index, in UTF-16 units, of the offending character in the text passed, which where a range of it
+ *                  was judged is the larger text, or -1 where the refusal has no place
  * @param codePoint the offending code point, or -1 where the refusal has none
  * @param message   the refusal in English, for a person: its words may change, and it is not a format to parse
  */

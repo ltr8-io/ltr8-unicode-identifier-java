@@ -81,6 +81,7 @@ class InvalidInputTest {
                 call("Unicode.nfkc", () -> Unicode.nfkc(null)),
                 call("Unicode.nfkcCasefold", () -> Unicode.nfkcCasefold(null)),
                 call("Unicode.joinerPermitted", () -> Unicode.joinerPermitted(null, 0)),
+                call("Unicode.joinerPermitted over a range", () -> Unicode.joinerPermitted(null, 0, 0, 0)),
                 call("Unicode.skeleton", () -> UNICODE.skeleton(null)),
                 call("Unicode.firstCollision", () -> UNICODE.firstCollision(null)),
                 call("Unicode.firstCollision, a null name", () -> UNICODE.firstCollision(Arrays.asList("a", null))),
@@ -94,9 +95,15 @@ class InvalidInputTest {
                         () -> UNICODE.firstCollision(large)),
                 call("Unicode.restrictedCharacter, text", () -> UNICODE.restrictedCharacter(null, PROFILE)),
                 call("Unicode.restrictedCharacter, profile", () -> UNICODE.restrictedCharacter("a", null)),
+                call("Unicode.restrictedCharacter over a range, text",
+                        () -> UNICODE.restrictedCharacter(null, 0, 0, PROFILE)),
+                call("Unicode.restrictedCharacter over a range, profile",
+                        () -> UNICODE.restrictedCharacter("a", 0, 0, null)),
                 call("UnicodeVersion.of", () -> UnicodeVersion.of(null)),
                 call("IdentifierProfile.violation", () -> PROFILE.violation(null)),
+                call("IdentifierProfile.violation over a range", () -> PROFILE.violation(null, 0, 0)),
                 call("IdentifierProfile.identifierEnd", () -> PROFILE.identifierEnd(null, 0)),
+                call("IdentifierProfile.identifierEnd over a range", () -> PROFILE.identifierEnd(null, 0, 0)),
                 call("IdentifierProfile.Builder.base", () -> Unicode.identifierProfile().base(null)),
                 call("IdentifierProfile.Builder.startBase", () -> Unicode.identifierProfile().startBase(null)),
                 call("IdentifierProfile.Builder.continueBase", () -> Unicode.identifierProfile().continueBase(null)),
@@ -119,7 +126,13 @@ class InvalidInputTest {
                 call("Unicode.restrictionLevel over a range", () -> UNICODE.restrictionLevel(null, 0, 0)),
                 call("Unicode.restrictionLevel with a profile, text", () -> UNICODE.restrictionLevel(null, PROFILE)),
                 call("Unicode.restrictionLevel with a profile, profile", () -> UNICODE.restrictionLevel("a", null)),
+                call("Unicode.restrictionLevel over a range with a profile, text",
+                        () -> UNICODE.restrictionLevel(null, 0, 0, PROFILE)),
+                call("Unicode.restrictionLevel over a range with a profile, profile",
+                        () -> UNICODE.restrictionLevel("a", 0, 0, null)),
                 call("Unicode.admits with a profile, level", () -> UNICODE.admits(null, "a", PROFILE)),
+                call("Unicode.admits over a range with a profile, level",
+                        () -> UNICODE.admits(null, "a", 0, 1, PROFILE)),
                 call("Unicode.confusable, first", () -> UNICODE.confusable(null, "a")),
                 call("Unicode.confusable, second", () -> UNICODE.confusable("a", null)),
                 call("Unicode.confusable, both", () -> UNICODE.confusable(null, null)),
@@ -127,13 +140,15 @@ class InvalidInputTest {
                 call("Violation, message", () -> new Violation(Rule.EMPTY, -1, -1, null)));
         Stream<Arguments> normalizations = Arrays.stream(Normalization.values()).flatMap(form -> Stream.of(
                 call("Normalization." + form + ".apply", () -> form.apply(null)),
-                call("Normalization." + form + ".isNormalized", () -> form.isNormalized(null))));
+                call("Normalization." + form + ".isNormalized", () -> form.isNormalized(null)),
+                call("Normalization." + form + ".isNormalized over a range", () -> form.isNormalized(null, 0, 0))));
         List<Set<UnicodeScript>> holdingNull = Arrays.asList(Set.of(UnicodeScript.LATIN), null);
         Stream<Arguments> levels = Arrays.stream(RestrictionLevel.values()).flatMap(level -> Stream.of(
                 call("Unicode.admits at " + level + ", text", () -> UNICODE.admits(level, null)),
                 call("Unicode.admits over a range at " + level + ", text",
                         () -> UNICODE.admits(level, null, 0, 0, List.of())),
-                call("Unicode.admits at " + level + ", alsoAdmitted", () -> UNICODE.admits(level, "a", 0, 1, null)),
+                call("Unicode.admits over a range at " + level + ", alsoAdmitted",
+                        () -> UNICODE.admits(level, "a", 0, 1, (List<Set<UnicodeScript>>) null)),
                 call("Unicode.admits at " + level + ", a null combination",
                         () -> UNICODE.admits(level, "a", 0, 1, holdingNull)),
                 call("Unicode.admits with alsoAdmitted at " + level + ", text",
@@ -142,6 +157,10 @@ class InvalidInputTest {
                         () -> UNICODE.admits(level, "a", (List<Set<UnicodeScript>>) null)),
                 call("Unicode.admits with a profile at " + level + ", text",
                         () -> UNICODE.admits(level, null, PROFILE)),
+                call("Unicode.admits over a range with a profile at " + level + ", text",
+                        () -> UNICODE.admits(level, null, 0, 0, PROFILE)),
+                call("Unicode.admits over a range with a profile at " + level + ", profile",
+                        () -> UNICODE.admits(level, "a", 0, 1, (IdentifierProfile) null)),
                 call("Unicode.admits with a profile at " + level + ", profile",
                         () -> UNICODE.admits(level, "a", (IdentifierProfile) null)),
                 call("Unicode.admits with alsoAdmitted at " + level + ", a null combination",
@@ -255,21 +274,40 @@ class InvalidInputTest {
         String text = "a\u200Cb";
         Stream<Arguments> indices = Stream.of(-1, text.length(), Integer.MIN_VALUE, Integer.MAX_VALUE)
                 .map(index -> call("Unicode.joinerPermitted at " + index, () -> Unicode.joinerPermitted(text, index)));
+        Stream<Arguments> outsideTheRange = Stream.of(0, 2, Integer.MIN_VALUE, Integer.MAX_VALUE)
+                .map(index -> call("Unicode.joinerPermitted in [1, 2) at " + index,
+                        () -> Unicode.joinerPermitted(text, 1, 2, index)));
         Stream<Arguments> empty = Stream.of(
                 call("Unicode.joinerPermitted on empty text", () -> Unicode.joinerPermitted("", 0)));
         Stream<Arguments> ends = Stream.of(-1, text.length() + 1, Integer.MIN_VALUE, Integer.MAX_VALUE)
                 .map(from -> call("IdentifierProfile.identifierEnd from " + from,
                         () -> PROFILE.identifierEnd(text, from)));
         int[][] ranges = {{-1, 1}, {0, text.length() + 1}, {2, 1}, {text.length() + 1, text.length() + 1}};
+        Stream<Arguments> reads = Arrays.stream(ranges).flatMap(range -> Stream.concat(
+                Stream.of(call("Unicode.joinerPermitted [" + range[0] + ", " + range[1] + ")",
+                                () -> Unicode.joinerPermitted(text, range[0], range[1], 1)),
+                        call("Unicode.restrictedCharacter [" + range[0] + ", " + range[1] + ")",
+                                () -> UNICODE.restrictedCharacter(text, range[0], range[1], PROFILE)),
+                        call("Unicode.restrictionLevel with a profile [" + range[0] + ", " + range[1] + ")",
+                                () -> UNICODE.restrictionLevel(text, range[0], range[1], PROFILE)),
+                        call("IdentifierProfile.violation [" + range[0] + ", " + range[1] + ")",
+                                () -> PROFILE.violation(text, range[0], range[1])),
+                        call("IdentifierProfile.identifierEnd [" + range[0] + ", " + range[1] + ")",
+                                () -> PROFILE.identifierEnd(text, range[0], range[1]))),
+                Arrays.stream(Normalization.values()).map(form -> call(
+                        "Normalization." + form + ".isNormalized [" + range[0] + ", " + range[1] + ")",
+                        () -> form.isNormalized(text, range[0], range[1])))));
         Stream<Arguments> levels = Arrays.stream(ranges).flatMap(range -> Stream.concat(
                 Stream.of(call("Unicode.scripts [" + range[0] + ", " + range[1] + ")",
                                 () -> UNICODE.scripts(text, range[0], range[1])),
                         call("Unicode.restrictionLevel [" + range[0] + ", " + range[1] + ")",
                                 () -> UNICODE.restrictionLevel(text, range[0], range[1]))),
-                Arrays.stream(RestrictionLevel.values()).map(level -> call(
-                        "Unicode.admits at " + level + " [" + range[0] + ", " + range[1] + ")",
-                        () -> UNICODE.admits(level, text, range[0], range[1], List.of())))));
-        return Stream.of(indices, empty, ends, levels).flatMap(s -> s);
+                Arrays.stream(RestrictionLevel.values()).flatMap(level -> Stream.of(
+                        call("Unicode.admits at " + level + " [" + range[0] + ", " + range[1] + ")",
+                                () -> UNICODE.admits(level, text, range[0], range[1], List.of())),
+                        call("Unicode.admits with a profile at " + level + " [" + range[0] + ", " + range[1] + ")",
+                                () -> UNICODE.admits(level, text, range[0], range[1], PROFILE))))));
+        return Stream.of(indices, outsideTheRange, empty, ends, reads, levels).flatMap(s -> s);
     }
 
     @ParameterizedTest(name = "{0}")
