@@ -32,7 +32,7 @@ that repository's (`litterat/ltr8-io-tson-java#N`). A bare `#N` in a message sin
 ## Build
 
 ```
-scripts/fetch-references.sh      # fetches the Unicode data files into .references/, at the commit it pins
+scripts/fetch-references.sh      # the Unicode data files and the stated cases, into .references/, at the commit it pins
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
 ./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the fetched data files
@@ -50,10 +50,18 @@ JDKs on the development machine are installed with SDKMAN, one directory a versi
 
 The Unicode data files are not in this repository. They are in `ucd/` of `ltr8-io/ltr8-unicode-identifier`, the
 repository of what the ports of this library share: each file as unicode.org serves it, one directory a Unicode
-version, and a data file is added there and never here. `scripts/fetch-references.sh` checks its `ucd/` out, and
-nothing else of it, into the gitignored `.references/` at one commit, a full SHA which the script states and
-nothing else does, so the files a table is generated from change with that line. It fetches nothing where the
-commit is already checked out, and `--force` fetches from scratch.
+version, and a data file is added there and never here. `scripts/fetch-references.sh` checks out its `ucd/` and its
+`conformance/cases/`, and nothing else of it, into the gitignored `.references/` at one commit, a full SHA which the
+script states and nothing else does, so the files a table is generated from, and the cases this library is held to,
+change with that line. It fetches nothing where the commit is already checked out, and `--force` fetches from scratch.
+
+`conformance/cases/` states texts and the answer an `IdentifierParser` gives each, worked out from the standards and
+never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, through
+`io.ltr8.vectors.HubSuite`, the reader every ltr8 library's Java shares, which is written to the contract in the
+`README.md` there. It skips the cases of octets alone, which no `CharSequence` holds and the hub's
+`docs/differences.md` declares, and asserts how many it ran and skipped. Without the cases, or with a checkout at
+another commit than the pin, it fails and says to run the script. Moving the pin changes the counts where it brings
+new cases. Where a case and this library differ, the standards say which is right, and the case is never changed here.
 
 Gradle fetches nothing. The tests and `generateUnicodeTables` read the files, and without them fail before they
 start, naming the script; no test is skipped for want of a file. Everything else builds from what is committed, the
@@ -209,8 +217,9 @@ The version released is the project's: every port releases it, each by its own s
   `UnicodeVersion.of`, the version's own parser, and `IdentifierParser.builder`, which takes a profile and needs no
   version. An exception's constructor is the package's, and a caller who wants one thrown passes
   `IdentifierRefusal.throwing()`.
-- An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and the other methods do not normalize or limit a
-  text. It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
+- An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
+  (`HubVectorsTest`). The other methods do not normalize or limit a text.
+  It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
   seconds over a long text (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInBytesOfUtf8`,
   `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with each other and with `violation` of the
   normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate, which it refuses

@@ -32,9 +32,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      # The Unicode data files are in the repository the ports share, at the commit the script pins. The build
-      # fetches nothing, and fails where the tests or the generator would read a file that is not there.
-      - name: Fetch the Unicode data files
+      # The Unicode data files and the stated cases are in the repository the ports share, at the commit the script
+      # pins. The build fetches nothing, and fails where the tests or the generator would read a file that is not
+      # there.
+      - name: Fetch the Unicode data files and the stated cases
         run: scripts/fetch-references.sh
 
       # Compiles for 21 whichever JDK runs it, generates the Javadoc under doclint, and runs the tests on this JDK.

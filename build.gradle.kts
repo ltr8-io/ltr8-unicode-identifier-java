@@ -18,8 +18,8 @@ java {
 }
 
 // The Unicode data files are the ucd/ of the repository of what the ports of this library share, which
-// scripts/fetch-references.sh checks out here at the commit it pins. This build fetches nothing: the tables written
-// from the files are committed, so only the generator and the tests read them.
+// scripts/fetch-references.sh checks out here at the commit it pins, with the stated cases HubVectorsTest reads. This
+// build fetches nothing: the tables written from the files are committed, so only the generator and the tests read them.
 val shared = file(".references/ltr8-unicode-identifier")
 val ucd = shared.resolve("ucd")
 
@@ -83,6 +83,10 @@ tasks.javadoc {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // HubVectorsTest reads these as it runs, so a run is stale once the pin or the cases have moved.
+    inputs.file("scripts/fetch-references.sh").withPropertyName("pin").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree(shared.resolve("conformance"))).withPropertyName("statedCases")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // What a parse allocates is measured in the interpreter, which allocates exactly what the bytecode does. Compiled code
