@@ -22,11 +22,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -321,18 +324,48 @@ class IdentifierParserTest {
     }
 
     /**
-     * Removing U+200C joins the halves of U+1D400, whose form is {@code a}, and then those of U+E0001, which the form
-     * removes as well.
+     * Removing U+200C joins the halves of U+1D400, whose form is {@code a}. A character that the form removes as well,
+     * U+E0001, and one that is its own form, U+20000, are beside it.
      */
     @Test
-    void halvesOfAPairThatTheFormJoinsAreReadAsTheirCharacter() {
+    void aValueThatIsNotInTheFormIsRefused() {
         IdentifierParser casefold = parser(Normalization.NFKC_CASEFOLD);
-        assertEquals("\uD835\uDC00", Normalization.NFKC_CASEFOLD.apply("\uD835\u200C\uDC00"));
-        for (String text : List.of("\uD835\u200C\uDC00", "\uD835\uDB40\u200C\uDC01\uDC00")) {
-            assertEquals("a", read(casefold, text));
-            assertTrue(casefold.isValid(text));
+        for (String broken : List.of("\uD835\u200C\uDC00", "b\uD835\u00AD\uDC00", "\uDB40\u200C\uDC01",
+                "\uD835\uDB40\u200C\uDC01\uDC00")) {
+            String value = Normalization.NFKC_CASEFOLD.apply(broken);
+            Refused refused = new Refused(Rule.NOT_NORMALIZED, 0, value);
+            assertEquals(refused, read(casefold, broken));
+            assertEquals(refused, read(casefold, "{" + broken + "}", 1, 1 + broken.length()));
+            assertFalse(casefold.isValid(broken));
+            assertEquals(Optional.empty(), casefold.tryParse(broken));
         }
+        assertEquals("once normalized, '\uD835\uDC00' is not in the form of its profile", assertThrows(
+                IdentifierSyntaxException.class, () -> casefold.parse("\uD835\u200C\uDC00")).getMessage());
+        assertEquals("\uD840\uDC00", read(casefold, "\uD840\u200C\uDC00"));
         assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0, "\uD835a"), read(casefold, "\uD835A"));
+    }
+
+    /**
+     * The characters are those a form changes, and the marks, whose order it does: the ones that could leave a value out
+     * of its form.
+     */
+    @ParameterizedTest
+    @EnumSource(Normalization.class)
+    void noWellFormedTextMakesAValueThatIsNotInTheForm(Normalization form) {
+        int[] characters = IntStream.rangeClosed(0, Character.MAX_CODE_POINT)
+                .filter(cp -> cp < Character.MIN_SURROGATE || cp > Character.MAX_SURROGATE)
+                .filter(cp -> Character.getType(cp) == Character.NON_SPACING_MARK
+                        || !Normalization.NFKC_CASEFOLD.isNormalized(Character.toString(cp))
+                        || !Normalization.NFD.isNormalized(Character.toString(cp)))
+                .toArray();
+        Random random = new Random(31);
+        for (int t = 0; t < 100_000; t++) {
+            int[] text = random.ints(1 + random.nextInt(6), 0, characters.length).map(i -> characters[i]).toArray();
+            String value = form.apply(new String(text, 0, text.length));
+            if (!form.isNormalized(value)) {
+                assertEquals(form.apply(value), value, Arrays.toString(text));
+            }
+        }
     }
 
     /** Over each assigned code point, and over random texts of what composes, reorders, folds, vanishes and is refused. */
@@ -364,7 +397,7 @@ class IdentifierParserTest {
         if (bytes > parser.maxLength()) {
             expected = Constraint.MAX_LENGTH;
         } else {
-            String value = inForm(parser.profile().normalization(), text);
+            String value = parser.profile().normalization().apply(text);
             expected = parser.profile().violation(value)
                     .<Object>map(v -> new Refused(v.rule(), Math.max(v.index(), 0),
                             value.equals(text) ? Optional.empty() : Optional.of(value)))
@@ -377,10 +410,6 @@ class IdentifierParserTest {
             assertEquals(reads, parser.isValid(text), text.chars().boxed().toList().toString());
             assertEquals(reads ? Optional.of(expected) : Optional.empty(), parser.tryParse(text));
         }
-    }
-
-    private static String inForm(Normalization form, String text) {
-        return form.isNormalized(text) ? text : inForm(form, form.apply(text));
     }
 
     /** A sequence that counts the characters read of it, and is never copied. */

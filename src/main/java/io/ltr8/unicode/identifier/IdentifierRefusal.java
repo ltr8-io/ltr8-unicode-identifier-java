@@ -36,7 +36,7 @@ public interface IdentifierRefusal<T> {
     /**
      * Answers {@code text[from, to)}, which is no identifier of the parser's profile.
      *
-     * @param rule  the rule broken, one of the six {@link IdentifierSyntaxException#rule()} names
+     * @param rule  the rule broken, one of the seven {@link IdentifierSyntaxException#rule()} names
      * @param index the index of the character refused: into {@code value} where there is one, from 0, and otherwise into
      *              {@code text}, not into the range
      * @param value what the profile's form made of the range, where that is not the text the range holds

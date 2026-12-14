@@ -212,10 +212,10 @@ The version released is the project's: every port releases it, each by its own s
   text. It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
   seconds over a long text (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInBytesOfUtf8`,
   `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with each other and with `violation` of the
-  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), and its value is in the form, which for
-  NFKC_CASEFOLD can take the form twice (`halvesOfAPairThatTheFormJoinsAreReadAsTheirCharacter`). A refusal's index is
-  into the caller's sequence, or into the value where there is one
-  (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
+  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), and it applies the form once: a value that is
+  not in it is refused, which no well-formed text makes (`aValueThatIsNotInTheFormIsRefused`,
+  `noWellFormedTextMakesAValueThatIsNotInTheForm`). A refusal's index is into the caller's sequence, or into the value
+  where there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
   `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`).
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.

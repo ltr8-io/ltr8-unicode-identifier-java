@@ -35,7 +35,9 @@ import java.util.Optional;
  *
  * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against
  * {@link #minLength()}, then against {@link #maxLength()}, before anything else is asked of it; then the value its form
- * makes. Every text has each form, so normalizing refuses nothing.
+ * makes. The form is applied once, and a value that is not in it is refused as
+ * {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}. Only a text that is not well formed makes one: a character that
+ * {@link Normalization#NFKC_CASEFOLD} removes from between two lone surrogates leaves them a pair.
  *
  * <p><b>A length is the text's as it is given, in bytes of UTF-8</b>, which every port of this library counts alike. A
  * lone surrogate, which has no UTF-8, counts three, and so does the half of a pair that a range cuts. No parser reads
@@ -184,8 +186,8 @@ public final class IdentifierParser {
             return refusal.constraint(text, from, to, broken);
         }
         String given = TextRange.string(text, from, to);
-        String value = normalized(given);
-        Misplaced found = profile.misplaced(value, 0, value.length());
+        String value = profile.normalization().apply(given);
+        Misplaced found = misplaced(value, given);
         if (found == null) {
             return value;
         }
@@ -227,31 +229,24 @@ public final class IdentifierParser {
         if (brokenLength(text, from, to) != null) {
             return false;
         }
-        if (profile.normalization().isNormalized(text, from, to)) {
+        Normalization form = profile.normalization();
+        if (form.isNormalized(text, from, to)) {
             return profile.misplaced(text, from, to) == null;
         }
-        String value = normalized(TextRange.string(text, from, to));
-        return profile.misplaced(value, 0, value.length()) == null;
+        String given = TextRange.string(text, from, to);
+        return misplaced(form.apply(given), given) == null;
     }
 
     /**
-     * {@code text} in the profile's form. {@link Normalization#NFKC_CASEFOLD} removes characters, and one that stood
-     * between the two halves of a pair leaves a character with a form of its own, so the form is applied until it changes
-     * nothing. No other text needs a second time.
+     * What {@code value} breaks, being {@code given} in the profile's form, or null. A value that is not in the form itself
+     * is of a text with a lone surrogate: {@link Normalization#NFKC_CASEFOLD} removed a character between the two halves
+     * of a pair, and the character they make has a form of its own.
      */
-    private String normalized(String text) {
-        Normalization form = profile.normalization();
-        String given = text;
-        String value = form.apply(given);
-        while (value != given && holdsLoneSurrogate(given)) {
-            given = value;
-            value = form.apply(given);
+    private Misplaced misplaced(String value, String given) {
+        if (value != given && !profile.normalization().isNormalized(value)) {
+            return new Misplaced(Violation.Rule.NOT_NORMALIZED, 0, -1);
         }
-        return value;
-    }
-
-    private static boolean holdsLoneSurrogate(String text) {
-        return text.codePoints().anyMatch(cp -> cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE);
+        return profile.misplaced(value, 0, value.length());
     }
 
     /**
