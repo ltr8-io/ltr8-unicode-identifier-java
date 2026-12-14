@@ -19,7 +19,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF_DIR="$REPO_ROOT/.references"
 
 SHARED_REPO="https://github.com/ltr8-io/ltr8-unicode-identifier"
-SHARED_PIN="fccf93808f38555f0842d26515fabfb57f0419b5"
+SHARED_PIN="ae2fca4e3e2b496460b6affcf6a550b286de7fe3"
 
 if [ "${1:-}" = "--force" ]; then
   echo "==> --force: removing $REF_DIR"

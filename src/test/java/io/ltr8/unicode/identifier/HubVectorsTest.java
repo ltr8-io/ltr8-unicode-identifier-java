@@ -55,13 +55,13 @@ class HubVectorsTest {
                     "min_length", "max_length"),
             Stream.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT, Rule.MEDIAL_AFTER_MEDIAL,
                     Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END).collect(Collectors.toMap(Rule::name, r -> true)),
-            LENGTHS, LENGTHS).carryingValues());
+            LENGTHS, LENGTHS, false).carryingValues());
 
     /** The capability this port lacks, as the hub's {@code docs/differences.md} declares it: it reads characters. */
     private static final Set<String> LACKS = Set.of("octets");
 
     /** What the suite at the pin comes to. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(1337, Map.of("octets", 39));
+    private static final Counts COUNTS = new Counts(1425, Map.of("octets", 39));
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
@@ -124,6 +124,9 @@ class HubVectorsTest {
             return List.of("a parser was made, and the case refuses its options");
         }
         String text = c.input();
+        if (text == null) {
+            return List.of("the case holds no input, and a parser reads a text");
+        }
         String larger = BEFORE + text + AFTER;
         int from = BEFORE.length();
         int to = from + text.length();

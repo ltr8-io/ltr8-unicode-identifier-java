@@ -51,6 +51,9 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
  * <p>The suite is never skipped: a run without it, or with it at another commit, fails and says to run
  * {@code scripts/fetch-references.sh}, since a skipped suite reads as a passing one.
  *
+ * <p>It is this port's copy, with changes of its own, of the reader that the ltr8 libraries with cases of this format
+ * share.
+ *
  * <p>Each file of the suite is one test, which fails naming every case of it that failed and every fault of its shape,
  * and a last test gives the totals: a test a case would make thousands of tests and a report in which a failure is
  * hard to find.
@@ -77,28 +80,26 @@ public final class HubSuite {
      * What a hub's README lists for a format, which a case naming anything else breaches: each reason, read or
      * written, with whether it names an index where a text is read; the constraints, those that are no option being
      * rules of the format's parser; of the options, the limits on a length that have a default, for which a case may
-     * refuse a text without setting it; and whether a refusal for a reason carries the text its index is into, where the
-     * read made another of the text it was given.
+     * refuse a text without setting it; whether it answers only whether a text is of it; whether a text accepted holds
+     * the text written for it, without which a case holds none; and whether a refusal for a reason carries the text its
+     * index is into, where the read made another of the text it was given.
      */
     public record Format(Set<String> options, Map<String, Boolean> reasons, Set<String> constraints,
-                         Set<String> limits, boolean whether, boolean refusalValue) {
+                         Set<String> limits, boolean whether, boolean writes, boolean refusalValue) {
 
-        public Format(Set<String> options, Map<String, Boolean> reasons, Set<String> constraints) {
-            this(options, reasons, constraints, Set.of());
-        }
-
-        public Format(Set<String> options, Map<String, Boolean> reasons, Set<String> constraints, Set<String> limits) {
-            this(options, reasons, constraints, limits, false, false);
+        public Format(Set<String> options, Map<String, Boolean> reasons, Set<String> constraints, Set<String> limits,
+                      boolean writes) {
+            this(options, reasons, constraints, limits, false, writes, false);
         }
 
         /** A format that answers only whether a text is of it: {@code accepted} is a boolean, and only options refuse. */
         public static Format whether(Set<String> options) {
-            return new Format(options, Map.of(), Set.of(), Set.of(), true, false);
+            return new Format(options, Map.of(), Set.of(), Set.of(), true, false, false);
         }
 
         /** This format, whose refusals carry the text the read made. */
         public Format carryingValues() {
-            return new Format(options, reasons, constraints, limits, whether, true);
+            return new Format(options, reasons, constraints, limits, whether, writes, true);
         }
     }
 
@@ -508,6 +509,11 @@ public final class HubSuite {
                 : !answers.equals(List.of("refused")) && !answers.equals(List.of("accepted"))
                         && !answers.equals(List.of("accepted", "written"))) {
             faults.add(where + " holds " + subjects + " with " + answers + ", which the contract does not admit");
+        }
+        if (answers.contains("written") && !format.writes()) {
+            faults.add(where + " holds written, and its format writes nothing");
+        } else if (answers.contains("accepted") && !answers.contains("written") && format.writes()) {
+            faults.add(where + " is accepted with no written, and its format writes");
         }
         String input = object.containsKey("input") ? text(object.get("input"), where + ": its input", faults) : null;
         byte[] octets = null;

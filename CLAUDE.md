@@ -55,13 +55,14 @@ version, and a data file is added there and never here. `scripts/fetch-reference
 script states and nothing else does, so the files a table is generated from, and the cases this library is held to,
 change with that line. It fetches nothing where the commit is already checked out, and `--force` fetches from scratch.
 
-`conformance/cases/` states texts and the answer an `IdentifierParser` gives each, worked out from the standards and
-never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, through
-`io.ltr8.vectors.HubSuite`, the reader every ltr8 library's Java shares, which is written to the contract in the
-`README.md` there. It skips the cases of octets alone, which no `CharSequence` holds and the hub's
-`docs/differences.md` declares, and asserts how many it ran and skipped. Without the cases, or with a checkout at
-another commit than the pin, it fails and says to run the script. Moving the pin changes the counts where it brings
-new cases. Where a case and this library differ, the standards say which is right, and the case is never changed here.
+`conformance/cases/` states texts and the answer an `IdentifierParser` gives each, worked out from the standards
+and never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, through
+`io.ltr8.vectors.HubSuite`, this port's copy, with changes of its own, of the reader that the ltr8 libraries with
+cases of this format share. It is written to the contract in the `README.md` there. It skips the cases of octets
+alone, which no `CharSequence` holds and the hub's `docs/differences.md` declares, and asserts how many it ran and
+skipped. Without the cases, or with a checkout at another commit than the pin, it fails and says to run the script.
+Moving the pin changes the counts where it brings new cases. Where a case and this library differ, the standards
+say which is right, and the case is never changed here.
 
 Gradle fetches nothing. The tests and `generateUnicodeTables` read the files, and without them fail before they
 start, naming the script; no test is skipped for want of a file. Everything else builds from what is committed, the
