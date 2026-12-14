@@ -61,7 +61,7 @@ class HubVectorsTest {
     private static final Set<String> LACKS = Set.of("octets");
 
     /** What the suite at the pin comes to. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(1425, Map.of("octets", 39));
+    private static final Counts COUNTS = new Counts(1425, Map.of("octets", 113));
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
