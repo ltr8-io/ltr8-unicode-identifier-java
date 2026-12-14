@@ -26,14 +26,17 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * {@link IdentifierParser}: what it reads, what it refuses and in what order, and that its ways in agree. Characters
@@ -69,6 +72,21 @@ class IdentifierParserTest {
             this(rule, index, Optional.of(value));
         }
     }
+
+    private static final IdentifierValue<Object> AS_AN_OBJECT = (text, from, to, value) -> value;
+
+    private static final IdentifierRefusal<Object> REFUSED = new IdentifierRefusal<>() {
+
+        @Override
+        public Object syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value) {
+            return new Refused(rule, index, value);
+        }
+
+        @Override
+        public Object constraint(CharSequence text, int from, int to, Constraint constraint) {
+            return constraint;
+        }
+    };
 
     /** What {@code parse} answers of a range: the value, a {@link Refused}, or a {@link Constraint}. */
     private static Object read(IdentifierParser parser, CharSequence text, int from, int to) {
@@ -268,8 +286,12 @@ class IdentifierParserTest {
     }
 
     @Test
-    void aFunctionOfTheCallersAnswersARefusal() {
+    void theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal() {
         List<Object> given = new ArrayList<>();
+        IdentifierValue<String> value = (text, from, to, name) -> {
+            given.addAll(List.of(text, from, to, name));
+            return "value";
+        };
         IdentifierRefusal<String> refusal = new IdentifierRefusal<>() {
 
             @Override
@@ -285,36 +307,123 @@ class IdentifierParserTest {
             }
         };
         IdentifierParser parser = IdentifierParser.builder(profile(Normalization.NFC)).minLength(1).maxLength(4).build();
+        IdentifierReader<String> reader = parser.reader(value, refusal);
+        assertSame(parser, reader.parser());
         StringBuilder text = new StringBuilder("-a--e\u0301!longer");
-        assertEquals("syntax", parser.parse(text, 1, 4, refusal));
-        assertEquals("syntax", parser.parse(text, 4, 7, refusal));
-        assertEquals("constraint", parser.parse(text, 3, 3, refusal));
-        assertEquals("constraint", parser.parse(text, 7, 13, refusal));
-        assertEquals("a", parser.parse(text, 1, 2, refusal));
-        assertEquals(List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(),
+        List<Object> expected = List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(),
                 text, 4, 7, Rule.NOT_IDENTIFIER_CHARACTER, 1, Optional.of("\u00E9!"),
-                text, 3, 3, Constraint.MIN_LENGTH, text, 7, 13, Constraint.MAX_LENGTH), given);
+                text, 3, 3, Constraint.MIN_LENGTH, text, 7, 13, Constraint.MAX_LENGTH,
+                text, 1, 2, "a", text, 4, 6, "\u00E9");
+        for (Ranged<String> read : List.<Ranged<String>>of(reader::read,
+                (t, f, e) -> parser.parse(t, f, e, value, refusal))) {
+            given.clear();
+            assertEquals("syntax", read.of(text, 1, 4));
+            assertEquals("syntax", read.of(text, 4, 7));
+            assertEquals("constraint", read.of(text, 3, 3));
+            assertEquals("constraint", read.of(text, 7, 13));
+            assertEquals("value", read.of(text, 1, 2));
+            assertEquals("value", read.of(text, 4, 6));
+            assertEquals(expected, given);
+        }
+        for (Function<String, String> read : List.<Function<String, String>>of(reader::read,
+                t -> parser.parse(t, value, refusal))) {
+            given.clear();
+            assertEquals("value", read.apply("e\u0301"));
+            assertEquals("syntax", read.apply("1"));
+            assertEquals(List.of("e\u0301", 0, 2, "\u00E9", "1", 0, 1, Rule.NOT_START_CHARACTER, 0, Optional.empty()),
+                    given);
+        }
+    }
+
+    /** A read of a range, by whichever way in. */
+    private interface Ranged<T> {
+
+        T of(CharSequence text, int from, int to);
+    }
+
+    /** A null is an answer, and an exception is the caller's: neither is taken for a refusal, or answered again. */
+    @Test
+    void whatAFunctionReturnsOrThrowsIsTheParses() {
+        IdentifierParser parser = parser(Normalization.NFC);
+        IdentifierRefusal<Integer> unasked = (text, from, to, rule, index, value) -> fail("asked of " + text);
+        for (String text : List.of("a", "e\u0301")) {
+            assertNull(parser.parse(text, (t, from, to, value) -> null, unasked));
+            assertNull(parser.reader((t, from, to, value) -> null, unasked).read(text));
+            assertEquals(1, parser.reader((t, from, to, value) -> value.length(), unasked).read(text));
+            IllegalStateException thrown = new IllegalStateException("a name of the caller's own rule");
+            assertSame(thrown, assertThrows(IllegalStateException.class, () -> parser.parse(text, (t, from, to, value) -> {
+                throw thrown;
+            }, unasked)));
+        }
+        IdentifierValue<Integer> unmade = (text, from, to, value) -> fail("made of " + text);
+        for (String text : List.of("1", "e\u0301!", "\uD800")) {
+            assertNull(parser.parse(text, unmade, (t, from, to, rule, index, value) -> null));
+            IllegalStateException thrown = new IllegalStateException("a diagnostic of the caller's");
+            assertSame(thrown, assertThrows(IllegalStateException.class,
+                    () -> parser.parse(text, unmade, (t, from, to, rule, index, value) -> {
+                        throw thrown;
+                    })));
+        }
     }
 
     @Test
     void aLambdaAnswersTheSyntaxAndARefusedLengthStillThrows() {
-        IdentifierRefusal<String> refusal = (text, from, to, rule, index, value) -> rule + " at " + index;
-        assertEquals("NOT_START_CHARACTER at 0", lengths(0, 3).parse("1", 0, 1, refusal));
-        IdentifierConstraintException e = assertThrows(IdentifierConstraintException.class,
-                () -> lengths(0, 3).parse("long", 0, 4, refusal));
+        IdentifierReader<String> reader = lengths(0, 3).reader((text, from, to, value) -> value,
+                (text, from, to, rule, index, value) -> rule + " at " + index);
+        assertEquals("NOT_START_CHARACTER at 0", reader.read("1"));
+        IdentifierConstraintException e = assertThrows(IdentifierConstraintException.class, () -> reader.read("long"));
         assertEquals(Constraint.MAX_LENGTH, e.constraint());
+    }
+
+    @Test
+    void theThrowingRefusalThrowsWhatParseThrows() {
+        IdentifierReader<String> reader = lengths(1, 3).reader((text, from, to, value) -> value,
+                IdentifierRefusal.throwing());
+        for (String text : List.of("1", "a b", "", "long")) {
+            RuntimeException own = assertThrows(RuntimeException.class, () -> lengths(1, 3).parse(text));
+            RuntimeException bound = assertThrows(own.getClass(), () -> reader.read(text));
+            assertEquals(own.getMessage(), bound.getMessage());
+        }
+    }
+
+    /** What is given to a refusal is what words it, so a caller's message and the exception's say the same. */
+    @ParameterizedTest
+    @EnumSource(names = {"NFC", "NFKC_CASEFOLD"})
+    void aRefusalsDetailIsTheWordsOfTheException(Normalization form) {
+        IdentifierParser parser = parser(form);
+        IdentifierReader<String> words = parser.reader((text, from, to, value) -> "reads", IdentifierRefusal::detail);
+        for (String text : List.of("", "\u00AD", "1", "a--", "a b", "a-", "ad\u200Cmin!", "\u00C9!", "e\u0301!", "a\uD800",
+                "\uD835\uDFCEa", "a\uDBFF\uDFFF")) {
+            IdentifierSyntaxException whole = assertThrows(IdentifierSyntaxException.class, () -> parser.parse(text));
+            assertEquals(whole.detail(), words.read(text));
+            String larger = "{" + text + "}";
+            int to = 1 + text.length();
+            IdentifierSyntaxException ranged = assertThrows(IdentifierSyntaxException.class,
+                    () -> parser.parse(larger, 1, to));
+            assertEquals(ranged.detail(), words.read(larger, 1, to));
+            for (IdentifierSyntaxException e : List.of(whole, ranged)) {
+                String normalized = e.value().map(value -> ", normalized to '" + value + "',").orElse("");
+                assertEquals("'" + text + "'" + normalized + " " + e.detail(), e.getMessage());
+            }
+        }
+        assertEquals("reads", words.read("a"));
     }
 
     /** The words may change. That they name the character, where it is, and the unit of a length may not. */
     @Test
     void aMessageNamesTheCharacterAndWhereItIs() {
         IdentifierParser nfc = parser(Normalization.NFC);
-        assertEquals("'a--': U+002D at index 3 follows another medial character",
+        assertEquals("'a--' has U+002D at index 3, which follows another medial character",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("{a--}", 1, 4)).getMessage());
-        assertEquals("once normalized, '\u00E9!': U+0021 at index 1 cannot appear in an identifier",
+        assertEquals("'e\u0301!', normalized to '\u00E9!', has U+0021 at index 1 of its normalized form, "
+                        + "which cannot appear in an identifier",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("e\u0301!")).getMessage());
-        assertEquals("an identifier may not be empty",
+        assertEquals("'' is empty, and an identifier may not be",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("")).getMessage());
+        assertEquals("is empty once normalized, and an identifier may not be", assertThrows(IdentifierSyntaxException.class,
+                () -> parser(Normalization.NFKC_CASEFOLD).parse("\u00AD")).detail());
+        assertEquals("has U+10FFFF at index 1, which cannot appear in an identifier",
+                assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("a\uDBFF\uDFFF")).detail());
         for (int length : new int[] {1, 5}) {
             String message = assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).parse("a".repeat(length)))
                     .getMessage();
@@ -422,9 +531,11 @@ class IdentifierParserTest {
                     .orElse(value);
         }
         boolean reads = expected instanceof String;
-        if (!expected.equals(read(parser, text)) || reads != parser.isValid(text)
+        Object bound = parser.reader(AS_AN_OBJECT, REFUSED).read(text);
+        if (!expected.equals(read(parser, text)) || !expected.equals(bound) || reads != parser.isValid(text)
                 || !parser.tryParse(text).equals(reads ? Optional.of(expected) : Optional.empty())) {
             assertEquals(expected, read(parser, text), text.chars().boxed().toList().toString());
+            assertEquals(expected, bound, text.chars().boxed().toList().toString());
             assertEquals(reads, parser.isValid(text), text.chars().boxed().toList().toString());
             assertEquals(reads ? Optional.of(expected) : Optional.empty(), parser.tryParse(text));
         }

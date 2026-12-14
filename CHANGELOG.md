@@ -20,9 +20,10 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 - Added: `IdentifierParser`, a parser of one profile's identifiers. It puts a text in the profile's form, judges what that
   makes, and answers it: `parse`, `tryParse` and `isValid`, each of a whole text or a range. It reads a text of at most
   256 bytes of UTF-8, or as many as it is made with, to 2,048. It refuses with an `IdentifierSyntaxException` or an
-  `IdentifierConstraintException`, or with no exception by an `IdentifierRefusal`, a function of the caller's. No
-  existing method changes, and none has a limit on a length
-  ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30)).
+  `IdentifierConstraintException`. A caller's own functions make the value, an `IdentifierValue`, and answer the refusal
+  with no exception, an `IdentifierRefusal`, and an `IdentifierReader` binds the two once. No existing method changes, and
+  none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
+  [#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)).
 - Changed: `Normalization.NFD`, `NFKC` and `NFKD` tell that ASCII text is normalized without asking the JDK, and so
   without allocating ([#29](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/29)).
 

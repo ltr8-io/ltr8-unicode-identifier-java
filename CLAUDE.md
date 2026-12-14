@@ -36,6 +36,7 @@ scripts/fetch-references.sh      # fetches the Unicode data files into .referenc
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
 ./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the fetched data files
+./gradlew parseAllocation        # what each parse of an identifier allocates, in the interpreter; `test` runs it too
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -218,6 +219,13 @@ The version released is the project's: every port releases it, each by its own s
   (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
   there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
   `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`).
+- The parser's functions are the family's other Java parsers': `parse(text, from, to, value, refusal)`,
+  `reader(value, refusal)`, and names and an order of parameters that are theirs. A value function is called for a text
+  that reads and no other, and what a function returns or throws is the parse's
+  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Neither it nor a
+  reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
+  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). A caller's own rule, a pattern or a list of
+  names, is judged in its value function, and is no option of the parser.
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of

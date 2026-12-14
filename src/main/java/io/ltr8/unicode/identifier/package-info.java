@@ -35,6 +35,9 @@
  *       which strings it admits.</li>
  *   <li>{@link io.ltr8.unicode.identifier.IdentifierParser} -- reads a text as an identifier of one profile: judges its
  *       length, puts it in the profile's form and answers what that makes.</li>
+ *   <li>{@link io.ltr8.unicode.identifier.IdentifierReader} -- a parser with the caller's two functions bound to it: an
+ *       {@link io.ltr8.unicode.identifier.IdentifierValue}, which makes the value, and an {@link
+ *       io.ltr8.unicode.identifier.IdentifierRefusal}, which answers a refusal.</li>
  *   <li>{@link io.ltr8.unicode.identifier.ConfusableScope} -- skeleton distinctness over a set of names.</li>
  *   <li>{@link io.ltr8.unicode.identifier.RestrictionLevel} -- UTS #39's restriction levels, which a {@code Unicode} applies
  *       to one run of text.</li>

@@ -32,12 +32,20 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     private final int index;
     /** Null where the index is into the text, an {@code Optional} being no field of a serializable class. */
     private final String value;
+    private final String detail;
 
     IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
-        super(message(text, from, to, rule, index, value));
+        this(text, from, to, rule, index, value, IdentifierRefusal.detail(text, from, to, rule, index, value));
+    }
+
+    private IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index,
+                                      Optional<String> value, String detail) {
+        super("'" + TextRange.string(text, from, to) + "'"
+                + value.map(normalized -> ", normalized to '" + normalized + "',").orElse("") + " " + detail);
         this.rule = rule;
         this.index = index;
         this.value = value.orElse(null);
+        this.detail = detail;
     }
 
     /**
@@ -70,15 +78,12 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
         return Optional.ofNullable(value);
     }
 
-    private static String message(CharSequence text, int from, int to, Violation.Rule rule, int index,
-                                  Optional<String> value) {
-        String normalized = value.isPresent() ? "once normalized, " : "";
-        if (rule == Violation.Rule.EMPTY) {
-            return normalized + "an identifier may not be empty";
-        }
-        int codePoint = value.isPresent() ? TextRange.codePointAt(value.get(), index, value.get().length())
-                : TextRange.codePointAt(text, index, to);
-        return normalized + IdentifierProfile.message(value.orElseGet(() -> TextRange.string(text, from, to)), codePoint,
-                index, IdentifierProfile.words(rule));
+    /**
+     * What is wrong, for a person, as a predicate on the text that quotes neither it nor {@link #value()}, so a caller can
+     * lead with its own subject: {@code "has U+0032 at index 0, which cannot start an identifier"}. Its words may change; it
+     * is not the contract and not a format to parse.
+     */
+    public String detail() {
+        return detail;
     }
 }

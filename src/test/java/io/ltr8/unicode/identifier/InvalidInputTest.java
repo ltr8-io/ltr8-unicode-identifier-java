@@ -53,6 +53,10 @@ class InvalidInputTest {
 
     private static final IdentifierParser PARSER = IdentifierParser.builder(PROFILE).build();
 
+    private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
+
+    private static final IdentifierReader<String> READER = PARSER.reader(AS_IT_IS, IdentifierRefusal.throwing());
+
     /** One profile on each base, so that every branch of membership meets an {@code int} that is no code point. */
     private static final List<IdentifierProfile> PROFILES = List.of(PROFILE,
             Unicode.identifierProfile().base(Base.ID).exclude("_").build(),
@@ -109,9 +113,21 @@ class InvalidInputTest {
                 call("IdentifierParser.builder", () -> IdentifierParser.builder(null)),
                 call("IdentifierParser.parse", () -> PARSER.parse(null)),
                 call("IdentifierParser.parse over a range", () -> PARSER.parse(null, 0, 0)),
-                call("IdentifierParser.parse with a refusal, text",
-                        () -> PARSER.parse(null, 0, 0, IdentifierRefusal.throwing())),
-                call("IdentifierParser.parse with a refusal, refusal", () -> PARSER.parse("a", 0, 1, null)),
+                call("IdentifierParser.parse with functions, text",
+                        () -> PARSER.parse(null, AS_IT_IS, IdentifierRefusal.throwing())),
+                call("IdentifierParser.parse with functions, value",
+                        () -> PARSER.parse("a", null, IdentifierRefusal.throwing())),
+                call("IdentifierParser.parse with functions, refusal", () -> PARSER.parse("a", AS_IT_IS, null)),
+                call("IdentifierParser.parse with functions over a range, text",
+                        () -> PARSER.parse(null, 0, 0, AS_IT_IS, IdentifierRefusal.throwing())),
+                call("IdentifierParser.parse with functions over a range, value",
+                        () -> PARSER.parse("a", 0, 1, null, IdentifierRefusal.throwing())),
+                call("IdentifierParser.parse with functions over a range, refusal",
+                        () -> PARSER.parse("a", 0, 1, AS_IT_IS, null)),
+                call("IdentifierParser.reader, value", () -> PARSER.reader(null, IdentifierRefusal.throwing())),
+                call("IdentifierParser.reader, refusal", () -> PARSER.reader(AS_IT_IS, null)),
+                call("IdentifierReader.read", () -> READER.read(null)),
+                call("IdentifierReader.read over a range", () -> READER.read(null, 0, 0)),
                 call("IdentifierParser.tryParse", () -> PARSER.tryParse(null)),
                 call("IdentifierParser.tryParse over a range", () -> PARSER.tryParse(null, 0, 0)),
                 call("IdentifierParser.isValid", () -> PARSER.isValid(null)),
@@ -319,6 +335,10 @@ class InvalidInputTest {
                                 () -> PARSER.parse(text, range[0], range[1])),
                         call("IdentifierParser.tryParse [" + range[0] + ", " + range[1] + ")",
                                 () -> PARSER.tryParse(text, range[0], range[1])),
+                        call("IdentifierParser.parse with functions [" + range[0] + ", " + range[1] + ")",
+                                () -> PARSER.parse(text, range[0], range[1], AS_IT_IS, IdentifierRefusal.throwing())),
+                        call("IdentifierReader.read [" + range[0] + ", " + range[1] + ")",
+                                () -> READER.read(text, range[0], range[1])),
                         call("IdentifierParser.isValid [" + range[0] + ", " + range[1] + ")",
                                 () -> PARSER.isValid(text, range[0], range[1]))),
                 Arrays.stream(Normalization.values()).map(form -> call(
