@@ -137,8 +137,10 @@ other:
   `MEDIAL_AT_END`. `value()` is what the form made of the text, where that is not the text. `index()` is the character
   refused, in the value where there is one, and in the text otherwise. A lone surrogate is refused before anything else
   of the text, whatever the form would make of it.
+  A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
   `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
+  A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 
 **A length is in bytes of UTF-8**, of the text as it is given, so that every port of the library refuses the same texts. A
 text may be 256 bytes unless `maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. There is
