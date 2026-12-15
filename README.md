@@ -48,7 +48,7 @@ refused.rule();        // NOT_START_CHARACTER
 refused.index();       // 0
 refused.codePoint();   // 0x32, the digit 2
 refused.message();
-// '2nd_place': U+0032 at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
+// "2nd_place": U+0032 at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
 ```
 
 `violation` judges a name as it stands. An `IdentifierParser` takes the name as it was written, puts it in the
@@ -57,7 +57,8 @@ profile's form and answers the identifier:
 ```java
 IdentifierParser parser = IdentifierParser.builder(names).build();
 parser.parse("Total");       // "total"
-parser.parse("2nd_place");   // IdentifierSyntaxException: '2nd_place': U+0032 at index 0 cannot start an identifier
+parser.parse("2nd_place");   // IdentifierSyntaxException: "2nd_place" has U+0032 at index 0, which cannot start an
+                             // identifier
 ```
 
 Two names that read alike share a skeleton, so a set of names can be checked for look-alikes:
@@ -73,7 +74,10 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 
 - Java 21 or later.
 - JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
-- No dependencies.
+- One dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) (`io.ltr8:ltr8-unicode-units`,
+  module `io.ltr8.unicode.units`), which counts a text's code points and quotes a refused text, and none outside the
+  ltr8 libraries. It is not yet released, so this library's next release waits for it, and until then the build
+  compiles it from its source (see [Building](#building)). 1.0.1, the release below, has no dependency.
 - Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.0.1`, on Maven Central:
 
   ```kotlin
@@ -113,7 +117,7 @@ IdentifierProfile header = Unicode.identifierProfile()
 header.violation("content-type");   // Optional.empty
 header.violation("content--type");
 // Optional[Violation[rule=MEDIAL_AFTER_MEDIAL, index=8, codePoint=45,
-//     message='content--type': U+002D at index 8 follows another medial character]]
+//     message="content--type": U+002D at index 8 follows another medial character]]
 ```
 
 **Which identifier is this text?** `IdentifierParser.builder(profile)` makes a parser, once, which then reads a text in
@@ -140,11 +144,13 @@ other:
 - `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
   `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
 
-**A length is in bytes of UTF-8**, of the text as it is given, so that every port of the library refuses the same texts. A
-text may be 256 bytes unless `maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. There is
-no parser without a limit: it is what keeps the time of a read small, whatever the text. The value has no limit of its
-own, and can be 11 times as many bytes as the text (`U+FDFA` in NFKC), so a caller who must bound what it stores checks
-the value.
+**A length is in code points**, of the text as it is given, so that every port of the library refuses the same texts. A
+lone surrogate counts one, and so does a pair. A text may hold 256 code points unless `maxLength` says otherwise, from 1
+to 2,048, and `minLength` is 0 unless it is set. There is no parser without a limit: it is what keeps the time of a read
+small, whatever the text. A limit of n code points is told from the text's length in UTF-16 units wherever that settles
+it, so a text of more than 2n units, or of fewer than a `minLength` of n, is judged with none of it read; any other is
+read no further than the answer needs, at most 2n units. The value has no limit of its own, and can hold 18 times as
+many code points as the text (`U+FDFA` in NFKC), so a caller who must bound what it stores checks the value.
 
 **How do I build my own value, or word my own refusal?** Give the parser two functions, and bind them once where many texts
 are read. They are the two that the family's other Java parsers take:
@@ -305,7 +311,11 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   the range cuts, nor a letter beside it that would have put a joiner in context. An index answered, in a `Violation`
   and in its message, is into the sequence passed.
 - The sequence must not change during a call, and nothing retains it after the call returns.
-- **What copies.** A refusal's message quotes the text, so a refused range is copied into it. `java.text.Normalizer`
+- **What a refusal holds of the text.** A message quotes the text, and the value where there is one, as every ltr8
+  library quotes text it refused, by ltr8-unicode-units' quotation: in double quotes, its first 40 code points, each
+  control, separator and invisible character escaped, and `...` where more follow. It holds nothing more of either, and
+  the quotation reads the text in place.
+- **What copies.** `java.text.Normalizer`
   takes a whole `String`, so `isNormalized`, and with it `violation`, copies a range, or a sequence that is not a
   `String`, where only the JDK can tell the form:
 
@@ -323,7 +333,7 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than `maxLength` bytes is refused with no copy. A parse with functions
+  already is answered itself, and a text of more than `maxLength` code points is refused with no copy. A parse with functions
   that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
@@ -401,11 +411,18 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 ## Building
 
 ```
+scripts/fetch-units.sh           # fetches ltr8-unicode-units, which the build compiles from its source
 scripts/fetch-references.sh      # fetches the Unicode data files and the stated cases the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
 ./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.2-SNAPSHOT in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
+
+ltr8-unicode-units is not yet released, so the build takes it from its source: `scripts/fetch-units.sh` copies
+[ltr8-unicode-units-java](https://github.com/ltr8-io/ltr8-unicode-units-java) at the commit the file `UNITS_PIN`
+names into `.units/`, from a clone beside this repository, `../ltr8-unicode-units-java`, when it holds that commit,
+and otherwise from GitHub, and Gradle builds it as part of this build. Without it, or at another commit, the build
+stops and says to run the script.
 
 The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK and against its
 Unicode version. To test on another, run the build with `JAVA_HOME` set to it.

@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.units.CodePoints;
 
 import java.util.Optional;
 
@@ -74,9 +75,8 @@ public interface IdentifierRefusal<T> {
             return value.isPresent() ? "is empty once normalized, and an identifier may not be"
                     : "is empty, and an identifier may not be";
         }
-        int codePoint = value.isPresent() ? TextRange.codePointAt(value.get(), index, value.get().length())
-                : TextRange.codePointAt(text, index, to);
-        return "has U+%04X at index %d".formatted(codePoint, index) + (value.isPresent() ? " of its normalized form" : "")
-                + ", which" + IdentifierProfile.words(rule);
+        int codePoint = value.isPresent() ? CodePoints.at(value.get(), index) : CodePoints.at(text, index, to);
+        return "has " + CodePoints.name(codePoint) + " at index " + index
+                + (value.isPresent() ? " of its normalized form" : "") + ", which" + IdentifierProfile.words(rule);
     }
 }

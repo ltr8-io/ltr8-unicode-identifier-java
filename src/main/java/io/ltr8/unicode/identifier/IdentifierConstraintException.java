@@ -27,10 +27,10 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
     /** The option of the parser that refused a text. */
     public enum Constraint {
 
-        /** The text is fewer bytes of UTF-8 than {@link IdentifierParser#minLength()}. */
+        /** The text holds fewer code points than {@link IdentifierParser#minLength()}. */
         MIN_LENGTH,
 
-        /** The text is more bytes of UTF-8 than {@link IdentifierParser#maxLength()}. */
+        /** The text holds more code points than {@link IdentifierParser#maxLength()}. */
         MAX_LENGTH
     }
 
@@ -38,8 +38,8 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
 
     IdentifierConstraintException(Constraint constraint) {
         super(switch (constraint) {
-            case MIN_LENGTH -> "the text is shorter than the parser's minLength, which is in bytes of UTF-8";
-            case MAX_LENGTH -> "the text is longer than the parser's maxLength, which is in bytes of UTF-8";
+            case MIN_LENGTH -> "the text is shorter than the parser's minLength, which is in code points";
+            case MAX_LENGTH -> "the text is longer than the parser's maxLength, which is in code points";
         });
         this.constraint = constraint;
     }

@@ -76,16 +76,16 @@ final class JoiningControls {
     private static boolean breaksCursiveConnection(CharSequence text, int from, int to, int index) {
         int left = index;
         while (left > from) {
-            int cp = TextRange.codePointBefore(text, left, from);
+            int cp = TextRange.codePointBefore(text, from, left);
             if (!isTransparent(cp)) {
                 break;
             }
             left -= Character.charCount(cp);
         }
-        if (left == from || !inTable(JoiningTables.LEFT_JOINING, TextRange.codePointBefore(text, left, from))) {
+        if (left == from || !inTable(JoiningTables.LEFT_JOINING, TextRange.codePointBefore(text, from, left))) {
             return false;
         }
-        int start = left - Character.charCount(TextRange.codePointBefore(text, left, from));
+        int start = left - Character.charCount(TextRange.codePointBefore(text, from, left));
         int right = index + 1;
         while (right < to) {
             int cp = TextRange.codePointAt(text, right, to);
@@ -114,7 +114,7 @@ final class JoiningControls {
                                       boolean requireLetterAfter) {
         int at = index;
         while (at > from) {
-            int cp = TextRange.codePointBefore(text, at, from);
+            int cp = TextRange.codePointBefore(text, from, at);
             int before = at - Character.charCount(cp);
             if (inTable(JoiningTables.VIRAMA, cp)) {
                 int start = letterRunStart(text, from, before);
@@ -135,7 +135,7 @@ final class JoiningControls {
     private static int letterRunStart(CharSequence text, int from, int end) {
         int at = end;
         while (at > from) {
-            int cp = TextRange.codePointBefore(text, at, from);
+            int cp = TextRange.codePointBefore(text, from, at);
             int before = at - Character.charCount(cp);
             if (Character.isLetter(cp)) {
                 return before;

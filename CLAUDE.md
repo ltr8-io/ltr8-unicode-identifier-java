@@ -3,9 +3,15 @@
 A Java library, `io.ltr8.unicode.identifier`: Unicode Character Database properties and the algorithms over them,
 each to its Unicode standard: identifier properties and profiles (UAX #31), normalization forms (UAX #15,
 NFKC_Casefold) and UTS #39's security mechanisms — identifier status, confusable skeletons over a set,
-joining-control contexts and restriction levels. It depends on nothing. IDNA2008 is not here: it is a protocol over
-this library's public properties, and belongs to whatever implements host names. What a format chooses — its own
-profile, the policy it applies, the words of a refusal — belongs to the format.
+joining-control contexts and restriction levels. It has one dependency, of the ltr8 family: ltr8-unicode-units
+(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), not yet released. A text's length in code points, the
+first lone surrogate of a range, a code point's `U+` name and the quotation of a refused text are that library's, and
+this one holds no copy of them; where the JDK answers one alike and faster, ltr8-unicode-units takes the JDK's answer
+itself, and this library does not go round it. The one copy is the step from a code point to the next within a range,
+`TextRange.codePointAt` and `codePointBefore`, held to `CodePoints.at` and `before` by a test: those check their index
+on every call, and a loop over a name that passes takes twice as long through them. IDNA2008 is not here: it is a
+protocol over this library's public properties, and belongs to whatever implements host names. What a format chooses —
+its own profile, the policy it applies, the words of a refusal — belongs to the format.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this repository keeps no list
 of its own.
@@ -32,6 +38,7 @@ that repository's (`litterat/ltr8-io-tson-java#N`). A bare `#N` in a message sin
 ## Build
 
 ```
+scripts/fetch-units.sh           # ltr8-unicode-units at the commit UNITS_PIN names, into .units/
 scripts/fetch-references.sh      # the Unicode data files and the stated cases, into .references/, at the commit it pins
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
@@ -47,6 +54,15 @@ under each (`JAVA_HOME`); a change to a table or to version detection is run on 
 
 JDKs on the development machine are installed with SDKMAN, one directory a version under
 `~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
+
+ltr8-unicode-units is built from its source until it is released. `scripts/fetch-units.sh` copies
+ltr8-io/ltr8-unicode-units-java at the commit `UNITS_PIN` names into `.units/`, from the sibling
+`../ltr8-unicode-units-java` when that holds the commit and otherwise from GitHub, and `settings.gradle.kts` includes
+`.units/` as a build, so that `io.ltr8:ltr8-unicode-units:1.0.0-SNAPSHOT` resolves to it. The settings refuse a
+`.units/` that is missing or at another commit, before any task runs. CI runs the script before the build. `.units/`
+is ignored by git and is in no jar. Moving `UNITS_PIN` is a change of its own, with the tests run at the new commit.
+The script, and the settings' lines that include `.units/`, are the same in every ltr8 library that depends on
+ltr8-unicode-units this way: nothing in them names this library.
 
 The Unicode data files are not in this repository. They are in `ucd/` of `ltr8-io/ltr8-unicode-identifier`, the
 repository of what the ports of this library share: each file as unicode.org serves it, one directory a Unicode
@@ -138,6 +154,9 @@ The checks before a pull request is opened:
 
 A release goes to Maven Central as one signed archive, and once published it is permanent: a release waits for the
 owner's word for that version of this port, its tag and its publishing alike, and publishing is the owner's own act.
+It waits for ltr8-unicode-units' release too: a POM that names a snapshot is no release, so nothing is published to
+Maven Central until ltr8-unicode-units is, and the release's pull request then takes out `UNITS_PIN`,
+`scripts/fetch-units.sh`, the settings' `includeBuild` and CI's fetch, and names the version released.
 The version released is the project's: every port releases it, each by its own steps, under the rules of the hub's
 `docs/releasing.md`. Only Gradle's own plugins take part; the upload is `curl`.
 
@@ -159,7 +178,8 @@ The version released is the project's: every port releases it, each by its own s
 
 ## Conventions
 
-- Java 21, and no runtime dependency; JUnit (Jupiter) for tests only.
+- Java 21, and one runtime dependency, ltr8-unicode-units, required and not transitively: no type of it is in this
+  surface (`ModuleTest`). JUnit (Jupiter) for tests only.
 - **A comment says why, never what.** The code says what it does and a test's name says what must hold. A comment
   earns its place with the invariant a reader would break or the reason the obvious alternative is wrong. Present
   tense, current contract: no dates, no "used to", no "no longer". An edit deletes the comments it makes untrue.
@@ -183,8 +203,8 @@ The version released is the project's: every port releases it, each by its own s
   (`Unicode.skeleton`, which removes the default ignorables from 15.1, and `ScriptResolution`). Script and
   normalization stay the JDK's, so a forced version is that version's answer only for text both assign.
 - Text to judge is a `CharSequence`, read by `charAt` within `[from, to)`, and never by `toString()`, `subSequence()` or
-  a copy but for a refusal's message, for `java.text.Normalizer`, which takes a whole `String`, and for the `String` an
-  `IdentifierParser` answers (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no
+  a copy but for `java.text.Normalizer`, which takes a whole `String`, and for the `String` an `IdentifierParser`
+  answers (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no
   `String` overload stands beside either. What is kept or is configuration is a `String`. `CharSequenceInputTest` holds
   it with a sequence that throws on a copy or an out-of-range read, and a new method that judges text joins its
   `entries`.
@@ -195,7 +215,8 @@ The version released is the project's: every port releases it, each by its own s
   a code point is read through `TextRange`, never `Character.codePointAt`.
 - A character of a text is read by `TextRange.charAt`, never by the sequence's own, which is a virtual call in a program
   that has passed three kinds of sequence and made a `String` several times slower to judge
-  (`CharSequenceInputTest.everyCharacterIsReadThroughTextRange`).
+  (`CharSequenceInputTest.everyCharacterIsReadThroughTextRange`). Its steps from one code point to the next answer as
+  ltr8-unicode-units' `CodePoints.at` and `before` do, which a refusal asks itself (`TextRangeTest`).
 - `Normalization` has `apply(String)` alone, which `UnaryOperator<String>` asks for. An `apply(CharSequence)` beside it
   would stop source that compiles from compiling: `Comparator.comparing(Normalization.NFC::apply).reversed()` could no
   longer infer its type.
@@ -220,11 +241,14 @@ The version released is the project's: every port releases it, each by its own s
   `IdentifierRefusal.throwing()`.
 - An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
   (`HubVectorsTest`). The other methods do not normalize or limit a text.
-  It judges a length first, in bytes of UTF-8, before it normalizes or copies, since the JDK's normalizer takes
-  seconds over a long text (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInBytesOfUtf8`,
-  `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with each other and with `violation` of the
-  normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate, which it refuses
-  before the form is applied, whatever the form and the profile (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
+  It judges a length first, in code points, as every limit that is the library's own counts, before it normalizes or
+  copies, since the JDK's normalizer takes seconds over a long text. It asks ltr8-unicode-units'
+  `CodePoints.isShorterThan` and `isLongerThan`, which settle a limit of n from the length in UTF-16 units wherever it
+  can and read at most 2n units otherwise (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInCodePoints`,
+  `aTextIsCountedNoFurtherThanTheAnswerNeeds`, `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with
+  each other and with `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but
+  for a lone surrogate, which it refuses before the form is applied, whatever the form and the profile
+  (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
   It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
   (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
   there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
@@ -236,6 +260,9 @@ The version released is the project's: every port releases it, each by its own s
   reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
   a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). A caller's own rule, a pattern or a list of
   names, is judged in its value function, and is no option of the parser.
+- A refusal's message holds nothing of the text beyond its quotation by ltr8-unicode-units' `Quote.of`, 40 code points
+  at most, read in place: an `IdentifierSyntaxException`'s of the text and the value, a `Violation`'s of the text, and
+  `UnicodeVersion.of`'s (`RefusedTextQuotingTest`). A code point it names is `CodePoints.name`'s `U+` name.
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of

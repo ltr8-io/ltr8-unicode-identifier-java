@@ -17,6 +17,7 @@ package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
 import io.ltr8.unicode.identifier.IdentifierProfile.Misplaced;
+import io.ltr8.unicode.units.Utf16;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -43,11 +44,12 @@ import java.util.stream.IntStream;
  * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} after that. A well-formed text's value is in the
  * form, so nothing is refused as {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}.
  *
- * <p><b>A length is the text's as it is given, in bytes of UTF-8</b>, which every port of this library counts alike. A
- * lone surrogate, which has no UTF-8, counts three, and so does the half of a pair that a range cuts. No parser reads
- * more than 2,048 bytes: normalizing a text can take time that grows with the square of its length. The value has no
- * limit of its own, and may be longer than its text: up to 11 times as many bytes, in {@link Normalization#NFKC},
- * {@link Normalization#NFKD} and {@link Normalization#NFKC_CASEFOLD}.
+ * <p><b>A length is the text's as it is given, in code points</b>, which every port of this library counts alike. A
+ * lone surrogate counts one, and so does the half of a pair that a range cuts. No parser reads more than 2,048 code
+ * points: normalizing a text can take time that grows with the square of its length. A limit of n code points is
+ * judged from the text's length in UTF-16 units wherever that settles it, and otherwise from at most 2n of them. The
+ * value has no limit of its own, and may be longer than its text: up to 18 times as many code points, in
+ * {@link Normalization#NFKC}, {@link Normalization#NFKD} and {@link Normalization#NFKC_CASEFOLD}.
  *
  * <p><b>The ways in agree on every text.</b> {@link #parse(CharSequence) parse} answers the value and throws an
  * {@link IdentifierSyntaxException} for a text that is no identifier of the profile, or an
@@ -60,7 +62,7 @@ import java.util.stream.IntStream;
  * form with the value as it is and {@link IdentifierRefusal#throwing()}.
  *
  * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)} of a larger one. It must not change during
- * a call. A text that is refused for its length is not read past {@link #maxLength()}.
+ * a call. A text that is refused for its length is read no further than twice {@link #maxLength()} UTF-16 units.
  */
 public final class IdentifierParser {
 
@@ -99,12 +101,12 @@ public final class IdentifierParser {
                 .anyMatch(profile::adds);
     }
 
-    /** A builder of a parser of {@code profile}'s identifiers, of a text of any length to 256 bytes of UTF-8. */
+    /** A builder of a parser of {@code profile}'s identifiers, of a text of any length to 256 code points. */
     public static Builder builder(IdentifierProfile profile) {
         return new Builder(Objects.requireNonNull(profile, "profile"));
     }
 
-    /** The lengths a parser admits, each in bytes of UTF-8. */
+    /** The lengths a parser admits, each in code points. */
     public static final class Builder {
 
         private final IdentifierProfile profile;
@@ -115,13 +117,13 @@ public final class IdentifierParser {
             this.profile = profile;
         }
 
-        /** The fewest bytes of UTF-8 a text may be, 0 or more: 0, which is every length, unless it is set. */
+        /** The fewest code points a text may hold, 0 or more: 0, which is every length, unless it is set. */
         public Builder minLength(int minLength) {
             this.minLength = minLength;
             return this;
         }
 
-        /** The most bytes of UTF-8 a text may be, 1 to 2,048: 256 unless it is set. */
+        /** The most code points a text may hold, 1 to 2,048: 256 unless it is set. */
         public Builder maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
@@ -151,12 +153,12 @@ public final class IdentifierParser {
         return profile;
     }
 
-    /** The fewest bytes of UTF-8 a text may be. */
+    /** The fewest code points a text may hold. */
     public int minLength() {
         return minLength;
     }
 
-    /** The most bytes of UTF-8 a text may be. */
+    /** The most code points a text may hold. */
     public int maxLength() {
         return maxLength;
     }
@@ -221,10 +223,10 @@ public final class IdentifierParser {
     /** The one read behind every way in but {@code isValid}, which makes no value. */
     <T> T read(CharSequence text, int from, int to, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, text.length());
-        if (Utf8Length.isShorterThan(text, from, to, minLength)) {
+        if (TextRange.isShorterThan(text, from, to, minLength)) {
             return refusal.constraint(text, from, to, Constraint.MIN_LENGTH);
         }
-        if (Utf8Length.isLongerThan(text, from, to, maxLength)) {
+        if (TextRange.isLongerThan(text, from, to, maxLength)) {
             return refusal.constraint(text, from, to, Constraint.MAX_LENGTH);
         }
         String given = TextRange.string(text, from, to);
@@ -244,7 +246,7 @@ public final class IdentifierParser {
      */
     private static <T> T judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
                                 IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
-        int lone = TextRange.loneSurrogate(text, from, to);
+        int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
             return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
                     : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty());
@@ -287,14 +289,14 @@ public final class IdentifierParser {
      */
     public boolean isValid(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
-        if (Utf8Length.isShorterThan(text, from, to, minLength) || Utf8Length.isLongerThan(text, from, to, maxLength)) {
+        if (TextRange.isShorterThan(text, from, to, minLength) || TextRange.isLongerThan(text, from, to, maxLength)) {
             return false;
         }
         if (profile.normalization().isNormalized(text, from, to)) {
             return profile.misplaced(text, from, to) == null
-                    && !(surrogateAdded && TextRange.loneSurrogate(text, from, to) >= 0);
+                    && !(surrogateAdded && Utf16.loneSurrogateIndex(text, from, to) >= 0);
         }
-        if (TextRange.loneSurrogate(text, from, to) >= 0) {
+        if (Utf16.loneSurrogateIndex(text, from, to) >= 0) {
             return false;
         }
         String value = profile.normalization().apply(TextRange.string(text, from, to));

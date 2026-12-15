@@ -15,6 +15,9 @@
  */
 package io.ltr8.unicode.identifier;
 
+import io.ltr8.unicode.units.CodePoints;
+import io.ltr8.unicode.units.Quote;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -262,7 +265,7 @@ public final class IdentifierProfile {
         // written to that assumption rather than re-checking it per joiner.
         if (!normalization.isNormalized(text, from, to)) {
             return Optional.of(new Violation(Violation.Rule.NOT_NORMALIZED, -1, -1,
-                    "'" + TextRange.string(text, from, to) + "' is not in " + normalization + " form"));
+                    Quote.of(text, from, to) + " is not in " + normalization + " form"));
         }
         Misplaced found = misplaced(text, from, to);
         if (found == null) {
@@ -308,7 +311,7 @@ public final class IdentifierProfile {
             i += Character.charCount(cp);
         }
         if (afterMedial) {
-            int last = TextRange.codePointBefore(text, to, from);
+            int last = TextRange.codePointBefore(text, from, to);
             return new Misplaced(Violation.Rule.MEDIAL_AT_END, to - Character.charCount(last), last);
         }
         return null;
@@ -378,14 +381,14 @@ public final class IdentifierProfile {
         for (int cp : medial) {
             if (isStart(cp) || isContinue(cp)) {
                 problems.add(new Violation(Violation.Rule.MEDIAL_ALSO_START_OR_CONTINUE, -1, cp,
-                        "U+%04X is medial and also Start or Continue".formatted(cp)));
+                        CodePoints.name(cp) + " is medial and also Start or Continue"));
             }
         }
         for (int[] added : new int[][] {startAdd, continueAdd, medial}) {
             for (int cp : added) {
                 invisible(cp).ifPresent(why -> problems.add(new Violation(Violation.Rule.INVISIBLE_ADDITION, -1, cp,
-                        "U+%04X is %s, which a profile may not add: a name ".formatted(cp, why)
-                                + "holding it reads as one without it, so no name rule could tell the two apart")));
+                        CodePoints.name(cp) + " is " + why + ", which a profile may not add: a name holding it reads "
+                                + "as one without it, so no name rule could tell the two apart")));
             }
         }
         return List.copyOf(problems);
@@ -559,7 +562,7 @@ public final class IdentifierProfile {
             if (cp > 0x20 && cp < 0x7F) {
                 out.appendCodePoint(cp);
             } else {
-                out.append("U+%04X".formatted(cp));
+                out.append(CodePoints.name(cp));
             }
         }
         return out.append('}').toString();
@@ -604,10 +607,7 @@ public final class IdentifierProfile {
     /** Names the offending code point rather than printing it -- much of what this rejects is invisible. */
     private static Optional<Violation> at(Violation.Rule rule, CharSequence text, int from, int to, int cp, int index,
                                           String why) {
-        return Optional.of(new Violation(rule, index, cp, message(TextRange.string(text, from, to), cp, index, why)));
-    }
-
-    static String message(String judged, int cp, int index, String why) {
-        return "'%s': U+%04X at index %d".formatted(judged, cp, index) + why;
+        return Optional.of(new Violation(rule, index, cp,
+                Quote.of(text, from, to) + ": " + CodePoints.name(cp) + " at index " + index + why));
     }
 }

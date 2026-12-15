@@ -17,6 +17,7 @@ package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
 import io.ltr8.unicode.identifier.Violation.Rule;
+import io.ltr8.unicode.units.Quote;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -44,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 class IdentifierParserTest {
 
-    /** Letters of one to four bytes of UTF-8. */
+    /** Letters of one to four bytes of UTF-8, each one code point. */
     private static final List<String> BY_BYTES = List.of("a", "\u05D0", "\u4E00", "\uD800\uDC00");
 
     /** The text whose marks the JDK sorts in time that grows with the square of their number. */
@@ -168,55 +169,54 @@ class IdentifierParserTest {
     }
 
     @Test
-    void aLengthIsInBytesOfUtf8() {
-        for (int bytes = 1; bytes <= 4; bytes++) {
-            String letter = BY_BYTES.get(bytes - 1);
+    void aLengthIsInCodePoints() {
+        for (String letter : BY_BYTES) {
             for (int count = 0; count <= 9; count++) {
-                countsAs(letter.repeat(count), bytes * count);
-                countsAs("a" + letter.repeat(count) + "\u07FF", 3 + bytes * count);
+                countsAs(letter.repeat(count), count);
+                countsAs("a" + letter.repeat(count) + "\u07FF", 2 + count);
             }
         }
-        countsAs("\u007F", 1);
-        countsAs("\u0080", 2);
-        countsAs("\u07FF", 2);
-        countsAs("\u0800", 3);
-        countsAs("\uFFFF", 3);
-        countsAs("\uDBFF\uDFFF", 4);
+        for (String one : List.of("\u007F", "\u0080", "\u07FF", "\u0800", "\uFFFF", "\uDBFF\uDFFF")) {
+            countsAs(one, 1);
+        }
     }
 
     @Test
-    void aLoneSurrogateCountsThreeBytes() {
-        countsAs("\uD840", 3);
-        countsAs("\uDC00", 3);
-        countsAs("\uDC00\uD840", 6);
-        countsAs("\uD840\uD840\uDC00", 7);
-        countsAs("\uD840a\uDC00", 7);
+    void aLoneSurrogateCountsOne() {
+        countsAs("\uD840", 1);
+        countsAs("\uDC00", 1);
+        countsAs("\uDC00\uD840", 2);
+        countsAs("\uD840\uD840\uDC00", 2);
+        countsAs("\uD840a\uDC00", 3);
     }
 
-    private static void countsAs(String text, int bytes) {
-        for (int length = 1; length <= bytes + 2; length++) {
-            String what = text.chars().boxed().toList() + " as " + length;
-            assertEquals(bytes < length, read(lengths(length, 2_048), text) == Constraint.MIN_LENGTH, what);
-            assertEquals(bytes > length, read(lengths(0, length), text) == Constraint.MAX_LENGTH, what);
+    private static void countsAs(String text, int codePoints) {
+        for (CharSequence sequence : List.of(text, new StringBuilder(text))) {
+            for (int length = 1; length <= codePoints + 2; length++) {
+                String what = text.chars().boxed().toList() + " as " + length;
+                assertEquals(codePoints < length, read(lengths(length, 2_048), sequence) == Constraint.MIN_LENGTH, what);
+                assertEquals(codePoints > length, read(lengths(0, length), sequence) == Constraint.MAX_LENGTH, what);
+            }
         }
     }
 
     @Test
     void aPairARangeCutsCountsAsTheHalfItHolds() {
         String text = "a\uD840\uDC00b";
-        assertEquals(Constraint.MAX_LENGTH, read(lengths(0, 3), text, 0, 2));
-        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1), read(lengths(4, 4), text, 0, 2));
-        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 2), read(lengths(4, 4), text, 2, 4));
-        assertEquals("a\uD840\uDC00", read(lengths(5, 5), text, 0, 3));
+        assertEquals(Constraint.MAX_LENGTH, read(lengths(0, 1), text, 0, 2));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1), read(lengths(2, 2), text, 0, 2));
+        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 2), read(lengths(2, 2), text, 2, 4));
+        assertEquals("a\uD840\uDC00", read(lengths(2, 2), text, 0, 3));
+        assertEquals(Constraint.MIN_LENGTH, read(lengths(3, 3), text, 0, 3));
     }
 
     @Test
     void aLengthIsTheTextsAndNotTheValues() {
-        IdentifierParser casefold = IdentifierParser.builder(profile(Normalization.NFKC_CASEFOLD)).maxLength(6).build();
+        IdentifierParser casefold = IdentifierParser.builder(profile(Normalization.NFKC_CASEFOLD)).maxLength(2).build();
         assertEquals("ffifi", casefold.parse("\uFB03\uFB01"));
         assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 3),
                 ignoringValue(read(casefold, "\uFDFA")));
-        IdentifierParser nfc = IdentifierParser.builder(profile(Normalization.NFC)).maxLength(2).build();
+        IdentifierParser nfc = IdentifierParser.builder(profile(Normalization.NFC)).maxLength(1).build();
         assertEquals(Constraint.MAX_LENGTH, read(nfc, "e\u0301"));
         assertEquals("\u00E9", nfc.parse("\u00E9"));
     }
@@ -231,9 +231,8 @@ class IdentifierParserTest {
         assertEquals(List.of(0, 256), List.of(plain.minLength(), plain.maxLength()));
         assertEquals(profile(Normalization.NONE), plain.profile());
         for (String letter : BY_BYTES) {
-            int bytes = 1 + BY_BYTES.indexOf(letter);
             for (IdentifierParser parser : List.of(plain, lengths(0, 2_048))) {
-                String longest = letter.repeat(parser.maxLength() / bytes);
+                String longest = letter.repeat(parser.maxLength());
                 assertEquals(longest, read(parser, longest));
                 assertEquals(Constraint.MAX_LENGTH, read(parser, longest + letter));
             }
@@ -261,7 +260,10 @@ class IdentifierParserTest {
         assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0), read(lengths(2, 5), "1 2 3"));
     }
 
-    /** {@code violation} of this text takes seconds. The parser refuses it unread, so no time is measured. */
+    /**
+     * {@code violation} of this text takes seconds. It is more than twice the greatest length in UTF-16 units, so more
+     * code points than the limit whatever its units hold, and the parser refuses it unread: no time is measured.
+     */
     @Test
     void aLongTextIsRefusedUnread() {
         assertEquals(131_073, MARKS.length());
@@ -269,7 +271,7 @@ class IdentifierParserTest {
             IdentifierParser parser = IdentifierParser.builder(profile(form)).maxLength(2_048).build();
             Counted text = new Counted(MARKS);
             assertEquals(Constraint.MAX_LENGTH, read(parser, text));
-            assertEquals(Constraint.MAX_LENGTH, read(parser, text, 1, 2_050));
+            assertEquals(Constraint.MAX_LENGTH, read(parser, text, 1, 4_098));
             assertEquals(Optional.empty(), parser.tryParse(text));
             assertEquals(false, parser.isValid(text));
             assertEquals(0, text.reads, form.toString());
@@ -277,12 +279,28 @@ class IdentifierParserTest {
         }
     }
 
+    /** Fewer units than the least length hold fewer code points, so the units settle it with none read. */
     @Test
-    void aTextIsCountedNoFurtherThanTheGreatestLength() {
-        IdentifierParser parser = lengths(0, 1_000);
-        Counted text = new Counted("\u4E00".repeat(1_000));
-        assertEquals(Constraint.MAX_LENGTH, read(parser, text));
-        assertTrue(text.reads <= 334, "read " + text.reads);
+    void aTextOfFewerUnitsThanTheLeastLengthIsRefusedUnread() {
+        for (String text : List.of("a".repeat(99), "\uD840\uDC00".repeat(49), "\uD840".repeat(99))) {
+            Counted counted = new Counted(text);
+            assertEquals(Constraint.MIN_LENGTH, read(lengths(100, 1_000), counted));
+            assertEquals(0, counted.reads);
+        }
+    }
+
+    /**
+     * Between the limit and twice it in units a text is read until the pairs found settle it, or the units left can
+     * hold too few to: 51 of 150 units of ASCII past 100, and 142 of 75 pairs short of 80.
+     */
+    @Test
+    void aTextIsCountedNoFurtherThanTheAnswerNeeds() {
+        Counted ascii = new Counted("a".repeat(150));
+        assertEquals(Constraint.MAX_LENGTH, read(lengths(0, 100), ascii));
+        assertEquals(51, ascii.reads);
+        Counted pairs = new Counted("\uD840\uDC00".repeat(75));
+        assertEquals(Constraint.MIN_LENGTH, read(lengths(80, 1_000), pairs));
+        assertEquals(142, pairs.reads);
     }
 
     @Test
@@ -402,8 +420,8 @@ class IdentifierParserTest {
                     () -> parser.parse(larger, 1, to));
             assertEquals(ranged.detail(), words.read(larger, 1, to));
             for (IdentifierSyntaxException e : List.of(whole, ranged)) {
-                String normalized = e.value().map(value -> ", normalized to '" + value + "',").orElse("");
-                assertEquals("'" + text + "'" + normalized + " " + e.detail(), e.getMessage());
+                String normalized = e.value().map(value -> ", normalized to " + Quote.of(value) + ",").orElse("");
+                assertEquals(Quote.of(text) + normalized + " " + e.detail(), e.getMessage());
             }
         }
         assertEquals("reads", words.read("a"));
@@ -413,12 +431,12 @@ class IdentifierParserTest {
     @Test
     void aMessageNamesTheCharacterAndWhereItIs() {
         IdentifierParser nfc = parser(Normalization.NFC);
-        assertEquals("'a--' has U+002D at index 3, which follows another medial character",
+        assertEquals("\"a--\" has U+002D at index 3, which follows another medial character",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("{a--}", 1, 4)).getMessage());
-        assertEquals("'e\u0301!', normalized to '\u00E9!', has U+0021 at index 1 of its normalized form, "
+        assertEquals("\"e\u0301!\", normalized to \"\u00E9!\", has U+0021 at index 1 of its normalized form, "
                         + "which cannot appear in an identifier",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("e\u0301!")).getMessage());
-        assertEquals("'' is empty, and an identifier may not be",
+        assertEquals("\"\" is empty, and an identifier may not be",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("")).getMessage());
         assertEquals("is empty once normalized, and an identifier may not be", assertThrows(IdentifierSyntaxException.class,
                 () -> parser(Normalization.NFKC_CASEFOLD).parse("\u00AD")).detail());
@@ -427,8 +445,8 @@ class IdentifierParserTest {
         for (int length : new int[] {1, 5}) {
             String message = assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).parse("a".repeat(length)))
                     .getMessage();
-            assertTrue(message.endsWith(length == 1 ? "shorter than the parser's minLength, which is in bytes of UTF-8"
-                    : "longer than the parser's maxLength, which is in bytes of UTF-8"), message);
+            assertTrue(message.endsWith(length == 1 ? "shorter than the parser's minLength, which is in code points"
+                    : "longer than the parser's maxLength, which is in code points"), message);
         }
     }
 
@@ -493,7 +511,7 @@ class IdentifierParserTest {
     @EnumSource(Normalization.class)
     void everyWayInAgreesWithTheViolationOfTheNormalizedText(Normalization form) {
         IdentifierProfile profile = profile(form);
-        IdentifierParser parser = IdentifierParser.builder(profile).maxLength(12).build();
+        IdentifierParser parser = IdentifierParser.builder(profile).maxLength(6).build();
         for (int cp = 0; cp <= Character.MAX_CODE_POINT; cp++) {
             if (Character.isDefined(cp) && Character.getType(cp) != Character.PRIVATE_USE) {
                 agrees(parser, "a" + Character.toString(cp));
@@ -513,8 +531,7 @@ class IdentifierParserTest {
 
     private static void agrees(IdentifierParser parser, String text) {
         Object expected;
-        int bytes = text.codePoints().map(cp -> cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4).sum();
-        if (bytes > parser.maxLength()) {
+        if (text.codePointCount(0, text.length()) > parser.maxLength()) {
             expected = Constraint.MAX_LENGTH;
         } else if (text.codePoints().anyMatch(cp -> cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE)) {
             int index = 0;

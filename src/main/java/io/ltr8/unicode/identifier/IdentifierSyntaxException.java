@@ -15,12 +15,17 @@
  */
 package io.ltr8.unicode.identifier;
 
+import io.ltr8.unicode.units.Quote;
+
 import java.util.Optional;
 
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text that is
  * no identifier of the parser's profile. {@link #rule()}, {@link #index()} and {@link #value()} are the contract a
  * caller routes on, and are the same in every port of this library; the message is English for a person, and may change.
+ * It quotes the text, and the value where there is one, as every {@code ltr8} library quotes text it refused, by
+ * ltr8-unicode-units' quotation: each its first 40 code points, each control, separator and invisible character
+ * escaped. It holds nothing more of either.
  *
  * <p>The character refused is at the index of the value, where there is a value, and of the text otherwise.
  */
@@ -40,8 +45,8 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
 
     private IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index,
                                       Optional<String> value, String detail) {
-        super("'" + TextRange.string(text, from, to) + "'"
-                + value.map(normalized -> ", normalized to '" + normalized + "',").orElse("") + " " + detail);
+        super(Quote.of(text, from, to) + value.map(normalized -> ", normalized to " + Quote.of(normalized) + ",").orElse("")
+                + " " + detail);
         this.rule = rule;
         this.index = index;
         this.value = value.orElse(null);
