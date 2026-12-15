@@ -74,10 +74,9 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 
 - Java 21 or later.
 - JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
-- One dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) (`io.ltr8:ltr8-unicode-units`,
-  module `io.ltr8.unicode.units`), which counts a text's code points and quotes a refused text, and none outside the
-  ltr8 libraries. It is not yet released, so this library's next release waits for it, and until then the build
-  compiles it from its source (see [Building](#building)). 1.0.1, the release below, has no dependency.
+- One runtime dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) 1.0.0
+  (`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), which counts a text's code points and quotes a
+  refused text, and none outside the ltr8 libraries. 1.0.1, the release below, has no dependency.
 - Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.0.1`, on Maven Central:
 
   ```kotlin
@@ -411,18 +410,11 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 ## Building
 
 ```
-scripts/fetch-units.sh           # fetches ltr8-unicode-units, which the build compiles from its source
 scripts/fetch-references.sh      # fetches the Unicode data files and the stated cases the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
 ./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.0.2-SNAPSHOT in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
-
-ltr8-unicode-units is not yet released, so the build takes it from its source: `scripts/fetch-units.sh` copies
-[ltr8-unicode-units-java](https://github.com/ltr8-io/ltr8-unicode-units-java) at the commit the file `UNITS_PIN`
-names into `.units/`, from a clone beside this repository, `../ltr8-unicode-units-java`, when it holds that commit,
-and otherwise from GitHub, and Gradle builds it as part of this build. Without it, or at another commit, the build
-stops and says to run the script.
 
 The build compiles for Java 21 on whichever JDK runs it, 21 or later, and the tests run on that JDK and against its
 Unicode version. To test on another, run the build with `JAVA_HOME` set to it.

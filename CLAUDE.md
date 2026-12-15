@@ -3,8 +3,8 @@
 A Java library, `io.ltr8.unicode.identifier`: Unicode Character Database properties and the algorithms over them,
 each to its Unicode standard: identifier properties and profiles (UAX #31), normalization forms (UAX #15,
 NFKC_Casefold) and UTS #39's security mechanisms — identifier status, confusable skeletons over a set,
-joining-control contexts and restriction levels. It has one dependency, of the ltr8 family: ltr8-unicode-units
-(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), not yet released. A text's length in code points, the
+joining-control contexts and restriction levels. It has one dependency, of the ltr8 family: ltr8-unicode-units 1.0.0
+(`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`). A text's length in code points, the
 first lone surrogate of a range, a code point's `U+` name and the quotation of a refused text are that library's, and
 this one holds no copy of them; where the JDK answers one alike and faster, ltr8-unicode-units takes the JDK's answer
 itself, and this library does not go round it. The one copy is the step from a code point to the next within a range,
@@ -38,7 +38,6 @@ that repository's (`litterat/ltr8-io-tson-java#N`). A bare `#N` in a message sin
 ## Build
 
 ```
-scripts/fetch-units.sh           # ltr8-unicode-units at the commit UNITS_PIN names, into .units/
 scripts/fetch-references.sh      # the Unicode data files and the stated cases, into .references/, at the commit it pins
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
@@ -54,15 +53,6 @@ under each (`JAVA_HOME`); a change to a table or to version detection is run on 
 
 JDKs on the development machine are installed with SDKMAN, one directory a version under
 `~/.sdkman/candidates/java/` (list it for what is there): `JAVA_HOME=~/.sdkman/candidates/java/<version> ./gradlew build`.
-
-ltr8-unicode-units is built from its source until it is released. `scripts/fetch-units.sh` copies
-ltr8-io/ltr8-unicode-units-java at the commit `UNITS_PIN` names into `.units/`, from the sibling
-`../ltr8-unicode-units-java` when that holds the commit and otherwise from GitHub, and `settings.gradle.kts` includes
-`.units/` as a build, so that `io.ltr8:ltr8-unicode-units:1.0.0-SNAPSHOT` resolves to it. The settings refuse a
-`.units/` that is missing or at another commit, before any task runs. CI runs the script before the build. `.units/`
-is ignored by git and is in no jar. Moving `UNITS_PIN` is a change of its own, with the tests run at the new commit.
-The script, and the settings' lines that include `.units/`, are the same in every ltr8 library that depends on
-ltr8-unicode-units this way: nothing in them names this library.
 
 The Unicode data files are not in this repository. They are in `ucd/` of `ltr8-io/ltr8-unicode-identifier`, the
 repository of what the ports of this library share: each file as unicode.org serves it, one directory a Unicode
@@ -154,9 +144,6 @@ The checks before a pull request is opened:
 
 A release goes to Maven Central as one signed archive, and once published it is permanent: a release waits for the
 owner's word for that version of this port, its tag and its publishing alike, and publishing is the owner's own act.
-It waits for ltr8-unicode-units' release too: a POM that names a snapshot is no release, so nothing is published to
-Maven Central until ltr8-unicode-units is, and the release's pull request then takes out `UNITS_PIN`,
-`scripts/fetch-units.sh`, the settings' `includeBuild` and CI's fetch, and names the version released.
 The version released is the project's: every port releases it, each by its own steps, under the rules of the hub's
 `docs/releasing.md`. Only Gradle's own plugins take part; the upload is `curl`.
 

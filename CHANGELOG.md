@@ -29,7 +29,7 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   points of it with `...` where it stops, and each control, separator, surrogate, invisible character, `"` and `\`
   escaped. A message held the whole text in single quotes. It names a code point `U+0032` as before
   ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)).
-- Changed: the library depends on `io.ltr8:ltr8-unicode-units`, which counts, steps and quotes a text for it, and the
+- Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts, steps and quotes a text for it, and the
   module requires `io.ltr8.unicode.units`, not transitively
   ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)).
 - Changed: `Normalization.NFD`, `NFKC` and `NFKD` tell that ASCII text is normalized without asking the JDK, and so
