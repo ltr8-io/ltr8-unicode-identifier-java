@@ -4,6 +4,12 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 
 ## Unreleased
 
+- Added, for the next minor version: `Unicode.longRunOfMarks`, of a whole text or a range, which answers where the first
+  run of more than 30 marks begins, the 30 of UAX #15's Stream-Safe Text Format, or -1. It counts in the text as
+  written: a mark counts one, and so do U+FF9E and U+FF9F; a default ignorable that is no mark neither counts nor ends a
+  run; anything else ends it. It reads each character once and allocates nothing. No existing method changes its
+  answer: a form, a violation and a parser answer a long run as before
+  ([#34](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/34)).
 - **Compile again.** Each method that judges or converts a text takes a `CharSequence` in place of a `String`, so code
   compiled against 1.0.x fails with a `NoSuchMethodError` until it is compiled again. Source that passes a `String`
   compiles unchanged and gets the same answers, but for two forms

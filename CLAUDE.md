@@ -36,7 +36,7 @@ scripts/fetch-references.sh      # the Unicode data files and the stated cases, 
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
 ./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the fetched data files
-./gradlew parseAllocation        # what each parse of an identifier allocates, in the interpreter; `test` runs it too
+./gradlew parseAllocation        # what a parse and a search for a run of marks allocate, in the interpreter; `test` too
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -56,7 +56,8 @@ script states and nothing else does, so the files a table is generated from, and
 change with that line. It fetches nothing where the commit is already checked out, and `--force` fetches from scratch.
 
 `conformance/cases/` states texts and the answer an `IdentifierParser` gives each, worked out from the standards
-and never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, through
+and never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, and every case of marks
+in a row of `Unicode.longRunOfMarks`, whole and ranged, through
 `io.ltr8.vectors.HubSuite`, this port's copy, with changes of its own, of the reader that the ltr8 libraries with
 cases of this format share. It is written to the contract in the `README.md` there. It skips the cases of octets
 alone, which no `CharSequence` holds and the hub's `docs/differences.md` declares, and asserts how many it ran and
@@ -240,6 +241,9 @@ The version released is the project's: every port releases it, each by its own s
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of
   any sequence too (`CharSequenceInputTest.aRangeThatPassesAllocatesNothing`), and a refusal may allocate and be slow.
+- `Unicode.longRunOfMarks` is a question of its own, which no form, violation or parser asks, so that no answer released
+  at 1.0.x changes (hub issue #34). It reads each unit of a well-formed text once, normalizes nothing and allocates
+  nothing (`MarksInARowTest.aMebiOfCharactersIsReadOnceAtMost`, `MarksInARowAllocationTest`).
 - Input that is data never throws, save in `IdentifierParser.parse`, whose exception is its refusal, and where a rule
   cannot hold the answer is the refusing one; a caller's error (`null`, an index out of bounds) throws at entry, before
   any other effect. Text not in a form a method requires is a stated precondition, unchecked, whose answer is

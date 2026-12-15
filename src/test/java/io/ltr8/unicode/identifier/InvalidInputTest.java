@@ -88,6 +88,8 @@ class InvalidInputTest {
                 call("Unicode.nfkcCasefold", () -> Unicode.nfkcCasefold(null)),
                 call("Unicode.joinerPermitted", () -> Unicode.joinerPermitted(null, 0)),
                 call("Unicode.joinerPermitted over a range", () -> Unicode.joinerPermitted(null, 0, 0, 0)),
+                call("Unicode.longRunOfMarks", () -> Unicode.longRunOfMarks(null)),
+                call("Unicode.longRunOfMarks over a range", () -> Unicode.longRunOfMarks(null, 0, 0)),
                 call("Unicode.skeleton", () -> UNICODE.skeleton(null)),
                 call("Unicode.firstCollision", () -> UNICODE.firstCollision(null)),
                 call("Unicode.firstCollision, a null name", () -> UNICODE.firstCollision(Arrays.asList("a", null))),
@@ -290,6 +292,8 @@ class InvalidInputTest {
         assertFalse(UNICODE.confusable("", ""));
         assertEquals(Set.of(), UNICODE.scripts("", 0, 0));
         assertEquals(Set.of(), UNICODE.scripts(""));
+        assertEquals(-1, Unicode.longRunOfMarks(""));
+        assertEquals(-1, Unicode.longRunOfMarks("abc", 1, 1));
     }
 
     @Test
@@ -325,6 +329,8 @@ class InvalidInputTest {
                                 () -> Unicode.joinerPermitted(text, range[0], range[1], 1)),
                         call("Unicode.restrictedCharacter [" + range[0] + ", " + range[1] + ")",
                                 () -> UNICODE.restrictedCharacter(text, range[0], range[1], PROFILE)),
+                        call("Unicode.longRunOfMarks [" + range[0] + ", " + range[1] + ")",
+                                () -> Unicode.longRunOfMarks(text, range[0], range[1])),
                         call("Unicode.restrictionLevel with a profile [" + range[0] + ", " + range[1] + ")",
                                 () -> UNICODE.restrictionLevel(text, range[0], range[1], PROFILE)),
                         call("IdentifierProfile.violation [" + range[0] + ", " + range[1] + ")",

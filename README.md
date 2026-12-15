@@ -207,6 +207,21 @@ Normalization.ASCII_CASEFOLD.apply("Content-Type");  // "content-type"
 Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining acute
 ```
 
+**Is a run of marks too long to put in a form?** Putting a run of marks in order takes a time that grows with the
+square of the run: NFC of `q` and 65,536 of U+0301 and U+0316 in turn takes about 0.9 s on Java 25.
+`Unicode.longRunOfMarks(text)` is where the first run of more than 30 marks begins, the 30 of UAX #15's Stream-Safe
+Text Format, or -1, so a caller that puts text of no bounded length in a form may refuse such a text first. It counts
+in the text as written. A mark counts one, and so do U+FF9E and U+FF9F, which NFKC makes marks; a default ignorable
+that is no mark, which `NFKC_CASEFOLD` removes, neither counts nor ends a run; anything else ends it. It reads each
+character once and allocates nothing: a name takes about 20 ns, and a mebibyte of runs of 30 about 2 ms. No form,
+violation or parser asks it. An `IdentifierParser` has no need of it, since its greatest length bounds a run.
+
+```java
+Unicode.longRunOfMarks("e" + "\u0301".repeat(30));                                   // -1
+Unicode.longRunOfMarks("e" + "\u0301".repeat(31));                                   // 1
+Unicode.longRunOfMarks("e" + "\u0301".repeat(15) + "\u200C" + "\u0301".repeat(16));  // 1: U+200C joins the two
+```
+
 **Does this name read like another?** `unicode.skeleton(text)` is UTS #39's skeleton: two strings are confusable
 exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a string never
 being confusable with itself, `unicode.firstCollision(names)` checks a whole set, and a `ConfusableScope` takes names
@@ -292,7 +307,7 @@ known, a `ConfusableScope` refuses only a real collision.
 A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
 `CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
 `identifierEnd`, `IdentifierParser.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
-`restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
+`restrictedCharacter`, `admits`, `restrictionLevel`, `scripts` and `longRunOfMarks`.
 
 ```java
 StringBuilder buffer = new StringBuilder("{ total_count: 3 }");
@@ -324,7 +339,8 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
   already is answered itself, and a text of more than `maxLength` bytes is refused with no copy. A parse with functions
-  that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
+  that capture nothing and build nothing, or a reader of them, allocates what `parse` does, and `longRunOfMarks`
+  allocates nothing, whether or not it finds a run (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
   `String`, so `apply` takes no other sequence.
@@ -392,6 +408,7 @@ version carried, 18.0, which is the same tables on every Java and is newer than 
 | `Unicode` (static)               | UTS #39 §3.1.1.1 limited contexts for ZWNJ and ZWJ                 | carried, JDK General_Category   |
 | `ConfusableScope`                | UTS #39 §4 distinctness over a set of names                        | `Unicode`                       |
 | `Unicode`, `RestrictionLevel`    | UTS #39 §5.1 resolved script set and §5.2 restriction levels       | Script_Extensions, per version  |
+| `Unicode` (static)               | UAX #15 Stream-Safe Text Format: 30 marks in a row, as written     | JDK General_Category, carried   |
 
 Not covered: UAX #31's immutable identifiers (R2), pattern syntax (R3) and hashtags; and UTS #39's
 `Identifier_Type`, `bidiSkeleton()`, mixed-number detection and whole-script confusable sets. Without

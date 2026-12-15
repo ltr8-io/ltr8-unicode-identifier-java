@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -40,6 +41,7 @@ import java.util.stream.Stream;
  * The hub's stated cases ({@code ltr8-unicode-identifier/conformance/cases/}), every case judged through each way in to
  * an {@link IdentifierParser} of its options: {@code parse}, {@code tryParse}, {@code isValid}, the caller's functions
  * and a reader, each of a whole text and of a range of a larger one, of a {@code String} and of a {@code StringBuilder}.
+ * A case of marks in a row is judged by {@link Unicode#longRunOfMarks} in the same four ways.
  *
  * <p>The answers hold on a JDK of every Unicode version carried. The cases the hub marks {@code joiners} are asked on
  * each, 15.0 included, where this library has the two joiners in {@code XID_Continue} as from 15.1.
@@ -50,22 +52,30 @@ class HubVectorsTest {
 
     private static final Set<String> LENGTHS = Set.of("min_length", "max_length");
 
+    private static final String MARKS = "marks-in-a-row";
+    private static final String MARKS_IN_A_ROW = "MARKS_IN_A_ROW";
+
     private static final Map<String, Format> FORMATS = Map.of("identifier", new Format(
             Set.of("start_base", "continue_base", "start_add", "continue_add", "medial", "exclude", "normalization",
                     "min_length", "max_length"),
             Stream.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT, Rule.MEDIAL_AFTER_MEDIAL,
                     Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END).collect(Collectors.toMap(Rule::name, r -> true)),
-            LENGTHS, LENGTHS, false).carryingValues());
+            LENGTHS, LENGTHS, false).carryingValues(),
+            MARKS, new Format(Set.of(), Map.of(MARKS_IN_A_ROW, true), Set.of(), Set.of(), false));
 
     /** The capability this port lacks, as the hub's {@code docs/differences.md} declares it: it reads characters. */
     private static final Set<String> LACKS = Set.of("octets");
 
     /** What the suite at the pin comes to. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(1553, Map.of("octets", 257));
+    private static final Counts COUNTS = new Counts(1694, Map.of("octets", 279));
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
     private static final String AFTER = "\uDE00a";
+
+    // About a range of marks in a row, marks that would join a run at the range's edge into one of more than 30.
+    private static final String MARKS_BEFORE = "q" + "\u0301".repeat(30);
+    private static final String MARKS_AFTER = "\u0316".repeat(31);
 
     /**
      * What a way in answers, in a case's terms: the identifier; or a reason, its index in code points, from the start of
@@ -113,6 +123,9 @@ class HubVectorsTest {
     }
 
     private static List<String> judge(Case c) {
+        if (c.format().equals(MARKS)) {
+            return judgeMarks(c);
+        }
         boolean refusesOptions = c.refused() != null && c.refused().options();
         IdentifierParser parser;
         try {
@@ -156,6 +169,36 @@ class HubVectorsTest {
             same("isValid" + of + ", from, to)", identifier.isPresent(), parser.isValid(around, from, to), differences);
         }
         return differences;
+    }
+
+    /** A case of marks in a row, of a whole text and of a range of a larger one, a {@code String} and a builder. */
+    private static List<String> judgeMarks(Case c) {
+        String text = c.input();
+        if (text == null) {
+            return List.of("the case holds no input, and marks in a row are of a text");
+        }
+        if (c.refused() == null && !Boolean.TRUE.equals(c.accepted())) {
+            return List.of("a text with no long run is accepted as true, and the case holds " + c.accepted());
+        }
+        Integer expected = c.refused() == null ? null : c.refused().index();
+        String larger = MARKS_BEFORE + text + MARKS_AFTER;
+        int from = MARKS_BEFORE.length();
+        int to = from + text.length();
+        List<String> differences = new ArrayList<>();
+        for (boolean builder : new boolean[] {false, true}) {
+            String of = builder ? "(StringBuilder" : "(String";
+            same("longRunOfMarks" + of + ")", expected,
+                    run(text, 0, Unicode.longRunOfMarks(builder ? new StringBuilder(text) : text)), differences);
+            same("longRunOfMarks" + of + ", from, to)", expected,
+                    run(text, from, Unicode.longRunOfMarks(builder ? new StringBuilder(larger) : larger, from, to)),
+                    differences);
+        }
+        return differences;
+    }
+
+    /** An answer of {@code longRunOfMarks}, in UTF-16 units from {@code from}, as a case's index, or null for none. */
+    private static Integer run(String text, int from, int index) {
+        return index < 0 ? null : Case.codePoints(text, index - from);
     }
 
     /** The parser of a case's options, or the refusal of them, which is the profile's or the parser's own. */
@@ -241,7 +284,7 @@ class HubVectorsTest {
     }
 
     private static void same(String way, Object expected, Object answer, List<String> differences) {
-        if (!expected.equals(answer)) {
+        if (!Objects.equals(expected, answer)) {
             differences.add(HubSuite.differs(way, expected, answer));
         }
     }
@@ -249,6 +292,12 @@ class HubVectorsTest {
     /** {@code c} with each other answer near its own: every one is wrong, since a case has one answer. */
     private static Stream<Case> altered(Case c) {
         Refusal refused = c.refused();
+        if (c.format().equals(MARKS)) {
+            Refusal first = new Refusal(MARKS_IN_A_ROW, 0, null, null, false);
+            return refused == null ? Stream.of(refusing(c, first))
+                    : Stream.of(accepting(c, true), refusing(c, new Refusal(MARKS_IN_A_ROW, refused.index() + 1, null,
+                            null, false)));
+        }
         if (refused == null) {
             String identifier = (String) c.accepted();
             return Stream.of(accepting(c, identifier + "a"),
@@ -277,7 +326,7 @@ class HubVectorsTest {
                 refusing(c, new Refusal(null, null, null, "max_length", false)), accepting(c, c.input()));
     }
 
-    private static Case accepting(Case c, String identifier) {
+    private static Case accepting(Case c, Object identifier) {
         return new Case(c.id(), c.format(), c.options(), c.input(), null, null, null, identifier, null);
     }
 

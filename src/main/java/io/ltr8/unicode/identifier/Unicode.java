@@ -275,6 +275,35 @@ public final class Unicode {
     }
 
     /**
+     * Where the first run of more than 30 marks in the whole of {@code text} begins, or -1, as
+     * {@link #longRunOfMarks(CharSequence, int, int)} finds it.
+     */
+    public static int longRunOfMarks(CharSequence text) {
+        return longRunOfMarks(text, 0, text.length());
+    }
+
+    /**
+     * Where the first run of more than 30 marks in {@code text[from, to)} begins, as an index into {@code text}, or -1
+     * where there is none. The 30 is that of UAX #15's Stream-Safe Text Format, counted in the text as written, with no
+     * form applied and nothing decomposed. A character whose General_Category is a mark, {@code Mn}, {@code Mc} or
+     * {@code Me}, counts one, whatever its combining class, and so do U+FF9E and U+FF9F, letters that NFKC makes marks. A
+     * {@link #isDefaultIgnorable default ignorable} code point that is no mark neither counts nor ends a run, since
+     * {@link Normalization#NFKC_CASEFOLD} removes it and joins the runs on its two sides. Anything else ends the run, a
+     * lone surrogate among them. The index is of the run's first mark.
+     *
+     * <p>Putting a run of marks in order takes a time that grows with the square of the run in the JDK's normalizer. A
+     * caller that puts text of no bounded length in a form may ask this first, and refuse text that has such a run.
+     * Nothing else here asks it: a form, a violation and a parser answer a long run as they answer a short one. It reads
+     * each character once, in place, and allocates nothing. General_Category is the JDK's.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     */
+    public static int longRunOfMarks(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, text.length());
+        return MarksInARow.longRun(text, from, to);
+    }
+
+    /**
      * A builder of an {@link IdentifierProfile}, which starts as UAX #31's default identifier in NFC. Static, since
      * a profile reads the JDK's identifier properties and holds no version.
      */

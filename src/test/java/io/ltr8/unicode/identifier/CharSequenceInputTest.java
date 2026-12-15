@@ -113,6 +113,10 @@ class CharSequenceInputTest {
         entries.add(new Entry("restrictionLevel with a profile", never, text -> UNICODE.restrictionLevel(text, profile),
                 (text, from, to) -> UNICODE.restrictionLevel(text, from, to, profile)));
         entries.add(new Entry("scripts", never, UNICODE::scripts, UNICODE::scripts));
+        entries.add(new Entry("longRunOfMarks", never, Unicode::longRunOfMarks, (text, from, to) -> {
+            int begun = Unicode.longRunOfMarks(text, from, to);
+            return begun < 0 ? begun : begun - from;
+        }));
         for (RestrictionLevel level : RestrictionLevel.values()) {
             entries.add(new Entry("admits at " + level, never, text -> UNICODE.admits(level, text),
                     (text, from, to) -> UNICODE.admits(level, text, from, to, List.of())));
@@ -181,7 +185,9 @@ class CharSequenceInputTest {
         boolean alwaysTrue = entry.name.startsWith("NONE") || entry.name.endsWith("UNRESTRICTED")
                 || entry.name.equals("admits at MINIMALLY_RESTRICTIVE")
                 || entry.name.equals("admits with a combination at MINIMALLY_RESTRICTIVE");
-        assertTrue(alwaysTrue ? answers.equals(Set.of(true)) : answers.size() > 1, entry + " answered " + answers.size());
+        // No text here is long enough for a run of 31, which MarksInARowTest ranges over.
+        Set<Object> always = alwaysTrue ? Set.of(true) : entry.name.equals("longRunOfMarks") ? Set.of(-1) : null;
+        assertTrue(always != null ? answers.equals(always) : answers.size() > 1, entry + " answered " + answers.size());
     }
 
     @ParameterizedTest
@@ -334,10 +340,11 @@ class CharSequenceInputTest {
                     passed += UNICODE.restrictedCharacter(larger, 2, 12, nfc).isEmpty() ? 1 : 0;
                     passed += UNICODE.admits(RestrictionLevel.SINGLE_SCRIPT, larger, 2, 12, nfc) ? 1 : 0;
                     passed += UNICODE.restrictionLevel(larger, 2, 12) == RestrictionLevel.SINGLE_SCRIPT ? 1 : 0;
+                    passed += Unicode.longRunOfMarks(larger, 2, 12) < 0 ? 1 : 0;
                 }
                 least = Math.min(least, allocation.getCurrentThreadAllocatedBytes() - before);
             }
-            assertEquals(5 * 7 * calls, passed);
+            assertEquals(5 * 8 * calls, passed);
             assertEquals(0, least, "bytes allocated by " + calls + " rounds over a " + larger.getClass().getSimpleName());
         }
     }
