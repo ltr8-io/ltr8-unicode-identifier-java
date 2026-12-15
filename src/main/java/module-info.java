@@ -17,5 +17,7 @@
  * Unicode Character Database properties and the algorithms over them -- see {@link io.ltr8.unicode.identifier}.
  */
 module io.ltr8.unicode.identifier {
+    requires io.ltr8.unicode.units;
+
     exports io.ltr8.unicode.identifier;
 }

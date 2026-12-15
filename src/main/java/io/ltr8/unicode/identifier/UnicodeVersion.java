@@ -15,6 +15,8 @@
  */
 package io.ltr8.unicode.identifier;
 
+import io.ltr8.unicode.units.Quote;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -53,7 +55,7 @@ public enum UnicodeVersion {
                 return version;
             }
         }
-        throw new IllegalArgumentException("'" + text + "' is not a Unicode version this library carries; it carries "
+        throw new IllegalArgumentException(Quote.of(text) + " is not a Unicode version this library carries; it carries "
                 + Arrays.toString(values()));
     }
 

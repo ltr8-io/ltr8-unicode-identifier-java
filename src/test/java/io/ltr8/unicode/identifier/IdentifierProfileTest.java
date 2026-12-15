@@ -404,7 +404,7 @@ class IdentifierProfileTest {
         assertEquals(List.of(Rule.MEDIAL_AFTER_MEDIAL, 2, (int) '-'), where(refusal(kebab, "a--b")));
         assertEquals(List.of(Rule.NOT_IDENTIFIER_CHARACTER, 1, (int) '-'), where(refusal(js, "a-b")));
         assertEquals(List.of(Rule.MEDIAL_AT_END, 1, (int) '-'), where(refusal(kebab, "a-")));
-        assertEquals("'2d': U+0032 at index 0 cannot start an identifier -- an identifier never begins with a digit "
+        assertEquals("\"2d\": U+0032 at index 0 cannot start an identifier -- an identifier never begins with a digit "
                 + "or a sign", refuses(DASH_CONTINUES, "2d"));
     }
 
