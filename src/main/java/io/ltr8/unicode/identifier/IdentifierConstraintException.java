@@ -24,7 +24,10 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
 
     private static final long serialVersionUID = 1L;
 
-    /** The option of the parser that refused a text. */
+    /**
+     * The option of the parser that refused a text. A minor version may add a constraint; a caller
+     * that matches every constraint keeps a default arm.
+     */
     public enum Constraint {
 
         /** The text is fewer bytes of UTF-8 than {@link IdentifierParser#minLength()}. */

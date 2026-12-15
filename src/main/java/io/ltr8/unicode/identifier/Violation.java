@@ -37,7 +37,10 @@ public record Violation(Rule rule, int index, int codePoint, String message) {
         Objects.requireNonNull(message, "message");
     }
 
-    /** The reasons a check refuses. */
+    /**
+     * The reasons a check refuses. A minor version may add a reason; a caller that matches every
+     * reason keeps a default arm.
+     */
     public enum Rule {
 
         /** The text is empty, and an identifier has a Start character. */

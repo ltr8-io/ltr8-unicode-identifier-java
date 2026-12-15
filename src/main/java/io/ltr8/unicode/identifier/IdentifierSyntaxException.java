@@ -54,7 +54,8 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
      * {@link Violation.Rule#JOINER_OUT_OF_CONTEXT JOINER_OUT_OF_CONTEXT},
      * {@link Violation.Rule#MEDIAL_AFTER_MEDIAL MEDIAL_AFTER_MEDIAL},
      * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} or
-     * {@link Violation.Rule#MEDIAL_AT_END MEDIAL_AT_END}, and no other.
+     * {@link Violation.Rule#MEDIAL_AT_END MEDIAL_AT_END}, and no other. A minor version may add a
+     * reason; a caller that matches every reason keeps a default arm.
      */
     public Violation.Rule rule() {
         return rule;
