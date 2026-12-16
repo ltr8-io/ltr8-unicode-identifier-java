@@ -26,12 +26,14 @@ import java.util.stream.IntStream;
 
 /**
  * Reads a text as an identifier of one profile: puts it in the profile's {@link Normalization} form, judges what that
- * makes as {@link IdentifierProfile#violation} does, and answers it. {@code violation} judges a text as it stands and
+ * makes as {@link IdentifierProfile#violation} does, and answers it with the value function and the refusal it was built
+ * with. {@code violation} judges a text as it stands and
  * refuses one that is not in the form; a parser normalizes for the caller, who compares and keeps the value answered
- * and never the text. A parser is immutable, safe to share between threads, and keeps nothing of what it read.
+ * and never the text. A parser is immutable, safe to share between threads where its two functions are, and keeps
+ * nothing of what it read.
  *
  * <pre>
- *   IdentifierParser names = IdentifierParser.builder(Unicode.identifierProfile()
+ *   IdentifierParser&lt;String&gt; names = IdentifierParser.builder(Unicode.identifierProfile()
  *           .normalization(Normalization.NFKC_CASEFOLD).build()).build();
  *   names.parse("Total");   // "total"
  * </pre>
@@ -64,21 +66,21 @@ import java.util.stream.IntStream;
  * text as written: a mark counts one, and so do U+FF9E and U+FF9F, which NFKC makes marks; a default ignorable that is
  * no mark neither counts nor ends a run; anything else ends it.
  *
- * <p><b>The ways in agree on every text.</b> {@link #parse(CharSequence) parse} answers the value and throws an
- * {@link IdentifierSyntaxException} for a text that is no identifier of the profile, or an
+ * <p><b>The ways in agree on every text.</b> The caller decides what a parse builds, once, on the builder:
+ * {@link Builder#reading} takes the function that makes the value and the one that answers a refusal, with no exception
+ * made, and a parser built without it answers the value as it is and refuses with {@link IdentifierRefusal#throwing()}:
+ * an {@link IdentifierSyntaxException} for a text that is no identifier of the profile, an
  * {@link IdentifierConstraintException} for a length the parser declines, or an {@link IdentifierLimitException} for a
- * text too long to read. {@link #tryParse(CharSequence) tryParse}
- * answers the value or empty, and {@link #isValid(CharSequence) isValid} whether there is one.
- *
- * <p>The caller can decide what a parse builds and what a refusal answers:
- * {@link #parse(CharSequence, IdentifierValue, IdentifierRefusal)} takes the function that makes the value and the one that
- * answers a refusal, with no exception made, and {@link #reader} binds the two once. {@link #parse(CharSequence)} is that
- * form with the value as it is and {@link IdentifierRefusal#throwing()}.
+ * text too long to read. {@link #parse(CharSequence) parse} answers through the two; {@link #tryParse(CharSequence)
+ * tryParse} makes its value with the value function and answers a refusal empty, never calling the refusal; and
+ * {@link #isValid(CharSequence) isValid} calls neither, and answers whether there is a value.
  *
  * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)} of a larger one. It must not change during
  * a call.
+ *
+ * @param <T> the value a parse returns
  */
-public final class IdentifierParser {
+public final class IdentifierParser<T> {
 
     /** The greatest {@link #maxLength()} a parser can be made with, eight times the default. */
     private static final int GREATEST_MAX_LENGTH = 2_048;
@@ -90,22 +92,23 @@ public final class IdentifierParser {
 
     private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
 
-    /** Answers a refusal with null, which no value is. */
-    private static final IdentifierRefusal<String> NO_VALUE = new IdentifierRefusal<>() {
+    /** Answers a refusal with null, which {@code tryParse} answers empty, and allocates nothing. */
+    @SuppressWarnings("rawtypes")
+    private static final IdentifierRefusal NO_VALUE = new IdentifierRefusal<>() {
 
         @Override
-        public String syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
+        public Object syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
                              int valueIndex) {
             return null;
         }
 
         @Override
-        public String constraint(CharSequence text, int from, int to, Constraint constraint) {
+        public Object constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
             return null;
         }
 
         @Override
-        public String limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+        public Object limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
             return null;
         }
     };
@@ -115,39 +118,70 @@ public final class IdentifierParser {
     private final int maxLength;
     /** Whether the profile admits a lone surrogate, which only one that adds it does. */
     private final boolean surrogateAdded;
+    private final IdentifierValue<T> value;
+    private final IdentifierRefusal<T> refusal;
 
-    private IdentifierParser(Builder builder) {
+    private IdentifierParser(Builder<T> builder) {
         this.profile = builder.profile;
         this.minLength = builder.minLength;
         this.maxLength = builder.maxLength;
         this.surrogateAdded = IntStream.rangeClosed(Character.MIN_SURROGATE, Character.MAX_SURROGATE)
                 .anyMatch(profile::adds);
+        this.value = builder.value;
+        this.refusal = builder.refusal;
     }
 
-    /** A builder of a parser of {@code profile}'s identifiers, of a value of any length to 256 code points. */
-    public static Builder builder(IdentifierProfile profile) {
-        return new Builder(Objects.requireNonNull(profile, "profile"));
+    /**
+     * A builder of a parser of {@code profile}'s identifiers, of a value of any length to 256 code points, that answers
+     * the value as it is and refuses with {@link IdentifierRefusal#throwing()}.
+     */
+    public static Builder<String> builder(IdentifierProfile profile) {
+        return new Builder<>(Objects.requireNonNull(profile, "profile"), AS_IT_IS, IdentifierRefusal.throwing());
     }
 
-    /** The lengths a parser admits, each in code points. */
-    public static final class Builder {
+    /**
+     * The lengths a parser admits, each in code points, and the value function and refusal it answers with, each at its
+     * default until given; one given twice is the second.
+     *
+     * @param <T> the value a parse of the parser built returns
+     */
+    public static final class Builder<T> {
 
         private final IdentifierProfile profile;
         private int minLength = 0;
         private int maxLength = DEFAULT_MAX_LENGTH;
+        private final IdentifierValue<T> value;
+        private final IdentifierRefusal<T> refusal;
 
-        private Builder(IdentifierProfile profile) {
+        private Builder(IdentifierProfile profile, IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
             this.profile = profile;
+            this.value = value;
+            this.refusal = refusal;
+        }
+
+        /**
+         * A builder of these options whose parser makes a value with {@code value} and answers a refusal with
+         * {@code refusal}, in place of the value as it is and {@link IdentifierRefusal#throwing()}. This builder is left
+         * as it was, so that no reference to it holds a parser of another value than its type says.
+         *
+         * @throws NullPointerException if an argument is null
+         */
+        public <U> Builder<U> reading(IdentifierValue<U> value, IdentifierRefusal<U> refusal) {
+            Builder<U> reading = new Builder<>(profile, Objects.requireNonNull(value, "value"),
+                    Objects.requireNonNull(refusal, "refusal"));
+            reading.minLength = minLength;
+            reading.maxLength = maxLength;
+            return reading;
         }
 
         /** The fewest code points the value may hold, 0 or more: 0, which is every length, unless it is set. */
-        public Builder minLength(int minLength) {
+        public Builder<T> minLength(int minLength) {
             this.minLength = minLength;
             return this;
         }
 
         /** The most code points the value may hold, 1 to 2,048: 256 unless it is set. */
-        public Builder maxLength(int maxLength) {
+        public Builder<T> maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
         }
@@ -158,7 +192,7 @@ public final class IdentifierParser {
          * @throws IllegalArgumentException if {@code minLength} is below 0, {@code maxLength} below 1 or above 2,048, or
          *                                  {@code minLength} above {@code maxLength}, set or by default
          */
-        public IdentifierParser build() {
+        public IdentifierParser<T> build() {
             if (minLength < 0) {
                 throw new IllegalArgumentException("minLength " + minLength + " is below 0");
             }
@@ -168,7 +202,7 @@ public final class IdentifierParser {
             if (minLength > maxLength) {
                 throw new IllegalArgumentException("minLength " + minLength + " is above maxLength " + maxLength);
             }
-            return new IdentifierParser(this);
+            return new IdentifierParser<>(this);
         }
     }
 
@@ -187,67 +221,32 @@ public final class IdentifierParser {
     }
 
     /**
-     * The identifier {@code text} is, in the profile's form: {@code text} itself where it is a {@code String} in the form
-     * already.
+     * What the value function makes of the identifier {@code text} is, and otherwise what the refusal answers. Whatever
+     * either function returns or throws is the parse's. With the builder's defaults it is the identifier in the profile's
+     * form, {@code text} itself where it is a {@code String} in the form already, and a refusal throws.
      *
-     * @throws IdentifierSyntaxException     if it is no identifier of the profile
-     * @throws IdentifierConstraintException if the parser declines its value's length
-     * @throws IdentifierLimitException      if it is longer than a parser reads
+     * @throws IdentifierSyntaxException     with the default refusal, if it is no identifier of the profile
+     * @throws IdentifierConstraintException with the default refusal, if the parser declines its value's length
+     * @throws IdentifierLimitException      with the default refusal, if it is longer than a parser reads
+     * @throws NullPointerException          if {@code text} is null
      */
-    public String parse(CharSequence text) {
-        return parse(text, 0, text.length());
+    public T parse(CharSequence text) {
+        return read(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
     }
 
     /**
-     * The identifier {@code text[from, to)} is, as {@link #parse(CharSequence)} reads the text the range holds: nothing
-     * outside it is read.
-     *
-     * @throws IdentifierSyntaxException     if it is no identifier of the profile
-     * @throws IdentifierConstraintException if the parser declines its value's length
-     * @throws IdentifierLimitException      if it is longer than a parser reads
-     * @throws IndexOutOfBoundsException     if {@code [from, to)} is not a range of {@code text}
-     */
-    public String parse(CharSequence text, int from, int to) {
-        return read(text, from, to, AS_IT_IS, IdentifierRefusal.throwing());
-    }
-
-    /**
-     * What {@code value} makes of the identifier {@code text} is, and otherwise what {@code refusal} answers:
-     * {@link #parse(CharSequence)} with the caller deciding what is built, and wording its own diagnostics with no exception
-     * made. Whatever either function returns or throws is the parse's.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> T parse(CharSequence text, IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
-        return parse(text, 0, Objects.requireNonNull(text, "text").length(), value, refusal);
-    }
-
-    /**
-     * {@link #parse(CharSequence, IdentifierValue, IdentifierRefusal)} of the text that {@code text[from, to)} holds.
+     * {@link #parse(CharSequence)} of the text {@code text[from, to)} holds: nothing outside it is read.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
-     * @throws NullPointerException      if an argument is null
+     * @throws NullPointerException      if {@code text} is null
      */
-    public <T> T parse(CharSequence text, int from, int to, IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
-        Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(value, "value");
-        Objects.requireNonNull(refusal, "refusal");
+    public T parse(CharSequence text, int from, int to) {
         return read(text, from, to, value, refusal);
     }
 
-    /**
-     * This parser with {@code value} and {@code refusal} bound to it, for a caller that reads many texts with the same two
-     * functions.
-     *
-     * @throws NullPointerException if an argument is null
-     */
-    public <T> IdentifierReader<T> reader(IdentifierValue<T> value, IdentifierRefusal<T> refusal) {
-        return new IdentifierReader<>(this, value, refusal);
-    }
-
     /** The one read behind every way in but {@code isValid}, which makes no value. */
-    <T> T read(CharSequence text, int from, int to, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
-        Objects.checkFromToIndex(from, to, text.length());
+    private <R> R read(CharSequence text, int from, int to, IdentifierValue<R> made, IdentifierRefusal<R> refusal) {
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT)) {
             return refusal.limit(text, from, to, Limit.INPUT_LENGTH, TEXT_LIMIT, pastTheLimit(text, from, to));
         }
@@ -288,14 +287,14 @@ public final class IdentifierParser {
      * What {@code read} answers for a range that the form changed to {@code value}, or whose value {@code broken} or
      * {@code found} refuses. It is apart from the read of an ordinary name, which is faster without it.
      */
-    private static <T> T judged(CharSequence text, int from, int to, String given, String value, Constraint broken,
-                                Misplaced found, Normalization form, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
+    private <R> R judged(CharSequence text, int from, int to, String given, String value, Constraint broken,
+                         Misplaced found, Normalization form, IdentifierValue<R> made, IdentifierRefusal<R> refusal) {
         int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
             return loneSurrogate(text, from, to, lone, refusal);
         }
         if (broken != null) {
-            return refusal.constraint(text, from, to, broken);
+            return refusal.constraint(text, from, to, broken, broken == Constraint.MIN_LENGTH ? minLength : maxLength);
         }
         if (found == null) {
             return made.of(text, from, to, value);
@@ -308,31 +307,41 @@ public final class IdentifierParser {
         return refusal.syntax(text, from, to, found.rule(), index, Optional.of(value), found.index());
     }
 
-    private static <T> T loneSurrogate(CharSequence text, int from, int to, int lone, IdentifierRefusal<T> refusal) {
+    private static <R> R loneSurrogate(CharSequence text, int from, int to, int lone, IdentifierRefusal<R> refusal) {
         return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
                 : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
     }
 
-    /** The identifier {@code text} is, as {@link #parse(CharSequence)} answers it, or empty where it is refused. */
-    public Optional<String> tryParse(CharSequence text) {
-        return tryParse(text, 0, text.length());
+    /**
+     * What the value function makes of the identifier {@code text} is, or empty where it is refused. The parser's refusal
+     * is never called: a refusal is answered empty. A value function that returns null is answered empty too.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public Optional<T> tryParse(CharSequence text) {
+        return tryParse(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
     /**
-     * The identifier {@code text[from, to)} is, or empty where it is refused.
+     * {@link #tryParse(CharSequence)} of the text {@code text[from, to)} holds.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     * @throws NullPointerException      if {@code text} is null
      */
-    public Optional<String> tryParse(CharSequence text, int from, int to) {
-        return Optional.ofNullable(read(text, from, to, AS_IT_IS, NO_VALUE));
+    @SuppressWarnings("unchecked")
+    public Optional<T> tryParse(CharSequence text, int from, int to) {
+        return Optional.ofNullable(read(text, from, to, value, (IdentifierRefusal<T>) NO_VALUE));
     }
 
     /**
-     * Whether {@code text} reads. That one does is not that it is an identifier as it stands: a parser of a profile in
-     * NFC reads {@code e} and U+0301, which {@link IdentifierProfile#violation} refuses.
+     * Whether {@code text} reads; neither the value function nor the refusal is called. That one does is not that it is
+     * an identifier as it stands: a parser of a profile in NFC reads {@code e} and U+0301, which
+     * {@link IdentifierProfile#violation} refuses.
+     *
+     * @throws NullPointerException if {@code text} is null
      */
     public boolean isValid(CharSequence text) {
-        return isValid(text, 0, text.length());
+        return isValid(text, 0, Objects.requireNonNull(text, "text").length());
     }
 
     /**
@@ -342,7 +351,7 @@ public final class IdentifierParser {
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
     public boolean isValid(CharSequence text, int from, int to) {
-        Objects.checkFromToIndex(from, to, text.length());
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
         if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT) || MarksInARow.longRun(text, from, to) >= 0) {
             return false;
         }

@@ -21,9 +21,7 @@ package io.ltr8.unicode.identifier;
  * Its caller stores the text another way, or reads it with another reader; no option of the parser admits it. It says
  * nothing else of what the text holds, which was put in no form and judged by no profile.
  */
-public final class IdentifierLimitException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class IdentifierLimitException extends IdentifierParserException {
 
     /**
      * The limit a text passed. A minor version may add a limit; a caller that matches every limit keeps a default arm.

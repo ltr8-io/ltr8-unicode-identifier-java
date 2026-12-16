@@ -129,7 +129,7 @@ class HubVectorsTest {
 
     private static List<String> judge(Case c) {
         boolean refusesOptions = c.refused() != null && c.refused().options();
-        IdentifierParser parser;
+        IdentifierParser<String> parser;
         try {
             parser = parser(c);
         } catch (IllegalArgumentException e) {
@@ -152,17 +152,13 @@ class HubVectorsTest {
             String of = builder ? "(StringBuilder" : "(String";
             CharSequence whole = builder ? new StringBuilder(text) : text;
             CharSequence around = builder ? new StringBuilder(larger) : larger;
-            Functions functions = new Functions(text, 0, text.length(), form, differences);
-            Functions ranged = new Functions(text, from, to, form, differences);
+            Functions functions = new Functions(text, 0, text.length(), parser, differences);
+            Functions ranged = new Functions(text, from, to, parser, differences);
 
-            Given given = parser.parse(whole, functions, functions);
-            answers("parse" + of + ", value, refusal)", expected, given.answer, differences);
-            Given givenRanged = parser.parse(around, from, to, ranged, ranged);
-            answers("parse" + of + ", from, to, value, refusal)", expected, givenRanged.answer, differences);
-            answers("reader.read" + of + ")", expected, parser.reader(functions, functions).read(whole).answer,
-                    differences);
-            answers("reader.read" + of + ", from, to)", expected,
-                    parser.reader(ranged, ranged).read(around, from, to).answer, differences);
+            Given given = Parsers.reading(parser, functions, functions).parse(whole);
+            answers("parse" + of + "), reading", expected, given.answer, differences);
+            Given givenRanged = Parsers.reading(parser, ranged, ranged).parse(around, from, to);
+            answers("parse" + of + ", from, to), reading", expected, givenRanged.answer, differences);
             // The exception carries the rule and the index the functions were given.
             same("parse" + of + ")", given.thrown(), caught(text, 0, () -> parser.parse(whole)), differences);
             same("parse" + of + ", from, to)", givenRanged.thrown(),
@@ -178,7 +174,7 @@ class HubVectorsTest {
     }
 
     /** The parser of a case's options, or the refusal of them, which is the profile's or the parser's own. */
-    private static IdentifierParser parser(Case c) {
+    private static IdentifierParser<String> parser(Case c) {
         IdentifierProfile.Builder profile = Unicode.identifierProfile();
         Integer minLength = null;
         Integer maxLength = null;
@@ -197,7 +193,7 @@ class HubVectorsTest {
                 default -> throw new IllegalStateException("the option " + option.getKey() + " is not read");
             }
         }
-        IdentifierParser.Builder parser = IdentifierParser.builder(profile.build());
+        IdentifierParser.Builder<String> parser = IdentifierParser.builder(profile.build());
         if (minLength != null) {
             parser.minLength(minLength);
         }
@@ -240,9 +236,10 @@ class HubVectorsTest {
 
     /**
      * The caller's functions, which are given the range the read was given, and throw nothing. Where the form changed the
-     * text, the value is the form's and the index into the text comes back to the character the value refuses.
+     * text, the value is the form's and the index into the text comes back to the character the value refuses; a length
+     * is held to the parser's figure.
      */
-    private record Functions(String text, int from, int to, Normalization form, List<String> differences)
+    private record Functions(String text, int from, int to, IdentifierParser<String> parser, List<String> differences)
             implements IdentifierValue<Given>, IdentifierRefusal<Given> {
 
         @Override
@@ -258,6 +255,7 @@ class HubVectorsTest {
             if (value.isEmpty() != (valueIndex == -1)) {
                 differences.add("given the value " + value + " and the index " + valueIndex + " into it");
             }
+            Normalization form = parser.profile().normalization();
             if (value.isPresent()) {
                 if (!value.get().equals(form.apply(text))) {
                     differences.add("given the value " + value.get() + ", not the form's");
@@ -271,8 +269,11 @@ class HubVectorsTest {
         }
 
         @Override
-        public Given constraint(CharSequence sequence, int start, int end, Constraint constraint) {
+        public Given constraint(CharSequence sequence, int start, int end, Constraint constraint, int bound) {
             range(start, end);
+            if (bound != (constraint == Constraint.MIN_LENGTH ? parser.minLength() : parser.maxLength())) {
+                differences.add("given the bound " + bound + " for " + constraint);
+            }
             return new Given(Answer.refused(constraint), null);
         }
 

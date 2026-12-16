@@ -231,9 +231,11 @@ part; the upload is `curl`.
   factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`),
   `UnicodeVersion.of`, the version's own parser, and `IdentifierParser.builder`, which takes a profile and needs no
   version. An exception's constructor is the package's, and a caller who wants one thrown passes
-  `IdentifierRefusal.throwing()`.
+  `IdentifierRefusal.throwing()`. The parser's three kinds are all that the sealed `IdentifierParserException` permits
+  (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a kind added is a change a caller sees.
+  No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is kept.
 - An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
-  (`HubVectorsTest`). The other methods do not normalize or limit a text.
+  (`HubVectorsTest`). The other methods do not normalize a text or bound its length.
   It judges the text's length first, against the limit of 8,192 code points that no option moves, before it
   normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
   `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only
@@ -264,11 +266,13 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
-- The parser's functions are the family's other Java parsers': `parse(text, from, to, value, refusal)`,
-  `reader(value, refusal)`, and names and an order of parameters that are theirs. A value function is called for a text
-  that reads and no other, and what a function returns or throws is the parse's
-  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Neither it nor a
-  reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
+- The parser's functions are the family's other Java parsers': bound on the builder by
+  `reading(value, refusal)`, which answers a new `Builder<U>` and leaves the one asked as it was
+  (`readingLeavesTheBuilderAsItWas`), with names and an order of parameters that are theirs. A value function is called
+  by `parse` and `tryParse` for a text that reads and no other; `tryParse` never calls the refusal, and `isValid` neither
+  function; and what a function returns or throws is the parse's
+  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Functions add
+  nothing to what a parse allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
   a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses is worded once,
   by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal take; `detail`
   has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused start is given

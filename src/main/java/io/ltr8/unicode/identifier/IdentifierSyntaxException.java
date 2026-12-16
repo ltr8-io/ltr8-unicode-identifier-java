@@ -22,9 +22,7 @@ package io.ltr8.unicode.identifier;
  * text, and is safe to log: a caller that shows the text, or what the profile's form made of it, passes a refusal of its
  * own, which is given both.
  */
-public final class IdentifierSyntaxException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class IdentifierSyntaxException extends IdentifierParserException {
 
     private final Violation.Rule rule;
     private final int index;
