@@ -10,7 +10,9 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   the parser, which no release has carried yet, whatever its form, `NONE` and `ASCII_CASEFOLD` included:
   - Added: `IdentifierLimitException.Limit.MARKS_IN_A_ROW`, with `bound()` 30, UAX #15's Stream-Safe figure, and
     `index()` where the run's first mark starts in the text passed. It is answered through `IdentifierRefusal.limit`,
-    which has no new method. A `switch` over every `Limit` that has no default arm no longer compiles.
+    which has no new method. A caller's `switch` over `Limit` with no default arm: a switch expression no longer
+    compiles, and one compiled before this change throws `MatchException` when it meets `MARKS_IN_A_ROW`; a switch
+    statement compiles and skips `MARKS_IN_A_ROW` without a word.
   - Changed: a text with such a run is refused that a parser read, or refused under its profile: a letter and 31
     U+0301 in NFC, say, which reads as one character and 30 marks. Nothing released in 1.0.x changes:
     `Normalization`, `violation` and every other method answer a long run as before.
