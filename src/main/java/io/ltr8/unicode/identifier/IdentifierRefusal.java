@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -25,8 +26,8 @@ import java.util.Optional;
  * caller's, so that a caller with diagnostics of its own words them with no exception made or caught. Each method is
  * given the sequence and the range the read was given, answers the read's result, and may throw an exception of its own.
  *
- * <p>{@link #syntax} and {@link #constraint} are both required, since every parser has a limit on a text's length,
- * whatever its options: {@link #of} makes a refusal of one function for each.
+ * <p>Each method is required, since every parser has a bound on a text's length and a limit on what it reads, whatever
+ * its options: {@link #of} makes a refusal of one function for each.
  *
  * @param <T> the value the read returns
  */
@@ -48,11 +49,21 @@ public interface IdentifierRefusal<T> {
     T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value, int valueIndex);
 
     /**
-     * Answers {@code text[from, to)}, whose length the parser declines.
+     * Answers {@code text[from, to)}, whose value, the text in the profile's form, has a length the parser declines.
      *
      * @return the read's result
      */
     T constraint(CharSequence text, int from, int to, Constraint constraint);
+
+    /**
+     * Answers {@code text[from, to)}, which passes {@code limit}, a limit of this library's that no option moves. Nothing
+     * else of the text was judged.
+     *
+     * @param bound the figure passed, as {@link IdentifierLimitException#bound()} says it
+     * @param index where, as {@link IdentifierLimitException#index()} says it: into {@code text}, not into the range
+     * @return the read's result
+     */
+    T limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
 
     /** {@link IdentifierRefusal#syntax} as a function of its own, for {@link #of}. */
     @FunctionalInterface
@@ -71,15 +82,25 @@ public interface IdentifierRefusal<T> {
         T constraint(CharSequence text, int from, int to, Constraint constraint);
     }
 
+    /** {@link IdentifierRefusal#limit} as a function of its own, for {@link #of}. */
+    @FunctionalInterface
+    interface LimitFunction<T> {
+
+        /** As {@link IdentifierRefusal#limit}. */
+        T limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
+    }
+
     /**
-     * The refusal that answers a text that is no identifier with {@code syntax}, and one whose length the parser declines
-     * with {@code constraint}.
+     * The refusal that answers a text that is no identifier with {@code syntax}, one whose value has a length the parser
+     * declines with {@code constraint}, and one past a limit with {@code limit}.
      *
      * @throws NullPointerException if an argument is null
      */
-    static <T> IdentifierRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint) {
+    static <T> IdentifierRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint,
+                                       LimitFunction<T> limit) {
         Objects.requireNonNull(syntax, "syntax");
         Objects.requireNonNull(constraint, "constraint");
+        Objects.requireNonNull(limit, "limit");
         return new IdentifierRefusal<>() {
 
             @Override
@@ -92,12 +113,18 @@ public interface IdentifierRefusal<T> {
             public T constraint(CharSequence text, int from, int to, Constraint broken) {
                 return constraint.constraint(text, from, to, broken);
             }
+
+            @Override
+            public T limit(CharSequence text, int from, int to, Limit passed, int bound, int index) {
+                return limit.limit(text, from, to, passed, bound, index);
+            }
         };
     }
 
     /**
-     * The refusal that throws, as {@link IdentifierParser#parse(CharSequence)} does: an {@link IdentifierSyntaxException}
-     * or an {@link IdentifierConstraintException}. It returns nothing, so it serves a read of any type.
+     * The refusal that throws, as {@link IdentifierParser#parse(CharSequence)} does: an {@link IdentifierSyntaxException},
+     * an {@link IdentifierConstraintException} or an {@link IdentifierLimitException}. It returns nothing, so it serves a
+     * read of any type.
      */
     @SuppressWarnings("unchecked")
     static <T> IdentifierRefusal<T> throwing() {

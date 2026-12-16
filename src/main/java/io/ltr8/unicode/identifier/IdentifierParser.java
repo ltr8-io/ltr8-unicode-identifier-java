@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.IdentifierProfile.Misplaced;
 import io.ltr8.unicode.units.Utf16;
 
@@ -35,25 +36,31 @@ import java.util.stream.IntStream;
  *   names.parse("Total");   // "total"
  * </pre>
  *
- * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against
- * {@link #minLength()}, then against {@link #maxLength()}, before anything else is asked of it; then a lone surrogate, at
- * the first; then the value its form makes. A text with a lone surrogate is not well formed, and is refused whatever the
+ * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against the 8,192
+ * code points a parser reads, before anything else is asked of it; then a lone surrogate, at the first; then the length of
+ * the value its form makes, against {@link #minLength()} and then {@link #maxLength()}; then the value as
+ * {@code violation} judges it. A text with a lone surrogate is not well formed, has no value, and is refused whatever the
  * profile and its form would make of it: where {@link Normalization#NFKC_CASEFOLD} removes a character from between two
  * halves, they would become a pair that the text does not hold. It is refused in the text as it is given, as
  * {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER} where it comes first and
  * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} after that. A well-formed text's value is in the
  * form, so nothing is refused as {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}.
  *
- * <p><b>A length is the text's as it is given, in code points</b>, which every port of this library counts alike. A
- * lone surrogate counts one, and so does the half of a pair that a range cuts. No parser reads more than 2,048 code
- * points: normalizing a text can take time that grows with the square of its length. A limit of n code points is
- * judged from the text's length in UTF-16 units wherever that settles it, and otherwise from at most 2n of them. The
- * value has no limit of its own, and may be longer than its text: up to 18 times as many code points, in
- * {@link Normalization#NFKC}, {@link Normalization#NFKD} and {@link Normalization#NFKC_CASEFOLD}.
+ * <p><b>{@code minLength} and {@code maxLength} are the value's, in code points</b>, which every port of this library
+ * counts alike: the identifier that is kept and compared, and not the text as it was written. A lone surrogate counts
+ * one, and so does the half of a pair that a range cuts. The value may be longer or shorter than its text: up to 18 times
+ * as many code points in {@link Normalization#NFKC}, {@link Normalization#NFKD} and
+ * {@link Normalization#NFKC_CASEFOLD}, and none of a run of characters {@code NFKC_CASEFOLD} removes.
+ *
+ * <p><b>No parser puts more than 8,192 code points of a text in a form</b>, whatever its options: a form can take time that
+ * grows with the square of a text's length. A longer text is refused as {@link Limit#INPUT_LENGTH}, a limit no option
+ * moves, at the 8,193rd code point. It is put in no form, and read no further than that code point: the limit is judged
+ * from the text's length in UTF-16 units wherever that settles it, and otherwise from at most 16,384 of them.
  *
  * <p><b>The ways in agree on every text.</b> {@link #parse(CharSequence) parse} answers the value and throws an
  * {@link IdentifierSyntaxException} for a text that is no identifier of the profile, or an
- * {@link IdentifierConstraintException} for a length the parser declines. {@link #tryParse(CharSequence) tryParse}
+ * {@link IdentifierConstraintException} for a length the parser declines, or an {@link IdentifierLimitException} for a
+ * text too long to read. {@link #tryParse(CharSequence) tryParse}
  * answers the value or empty, and {@link #isValid(CharSequence) isValid} whether there is one.
  *
  * <p>The caller can decide what a parse builds and what a refusal answers:
@@ -62,12 +69,15 @@ import java.util.stream.IntStream;
  * form with the value as it is and {@link IdentifierRefusal#throwing()}.
  *
  * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)} of a larger one. It must not change during
- * a call. A text that is refused for its length is read no further than twice {@link #maxLength()} UTF-16 units.
+ * a call.
  */
 public final class IdentifierParser {
 
-    /** The greatest {@link #maxLength()} a parser can be made with. */
-    private static final int MAX_LENGTH_LIMIT = 2_048;
+    /** The greatest {@link #maxLength()} a parser can be made with, eight times the default. */
+    private static final int GREATEST_MAX_LENGTH = 2_048;
+
+    /** The most code points of a text a parser puts in a form, whatever its options: {@link Limit#INPUT_LENGTH}. */
+    static final int TEXT_LIMIT = 8_192;
 
     private static final int DEFAULT_MAX_LENGTH = 256;
 
@@ -86,6 +96,11 @@ public final class IdentifierParser {
         public String constraint(CharSequence text, int from, int to, Constraint constraint) {
             return null;
         }
+
+        @Override
+        public String limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            return null;
+        }
     };
 
     private final IdentifierProfile profile;
@@ -102,7 +117,7 @@ public final class IdentifierParser {
                 .anyMatch(profile::adds);
     }
 
-    /** A builder of a parser of {@code profile}'s identifiers, of a text of any length to 256 code points. */
+    /** A builder of a parser of {@code profile}'s identifiers, of a value of any length to 256 code points. */
     public static Builder builder(IdentifierProfile profile) {
         return new Builder(Objects.requireNonNull(profile, "profile"));
     }
@@ -118,13 +133,13 @@ public final class IdentifierParser {
             this.profile = profile;
         }
 
-        /** The fewest code points a text may hold, 0 or more: 0, which is every length, unless it is set. */
+        /** The fewest code points the value may hold, 0 or more: 0, which is every length, unless it is set. */
         public Builder minLength(int minLength) {
             this.minLength = minLength;
             return this;
         }
 
-        /** The most code points a text may hold, 1 to 2,048: 256 unless it is set. */
+        /** The most code points the value may hold, 1 to 2,048: 256 unless it is set. */
         public Builder maxLength(int maxLength) {
             this.maxLength = maxLength;
             return this;
@@ -140,8 +155,8 @@ public final class IdentifierParser {
             if (minLength < 0) {
                 throw new IllegalArgumentException("minLength " + minLength + " is below 0");
             }
-            if (maxLength < 1 || maxLength > MAX_LENGTH_LIMIT) {
-                throw new IllegalArgumentException("maxLength " + maxLength + " is not 1 to " + MAX_LENGTH_LIMIT);
+            if (maxLength < 1 || maxLength > GREATEST_MAX_LENGTH) {
+                throw new IllegalArgumentException("maxLength " + maxLength + " is not 1 to " + GREATEST_MAX_LENGTH);
             }
             if (minLength > maxLength) {
                 throw new IllegalArgumentException("minLength " + minLength + " is above maxLength " + maxLength);
@@ -154,12 +169,12 @@ public final class IdentifierParser {
         return profile;
     }
 
-    /** The fewest code points a text may hold. */
+    /** The fewest code points the value may hold. */
     public int minLength() {
         return minLength;
     }
 
-    /** The most code points a text may hold. */
+    /** The most code points the value may hold. */
     public int maxLength() {
         return maxLength;
     }
@@ -169,7 +184,8 @@ public final class IdentifierParser {
      * already.
      *
      * @throws IdentifierSyntaxException     if it is no identifier of the profile
-     * @throws IdentifierConstraintException if the parser declines its length
+     * @throws IdentifierConstraintException if the parser declines its value's length
+     * @throws IdentifierLimitException      if it is longer than a parser reads
      */
     public String parse(CharSequence text) {
         return parse(text, 0, text.length());
@@ -180,7 +196,8 @@ public final class IdentifierParser {
      * outside it is read.
      *
      * @throws IdentifierSyntaxException     if it is no identifier of the profile
-     * @throws IdentifierConstraintException if the parser declines its length
+     * @throws IdentifierConstraintException if the parser declines its value's length
+     * @throws IdentifierLimitException      if it is longer than a parser reads
      * @throws IndexOutOfBoundsException     if {@code [from, to)} is not a range of {@code text}
      */
     public String parse(CharSequence text, int from, int to) {
@@ -224,33 +241,49 @@ public final class IdentifierParser {
     /** The one read behind every way in but {@code isValid}, which makes no value. */
     <T> T read(CharSequence text, int from, int to, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
         Objects.checkFromToIndex(from, to, text.length());
-        if (TextRange.isShorterThan(text, from, to, minLength)) {
-            return refusal.constraint(text, from, to, Constraint.MIN_LENGTH);
-        }
-        if (TextRange.isLongerThan(text, from, to, maxLength)) {
-            return refusal.constraint(text, from, to, Constraint.MAX_LENGTH);
+        if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT)) {
+            return refusal.limit(text, from, to, Limit.INPUT_LENGTH, TEXT_LIMIT, pastTheLimit(text, from, to));
         }
         String given = TextRange.string(text, from, to);
         String value = profile.normalization().apply(given);
-        Misplaced found = profile.misplaced(value, 0, value.length());
-        // A lone surrogate is refused before anything else of the text, and is looked for only where there can be one: the
-        // profile refuses it in a text that the form did not change.
-        if (value == given && found == null && !surrogateAdded) {
+        Constraint broken = broken(value);
+        Misplaced found = broken == null ? profile.misplaced(value, 0, value.length()) : null;
+        // A lone surrogate is refused before the value is judged, its length included, and is looked for only where there
+        // can be one: the profile refuses it in a text that the form did not change.
+        if (value == given && broken == null && found == null && !surrogateAdded) {
             return made.of(text, from, to, value);
         }
-        return judged(text, from, to, given, value, found, profile.normalization(), made, refusal);
+        return judged(text, from, to, given, value, broken, found, profile.normalization(), made, refusal);
+    }
+
+    /** The bound the value's length breaks, or null. */
+    private Constraint broken(String value) {
+        return TextRange.isShorterThan(value, 0, value.length(), minLength) ? Constraint.MIN_LENGTH
+                : TextRange.isLongerThan(value, 0, value.length(), maxLength) ? Constraint.MAX_LENGTH : null;
+    }
+
+    /** Where the code point past the first {@link #TEXT_LIMIT} of {@code text[from, to)} starts. */
+    private static int pastTheLimit(CharSequence text, int from, int to) {
+        int i = from;
+        for (int n = 0; n < TEXT_LIMIT; n++) {
+            i += Character.charCount(TextRange.codePointAt(text, i, to));
+        }
+        return i;
     }
 
     /**
-     * What {@code read} answers for a range that the form changed to {@code value}, or that {@code found} refuses. It is
-     * apart from the read of an ordinary name, which is faster without it.
+     * What {@code read} answers for a range that the form changed to {@code value}, or whose value {@code broken} or
+     * {@code found} refuses. It is apart from the read of an ordinary name, which is faster without it.
      */
-    private static <T> T judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
-                                Normalization form, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
+    private static <T> T judged(CharSequence text, int from, int to, String given, String value, Constraint broken,
+                                Misplaced found, Normalization form, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
         int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
             return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
                     : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
+        }
+        if (broken != null) {
+            return refusal.constraint(text, from, to, broken);
         }
         if (found == null) {
             return made.of(text, from, to, value);
@@ -293,17 +326,19 @@ public final class IdentifierParser {
      */
     public boolean isValid(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
-        if (TextRange.isShorterThan(text, from, to, minLength) || TextRange.isLongerThan(text, from, to, maxLength)) {
+        if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT)) {
             return false;
         }
         if (profile.normalization().isNormalized(text, from, to)) {
-            return profile.misplaced(text, from, to) == null
+            return !TextRange.isShorterThan(text, from, to, minLength) && !TextRange.isLongerThan(text, from, to, maxLength)
+                    && profile.misplaced(text, from, to) == null
                     && !(surrogateAdded && Utf16.loneSurrogateIndex(text, from, to) >= 0);
         }
         if (Utf16.loneSurrogateIndex(text, from, to) >= 0) {
             return false;
         }
         String value = profile.normalization().apply(TextRange.string(text, from, to));
-        return profile.misplaced(value, 0, value.length()) == null;
+        return broken(value) == null && profile.misplaced(value, 0, value.length()) == null;
     }
+
 }

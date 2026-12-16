@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.IdentifierProfile.Base;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import io.ltr8.vectors.HubSuite;
@@ -53,15 +54,16 @@ class HubVectorsTest {
     private static final Map<String, Format> FORMATS = Map.of("identifier", new Format(
             Set.of("start_base", "continue_base", "start_add", "continue_add", "medial", "exclude", "normalization",
                     "min_length", "max_length"),
-            Stream.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT, Rule.MEDIAL_AFTER_MEDIAL,
-                    Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END).collect(Collectors.toMap(Rule::name, r -> true)),
+            Stream.concat(Stream.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT,
+                    Rule.MEDIAL_AFTER_MEDIAL, Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END).map(Rule::name),
+                    Stream.of(Limit.values()).map(Limit::name)).collect(Collectors.toMap(name -> name, name -> true)),
             LENGTHS, LENGTHS, false).carryingValues());
 
     /** The capability this port lacks, as the hub's {@code docs/differences.md} declares it: it reads characters. */
     private static final Set<String> LACKS = Set.of("octets");
 
     /** What the suite at the pin comes to. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(1553, Map.of("octets", 257));
+    private static final Counts COUNTS = new Counts(1593, Map.of("octets", 266));
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
@@ -88,13 +90,21 @@ class HubVectorsTest {
             return new Answer(null, rule.name(), at, value.orElse(null), null);
         }
 
-        /** What the exception carries of this answer: the rule, and not the value or the index into it. */
+        /**
+         * What the exception carries of this answer: a syntax error's rule, and not the value or the index into it; or the
+         * whole of any other.
+         */
         Answer thrown() {
-            return reason == null ? this : new Answer(null, reason, null, null, null);
+            return reason == null || isLimit(reason) ? this : new Answer(null, reason, null, null, null);
         }
 
         static Answer refused(Constraint constraint) {
             return new Answer(null, null, null, null, constraint.name().toLowerCase(Locale.ROOT));
+        }
+
+        /** A limit is stated as a reason is, by its name and its index in code points from the start of the text. */
+        static Answer refused(String text, int from, Limit limit, int index) {
+            return new Answer(null, limit.name(), Case.codePoints(text, index - from), null, null);
         }
 
         @Override
@@ -223,6 +233,8 @@ class HubVectorsTest {
                     Case.codePoints(text, e.index() - from));
         } catch (IdentifierConstraintException e) {
             return new Given(Answer.refused(e.constraint()), null);
+        } catch (IdentifierLimitException e) {
+            return new Given(Answer.refused(text, from, e.limit(), e.index()), null);
         }
     }
 
@@ -264,6 +276,15 @@ class HubVectorsTest {
             return new Given(Answer.refused(constraint), null);
         }
 
+        @Override
+        public Given limit(CharSequence sequence, int start, int end, Limit limit, int bound, int index) {
+            range(start, end);
+            if (bound != IdentifierParser.TEXT_LIMIT) {
+                differences.add("given the bound " + bound);
+            }
+            return new Given(Answer.refused(text, from, limit, index), null);
+        }
+
         private void range(int start, int end) {
             if (start != from || end != to) {
                 throw new IllegalStateException("a function was given [" + start + ", " + end + ") of [" + from + ", " + to
@@ -284,6 +305,10 @@ class HubVectorsTest {
         }
     }
 
+    private static boolean isLimit(String reason) {
+        return Stream.of(Limit.values()).anyMatch(limit -> limit.name().equals(reason));
+    }
+
     /** {@code c} with each other answer near its own: every one is wrong, since a case has one answer. */
     private static Stream<Case> altered(Case c) {
         Refusal refused = c.refused();
@@ -301,6 +326,11 @@ class HubVectorsTest {
             String other = refused.constraint().equals("min_length") ? "max_length" : "min_length";
             return Stream.of(refusing(c, new Refusal(null, null, null, other, false)), accepting(c, c.input()),
                     refusing(c, new Refusal(Rule.EMPTY.name(), 0, null, null, false)));
+        }
+        if (isLimit(refused.reason())) {
+            return Stream.of(refusing(c, new Refusal(refused.reason(), refused.index() + 1, null, null, false)),
+                    refusing(c, new Refusal(Rule.NOT_IDENTIFIER_CHARACTER.name(), refused.index(), null, null, false)),
+                    refusing(c, new Refusal(null, null, null, "max_length", false)), accepting(c, c.input()));
         }
         Rule rule = Rule.valueOf(refused.reason());
         Rule other = rule == Rule.NOT_IDENTIFIER_CHARACTER ? Rule.MEDIAL_AT_END : Rule.NOT_IDENTIFIER_CHARACTER;

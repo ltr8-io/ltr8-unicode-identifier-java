@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 
 import java.util.Optional;
 
@@ -39,5 +40,10 @@ final class ThrowingRefusal implements IdentifierRefusal<Object> {
     @Override
     public Object constraint(CharSequence text, int from, int to, Constraint constraint) {
         throw new IdentifierConstraintException(constraint);
+    }
+
+    @Override
+    public Object limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+        throw new IdentifierLimitException(limit, bound, index);
     }
 }

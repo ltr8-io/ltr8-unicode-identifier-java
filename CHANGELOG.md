@@ -4,6 +4,21 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 
 ## Unreleased
 
+- **A length is the value's, and a text has a limit of 8,192 code points**
+  ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
+  [#62](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/62)). In the parser, which no release has carried yet:
+  - Changed: `IdentifierParser`'s `minLength` and `maxLength` count the value, the text in the profile's form, which is
+    what a caller keeps and compares, and no longer the text as it was written; `e` and U+0301 are one code point under
+    a profile in NFC. A caller that bounded the text it was sent bounds it before the parse, and one that bounded the
+    value after it bounds it with the parser alone.
+  - Added: a limit no option moves. A text of more than 8,192 code points is refused before it is put in any form, as
+    `IdentifierLimitException`, with `limit()` (`IdentifierLimitException.Limit.INPUT_LENGTH`), `bound()` (8,192) and
+    `index()`, where the 8,193rd code point starts. No parser read a text of more than 2,048 code points before.
+  - Changed: `IdentifierRefusal` has a third method, `limit(text, from, to, limit, bound, index)`, with no default, and
+    `IdentifierRefusal.of` takes a third function, an `IdentifierRefusal.LimitFunction`. Compile again, and give
+    `of(syntax, constraint, limit)`; a class that implements `IdentifierRefusal` implements `limit`.
+  - Changed: a text is judged in the order the limit, a lone surrogate, `minLength`, `maxLength`, the profile. A lone
+    surrogate is refused before a length, since a text that holds one has no value.
 - **A refusal holds nothing of the text, and is safe to log** (ltr8-io/ltr8-io-standards#64,
   [#58](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/58)). The message of a `Violation` and of
   `UnicodeVersion.of` states the rule and the index, and holds no character of the text, quoted or named as `U+XXXX`;
@@ -27,8 +42,8 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
     passes a refusal of its own, which is given it.
   - Changed: `IdentifierRefusal.constraint` has no default, and the interface is no `@FunctionalInterface`: a lambda
     threw for the parser's default `maxLength`, which the caller never set. Compile again, and where a lambda was a
-    refusal, use `IdentifierRefusal.of(syntax, constraint)`, which takes an `IdentifierRefusal.SyntaxFunction` and an
-    `IdentifierRefusal.ConstraintFunction`.
+    refusal, use `IdentifierRefusal.of(syntax, constraint, limit)`, which takes an `IdentifierRefusal.SyntaxFunction`,
+    an `IdentifierRefusal.ConstraintFunction` and an `IdentifierRefusal.LimitFunction`.
 - **Compile again.** Each method that judges or converts a text takes a `CharSequence` in place of a `String`, so code
   compiled against 1.0.x fails with a `NoSuchMethodError` until it is compiled again. Source that passes a `String`
   compiles unchanged and gets the same answers, but for two forms
@@ -43,12 +58,12 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   `admits` and `restrictionLevel` with a profile. A `Violation`'s index is into the larger text
   ([#29](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/29)).
 - Added: `IdentifierParser`, a parser of one profile's identifiers. It puts a text in the profile's form, judges what that
-  makes, and answers it: `parse`, `tryParse` and `isValid`, each of a whole text or a range. It reads a text of at most
-  256 code points, or as many as it is made with, to 2,048, a lone surrogate counting one
-  ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)). It refuses with an `IdentifierSyntaxException` or an
-  `IdentifierConstraintException`. A caller's own functions make the value, an `IdentifierValue`, and answer the refusal
-  with no exception, an `IdentifierRefusal`, and an `IdentifierReader` binds the two once. No existing method changes, and
-  none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
+  makes, and answers it: `parse`, `tryParse` and `isValid`, each of a whole text or a range. It reads a text whose value
+  holds at most 256 code points, or as many as it is made with, to 2,048, a lone surrogate counting one
+  ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)). It refuses with an `IdentifierSyntaxException`, an
+  `IdentifierConstraintException` or an `IdentifierLimitException`. A caller's own functions make the value, an
+  `IdentifierValue`, and answer the refusal with no exception, an `IdentifierRefusal`, and an `IdentifierReader` binds
+  the two once. No existing method changes, and none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
   [#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)).
 - Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts and steps a text for it, and the
   module requires `io.ltr8.unicode.units`, not transitively

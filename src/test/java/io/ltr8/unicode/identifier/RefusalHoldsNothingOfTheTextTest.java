@@ -16,6 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import io.ltr8.unicode.units.CodePoints;
 import org.junit.jupiter.api.Test;
@@ -52,12 +53,14 @@ class RefusalHoldsNothingOfTheTextTest {
      * message holds three of in a row, so that a message holding a piece of one is told from its own words.
      */
     private static final List<String> REFUSED = List.of("", "9QZXW", "QZX!W", "QZ--XW", "QZXW-", "QZ\u200CXW",
-            "QZXe\u0301!W", "9e\u0301QZX", "QZXW\uD800", "\u00AD\u00AD\u00AD", "QZXW".repeat(70));
+            "QZXe\u0301!W", "9e\u0301QZX", "QZXW\uD800", "\u00AD\u00AD\u00AD", "QZXW".repeat(70),
+            "QZXW".repeat(2_100));
 
     @Test
     void noRefusalOfAParseHoldsAPieceOfTheTextOrACause() {
         Set<Rule> rules = EnumSet.noneOf(Rule.class);
         Set<Constraint> constraints = EnumSet.noneOf(Constraint.class);
+        Set<Limit> limits = EnumSet.noneOf(Limit.class);
         int refusals = 0;
         IdentifierParser parser = IdentifierParser.builder(PROFILE).build();
         IdentifierParser folding = IdentifierParser.builder(Unicode.identifierProfile().medial("-")
@@ -73,6 +76,8 @@ class RefusalHoldsNothingOfTheTextTest {
                     if (refused instanceof IdentifierSyntaxException syntax) {
                         holdsNothing(text, each.profile().normalization().apply(text), syntax.detail());
                         rules.add(syntax.rule());
+                    } else if (refused instanceof IdentifierLimitException limit) {
+                        limits.add(limit.limit());
                     } else {
                         constraints.add(((IdentifierConstraintException) refused).constraint());
                     }
@@ -83,7 +88,8 @@ class RefusalHoldsNothingOfTheTextTest {
         assertEquals(EnumSet.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT, Rule.MEDIAL_AFTER_MEDIAL,
                 Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END), rules);
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
-        assertEquals(288, refusals);
+        assertEquals(EnumSet.allOf(Limit.class), limits);
+        assertEquals(315, refusals);
     }
 
     @Test
@@ -113,6 +119,7 @@ class RefusalHoldsNothingOfTheTextTest {
     void noAccessorOfARefusalAnswersTheText() {
         assertEquals(Set.of("rule", "index", "detail"), accessors(IdentifierSyntaxException.class));
         assertEquals(Set.of("constraint"), accessors(IdentifierConstraintException.class));
+        assertEquals(Set.of("limit", "bound", "index"), accessors(IdentifierLimitException.class));
     }
 
     @Test
@@ -124,8 +131,10 @@ class RefusalHoldsNothingOfTheTextTest {
                 message(() -> parser.parse("xyQZX!Wz", 2, 7)));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
                 message(() -> parser.parse("QZXe\u0301!W")));
-        assertEquals("the text is longer than the parser's maxLength, which is in code points",
+        assertEquals("the text, in the profile's form, is longer than the parser's maxLength, which is in code points",
                 message(() -> parser.parse("QZXW".repeat(70))));
+        assertEquals("the text is longer than 8192 code points, the most a parser reads, from index 8192",
+                message(() -> parser.parse("QZXW".repeat(2_100))));
         assertEquals("the character at index 2 cannot appear in an identifier",
                 PROFILE.violation("QZ!XW").orElseThrow().message());
         assertEquals("the text is not in NFC form", PROFILE.violation("QZXe\u0301W").orElseThrow().message());

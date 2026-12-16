@@ -234,13 +234,15 @@ part; the upload is `curl`.
   `IdentifierRefusal.throwing()`.
 - An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
   (`HubVectorsTest`). The other methods do not normalize or limit a text.
-  It judges a length first, in code points, as every limit that is the library's own counts, before it normalizes or
-  copies, since the JDK's normalizer takes seconds over a long text. It asks ltr8-unicode-units'
-  `CodePoints.isShorterThan` and `isLongerThan`, which settle a limit of n from the length in UTF-16 units wherever it
-  can and read at most 2n units otherwise (`IdentifierParserTest.aLongTextIsRefusedUnread`, `aLengthIsInCodePoints`,
-  `aTextIsCountedNoFurtherThanTheAnswerNeeds`, `aTextIsRefusedForItsLengthBeforeAnythingElse`). Its ways in agree with
-  each other and with `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but
-  for a lone surrogate, which it refuses before the form is applied, whatever the form and the profile
+  It judges the text's length first, against the limit of 8,192 code points that no option moves, before it
+  normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
+  `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only
+  to the 8,193rd code point, the limit's index (`IdentifierParserTest.aLongTextIsPutInNoForm`,
+  `theLimitIsOfTheTextAndNotTheValue`). `minLength` and `maxLength` are the value's, counted once the form is applied,
+  as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
+  leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Its ways in agree with each other and with
+  `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate,
+  which it refuses before the form is applied, whatever the form and the profile
   (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
   It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
   (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is always into the caller's sequence
@@ -267,7 +269,7 @@ part; the upload is `curl`.
   (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of
   names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
   default: one that threw would make a lambda throw for a length the caller never set, so `of` takes a function for
-  each (`aRefusalOfTwoFunctionsNeverThrowsForALongText`).
+  each (`aRefusalOfThreeFunctionsNeverThrowsForALongText`).
 - A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no
   `Violation`'s message and no message of `UnicodeVersion.of` holds a character of the text or of the value, quoted,
   named or otherwise; a `Violation` carries its code point as a field alone (`RefusalHoldsNothingOfTheTextTest`). A
