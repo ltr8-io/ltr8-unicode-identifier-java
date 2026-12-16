@@ -16,14 +16,14 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Makes the value of a text a parse reads, so that the caller decides what is built: given to
- * {@link IdentifierParser#parse(CharSequence, IdentifierValue, IdentifierRefusal)}, or bound once by
- * {@link IdentifierParser#reader}. A rule of the caller's own, a pattern or a list of names, is judged here, over the
- * normalized value, and broken by throwing or by answering what the caller takes for a refusal.
+ * Makes the value of a text a parse reads, so that the caller decides what is built: bound to a parser once, by
+ * {@link IdentifierParser.Builder#reading}. A rule of the caller's own, a pattern or a list of names, is judged here,
+ * over the normalized value, and broken by throwing or by answering what the caller takes for a refusal.
  *
- * <p>A parse calls it once for a text it reads, after everything else is judged, and never for a text it refuses.
+ * <p>A parse calls it once for a text it reads, after everything else is judged, and never for a text it refuses;
+ * {@link IdentifierParser#isValid(CharSequence)} never calls it.
  * Whatever it returns or throws is the parse's. A function that captures nothing and builds nothing adds nothing to what
- * {@link IdentifierParser#parse(CharSequence)} allocates.
+ * a parse allocates.
  *
  * @param <T> the value the parse returns
  */
@@ -34,7 +34,7 @@ public interface IdentifierValue<T> {
      * The value of the identifier that {@code text[from, to)} is. What it returns, null included, is the parse's result.
      *
      * @param text  the sequence the parse was given, which must not be retained past the call
-     * @param value the identifier in the profile's form, as {@link IdentifierParser#parse(CharSequence)} answers it
+     * @param value the identifier in the profile's form, as a parser built with no value function answers it
      */
     T of(CharSequence text, int from, int to, String value);
 }

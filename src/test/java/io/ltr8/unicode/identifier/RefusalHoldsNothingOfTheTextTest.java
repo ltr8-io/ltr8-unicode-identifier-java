@@ -62,13 +62,14 @@ class RefusalHoldsNothingOfTheTextTest {
         Set<Constraint> constraints = EnumSet.noneOf(Constraint.class);
         Set<Limit> limits = EnumSet.noneOf(Limit.class);
         int refusals = 0;
-        IdentifierParser parser = IdentifierParser.builder(PROFILE).build();
-        IdentifierParser folding = IdentifierParser.builder(Unicode.identifierProfile().medial("-")
+        IdentifierParser<String> parser = IdentifierParser.builder(PROFILE).build();
+        IdentifierParser<String> folding = IdentifierParser.builder(Unicode.identifierProfile().medial("-")
                 .normalization(Normalization.NFKC_CASEFOLD).build()).build();
-        IdentifierParser fewest = IdentifierParser.builder(PROFILE).minLength(30).maxLength(60).build();
+        IdentifierParser<String> fewest = IdentifierParser.builder(PROFILE).minLength(30).maxLength(60).build();
         for (String text : REFUSED) {
             // The folding form removes U+200C, and with it the only refusal of a text.
-            for (IdentifierParser each : List.of(parser, folding, fewest).stream().filter(p -> !p.isValid(text)).toList()) {
+            for (IdentifierParser<String> each : List.of(parser, folding, fewest).stream().filter(p -> !p.isValid(text))
+                    .toList()) {
                 for (RuntimeException refused : refusals(each, text)) {
                     holdsNothing(text, each.profile().normalization().apply(text), refused.getMessage());
                     assertNull(refused.getCause(), refused::getMessage);
@@ -89,7 +90,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END), rules);
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
         assertEquals(EnumSet.allOf(Limit.class), limits);
-        assertEquals(315, refusals);
+        assertEquals(245, refusals);
     }
 
     @Test
@@ -124,7 +125,7 @@ class RefusalHoldsNothingOfTheTextTest {
 
     @Test
     void aMessageStatesTheRuleAndTheIndexAlone() {
-        IdentifierParser parser = IdentifierParser.builder(PROFILE).build();
+        IdentifierParser<String> parser = IdentifierParser.builder(PROFILE).build();
         assertEquals("the text has a character at index 0 that cannot start an identifier", message(() -> parser.parse(
                 "9QZXW")));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
@@ -163,11 +164,11 @@ class RefusalHoldsNothingOfTheTextTest {
     }
 
     /** {@code text} refused by every way in: whole and ranged, of three kinds of sequence, raised and by a refusal. */
-    private static List<RuntimeException> refusals(IdentifierParser parser, String text) {
+    private static List<RuntimeException> refusals(IdentifierParser<String> parser, String text) {
         String larger = "xy" + text + "z";
         int to = 2 + text.length();
         IdentifierValue<String> asItIs = (t, from, end, value) -> value;
-        IdentifierReader<String> reader = parser.reader(asItIs, IdentifierRefusal.throwing());
+        IdentifierParser<String> reader = Parsers.reading(parser, asItIs, IdentifierRefusal.throwing());
         List<RuntimeException> refused = new ArrayList<>();
         for (Executable parse : List.<Executable>of(
                 () -> parser.parse(text),
@@ -175,10 +176,8 @@ class RefusalHoldsNothingOfTheTextTest {
                 () -> parser.parse(CharBuffer.wrap(text)),
                 () -> parser.parse(larger, 2, to),
                 () -> parser.parse(new StringBuilder(larger), 2, to),
-                () -> parser.parse(text, asItIs, IdentifierRefusal.throwing()),
-                () -> parser.parse(larger, 2, to, asItIs, IdentifierRefusal.throwing()),
-                () -> reader.read(text),
-                () -> reader.read(new StringBuilder(larger), 2, to))) {
+                () -> reader.parse(text),
+                () -> reader.parse(new StringBuilder(larger), 2, to))) {
             refused.add(assertThrows(RuntimeException.class, parse, () -> text + " was not refused"));
         }
         return refused;

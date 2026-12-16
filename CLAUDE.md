@@ -258,11 +258,13 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
-- The parser's functions are the family's other Java parsers': `parse(text, from, to, value, refusal)`,
-  `reader(value, refusal)`, and names and an order of parameters that are theirs. A value function is called for a text
-  that reads and no other, and what a function returns or throws is the parse's
-  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Neither it nor a
-  reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
+- The parser's functions are the family's other Java parsers': bound on the builder by
+  `reading(value, refusal)`, which answers a new `Builder<U>` and leaves the one asked as it was
+  (`readingLeavesTheBuilderAsItWas`), with names and an order of parameters that are theirs. A value function is called
+  by `parse` and `tryParse` for a text that reads and no other; `tryParse` never calls the refusal, and `isValid` neither
+  function; and what a function returns or throws is the parse's
+  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Functions add
+  nothing to what a parse allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
   a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses is worded once,
   by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal take; `detail`
   has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused start is given

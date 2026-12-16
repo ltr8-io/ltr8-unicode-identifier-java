@@ -129,7 +129,7 @@ class HubVectorsTest {
 
     private static List<String> judge(Case c) {
         boolean refusesOptions = c.refused() != null && c.refused().options();
-        IdentifierParser parser;
+        IdentifierParser<String> parser;
         try {
             parser = parser(c);
         } catch (IllegalArgumentException e) {
@@ -155,14 +155,10 @@ class HubVectorsTest {
             Functions functions = new Functions(text, 0, text.length(), form, differences);
             Functions ranged = new Functions(text, from, to, form, differences);
 
-            Given given = parser.parse(whole, functions, functions);
-            answers("parse" + of + ", value, refusal)", expected, given.answer, differences);
-            Given givenRanged = parser.parse(around, from, to, ranged, ranged);
-            answers("parse" + of + ", from, to, value, refusal)", expected, givenRanged.answer, differences);
-            answers("reader.read" + of + ")", expected, parser.reader(functions, functions).read(whole).answer,
-                    differences);
-            answers("reader.read" + of + ", from, to)", expected,
-                    parser.reader(ranged, ranged).read(around, from, to).answer, differences);
+            Given given = Parsers.reading(parser, functions, functions).parse(whole);
+            answers("parse" + of + "), reading", expected, given.answer, differences);
+            Given givenRanged = Parsers.reading(parser, ranged, ranged).parse(around, from, to);
+            answers("parse" + of + ", from, to), reading", expected, givenRanged.answer, differences);
             // The exception carries the rule and the index the functions were given.
             same("parse" + of + ")", given.thrown(), caught(text, 0, () -> parser.parse(whole)), differences);
             same("parse" + of + ", from, to)", givenRanged.thrown(),
@@ -178,7 +174,7 @@ class HubVectorsTest {
     }
 
     /** The parser of a case's options, or the refusal of them, which is the profile's or the parser's own. */
-    private static IdentifierParser parser(Case c) {
+    private static IdentifierParser<String> parser(Case c) {
         IdentifierProfile.Builder profile = Unicode.identifierProfile();
         Integer minLength = null;
         Integer maxLength = null;
@@ -197,7 +193,7 @@ class HubVectorsTest {
                 default -> throw new IllegalStateException("the option " + option.getKey() + " is not read");
             }
         }
-        IdentifierParser.Builder parser = IdentifierParser.builder(profile.build());
+        IdentifierParser.Builder<String> parser = IdentifierParser.builder(profile.build());
         if (minLength != null) {
             parser.minLength(minLength);
         }

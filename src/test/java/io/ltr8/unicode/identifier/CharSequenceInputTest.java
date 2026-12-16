@@ -98,7 +98,7 @@ class CharSequenceInputTest {
             IdentifierProfile profile = profile(form);
             entries.add(new Entry(form + ".isNormalized", limit, form::isNormalized, form::isNormalized));
             entries.add(new Entry("violation in " + form, limit, profile::violation, profile::violation));
-            IdentifierParser parser = IdentifierParser.builder(profile).minLength(2).maxLength(9).build();
+            IdentifierParser<String> parser = IdentifierParser.builder(profile).minLength(2).maxLength(9).build();
             entries.add(new Entry("isValid in " + form, limit.and(form::isNormalized), parser::isValid, parser::isValid));
         }
         IdentifierProfile profile = profile(Normalization.NFC);
@@ -316,7 +316,7 @@ class CharSequenceInputTest {
         assumeTrue(allocation.isThreadAllocatedMemorySupported() && allocation.isThreadAllocatedMemoryEnabled());
         IdentifierProfile nfc = profile(Normalization.NFC);
         IdentifierProfile casefold = profile(Normalization.NFKC_CASEFOLD);
-        IdentifierParser parser = IdentifierParser.builder(nfc).minLength(10).maxLength(10).build();
+        IdentifierParser<String> parser = IdentifierParser.builder(nfc).minLength(10).maxLength(10).build();
         String text = "{ café_total: total_count }";
         for (CharSequence larger : List.of(text, new StringBuilder(text), CharBuffer.wrap(text.toCharArray()))) {
             int calls = 1_000;

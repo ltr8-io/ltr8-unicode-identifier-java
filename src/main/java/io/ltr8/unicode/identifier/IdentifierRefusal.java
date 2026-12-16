@@ -23,7 +23,9 @@ import java.util.Optional;
 
 /**
  * What a parse of {@link IdentifierParser} answers in place of a value, where it refuses a text: a function of the
- * caller's, so that a caller with diagnostics of its own words them with no exception made or caught. Each method is
+ * caller's, bound to a parser once by {@link IdentifierParser.Builder#reading}, so that a caller with diagnostics of its
+ * own words them with no exception made or caught. {@link IdentifierParser#tryParse(CharSequence)} and
+ * {@link IdentifierParser#isValid(CharSequence)} never call it. Each method is
  * given the sequence and the range the read was given, answers the read's result, and may throw an exception of its own.
  *
  * <p>Each method is required, since every parser has a bound on a text's length and a limit on what it reads, whatever
@@ -122,7 +124,7 @@ public interface IdentifierRefusal<T> {
     }
 
     /**
-     * The refusal that throws, as {@link IdentifierParser#parse(CharSequence)} does: an {@link IdentifierSyntaxException},
+     * The refusal that throws, as a parser built with none does: an {@link IdentifierSyntaxException},
      * an {@link IdentifierConstraintException} or an {@link IdentifierLimitException}. It returns nothing, so it serves a
      * read of any type.
      */

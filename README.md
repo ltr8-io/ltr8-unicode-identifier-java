@@ -55,7 +55,7 @@ refused.message();
 profile's form and answers the identifier:
 
 ```java
-IdentifierParser parser = IdentifierParser.builder(names).build();
+IdentifierParser<String> parser = IdentifierParser.builder(names).build();
 parser.parse("Total");       // "total"
 parser.parse("2nd_place");   // IdentifierSyntaxException: the text has a character at index 0 that cannot start an
                              // identifier
@@ -124,15 +124,13 @@ one call. It puts the text in the profile's form, judges the length of what that
 `violation` does, and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a
 profile in NFC, as the one character `é`.
 
-| Method                        | Answers                                                                            |
-|-------------------------------|------------------------------------------------------------------------------------|
-| `parse(text)`                 | the identifier, or throws                                                          |
-| `tryParse(text)`              | an `Optional` of the identifier, empty where the text is refused                   |
-| `isValid(text)`               | whether the text reads                                                             |
-| `parse(text, value, refusal)` | what your function `value` makes of the identifier, or what your `refusal` answers |
-| `reader(value, refusal)`      | an `IdentifierReader`, the parser with the two functions bound to it               |
+| Method           | Answers                                                                             |
+|------------------|-------------------------------------------------------------------------------------|
+| `parse(text)`    | the identifier, or throws; with functions of your own, what they answer             |
+| `tryParse(text)` | an `Optional` of the identifier, or of your value; empty where the text is refused  |
+| `isValid(text)`  | whether the text reads; it calls no function of yours                               |
 
-The first four take a range `[from, to)` too, after the text. A refusal is one of three kinds, none a kind of another:
+Each takes a range `[from, to)` too, after the text. A refusal is one of three kinds, none a kind of another:
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
@@ -159,13 +157,13 @@ and a text past it is put in no form. A lone surrogate counts one toward it, and
 is refused for the surrogate whatever its length. The order is the limit, a lone surrogate, `minLength`, `maxLength`,
 and then the profile.
 
-**How do I build my own value, or word my own refusal?** Give the parser two functions, and bind them once where many texts
-are read. They are the two that the family's other Java parsers take:
+**How do I build my own value, or word my own refusal?** Give the builder two functions, once, with `reading`. They are
+the two that the family's other Java parsers take:
 
 ```java
 record Column(String name, int at) {}
 
-IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64).build().reader(
+IdentifierParser<Column> columns = IdentifierParser.builder(names).maxLength(64).reading(
         (text, from, to, value) -> new Column(value, from),
         IdentifierRefusal.of(
                 (text, from, to, rule, index, value, valueIndex) -> {
@@ -179,21 +177,26 @@ IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64)
                 (text, from, to, limit, bound, index) -> {
                     errors.add("the column is longer than " + bound + " characters, the most read");
                     return null;
-                }));
+                })).build();
 
-columns.read("total, 2nd", 0, 5);    // Column[name=total, at=0]
-columns.read("total, 2nd", 7, 10);   // null, and errors holds
-                                     // "the column has a character at index 7 that cannot start an identifier"
+columns.parse("total, 2nd", 0, 5);    // Column[name=total, at=0]
+columns.parse("total, 2nd", 7, 10);   // null, and errors holds
+                                      // "the column has a character at index 7 that cannot start an identifier"
+columns.tryParse("2nd");              // Optional.empty, and errors holds nothing more
 ```
 
+`reading` answers another builder, of the type your functions make, with the options set so far; the builder you
+asked is left as it was. A parser built without it answers the identifier as it is and throws.
+
 - **The value function**, an `IdentifierValue`, is given the text, its range and the identifier in the profile's form. It
-  is called once for a text that reads, and never for one refused. A rule of your own, a pattern or a list of names, is
-  judged there.
+  is called once for a text that `parse` or `tryParse` reads, and never for one refused, nor by `isValid`. A rule of
+  your own, a pattern or a list of names, is judged there.
 - **The refusal function**, an `IdentifierRefusal`, is given the text, its range and what `IdentifierSyntaxException`
   would carry, with no exception made: the rule and the index into the text. Where the form changed the text it is given
   what the form made, `value`, and the index of the character refused in it, `valueIndex`, which a message that shows
   the character reads it at; elsewhere `value` is empty and `valueIndex` -1. `IdentifierRefusal.detail` words a refusal
   with neither, as the exception's `detail()` and message do. `IdentifierRefusal.throwing()` throws what `parse` throws.
+  Only `parse` calls it: `tryParse` answers a refusal empty, and `isValid` false.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
@@ -201,8 +204,8 @@ columns.read("total, 2nd", 7, 10);   // null, and errors holds
 - **A refusal answers every kind**, `syntax`, `constraint` and `limit`, since every parser has a bound on a length and a
   limit whatever you set: `IdentifierRefusal.of(syntax, constraint, limit)` makes one of a function for each.
 
-What either returns, `null` included, or throws is the read's. A reader is immutable, and safe to share between threads
-where its functions are.
+What either returns, `null` included, or throws is the parse's; `tryParse` answers a `null` value empty. A parser is
+immutable, and safe to share between threads where its functions are.
 
 **Is this character space, or invisible?** The properties `java.lang.Character` lacks are static methods of `Unicode`.
 `isWhitespace(cp)` is Unicode's White_Space, which `Character.isWhitespace` is not; `isPatternWhitespace(cp)` is the
@@ -355,8 +358,8 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than 8,192 code points is refused with no copy. A parse with functions
-  that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
+  already is answered itself, and a text of more than 8,192 code points is refused with no copy. A parser of functions
+  that capture nothing and build nothing allocates what one without them does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
   `String`, so `apply` takes no other sequence.

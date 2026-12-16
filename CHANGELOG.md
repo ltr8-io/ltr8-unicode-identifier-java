@@ -4,6 +4,19 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 
 ## Unreleased
 
+- **A parser is built with its value function and its refusal**
+  ([#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)). In the parser, which no release has carried yet:
+  - Changed: `IdentifierParser` is `IdentifierParser<T>`, and `IdentifierParser.Builder` is `Builder<T>`.
+    `IdentifierParser.builder(profile)` answers a `Builder<String>`, whose parser answers the value as it is and throws.
+    Write `IdentifierParser<String>` where `IdentifierParser` was written.
+  - Removed: `IdentifierParser.parse(text, value, refusal)` and `parse(text, from, to, value, refusal)`,
+    `IdentifierParser.reader(value, refusal)`, and the class `IdentifierReader`. Bind the two functions on the builder
+    once, with `builder(profile).reading(value, refusal).build()`, and call `parse(text)` or `parse(text, from, to)` on
+    the parser it makes, where `reader.read` was called.
+  - Changed: `tryParse` answers an `Optional<T>`, of what the value function makes, and never calls the refusal: a
+    refusal, and a value function that answers null, are answered empty. `isValid` calls neither function.
+  - Added: `IdentifierParser.Builder.reading(value, refusal)`, which answers a `Builder<U>` of the options set so far and
+    leaves the builder it was asked of as it was.
 - **A length is the value's, and a text has a limit of 8,192 code points**
   ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
   [#62](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/62)). In the parser, which no release has carried yet:
@@ -39,7 +52,7 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
     are built from it.
   - Removed: `IdentifierSyntaxException.value()`, the text the profile's form made. The exception carries `rule()` and
     `index()` alone, and its message neither quotes the text nor names a code point; a caller that wants the value
-    passes a refusal of its own, which is given it.
+    builds its parser with a refusal of its own, by `IdentifierParser.Builder.reading`, which is given it.
   - Changed: `IdentifierRefusal.constraint` has no default, and the interface is no `@FunctionalInterface`: a lambda
     threw for the parser's default `maxLength`, which the caller never set. Compile again, and where a lambda was a
     refusal, use `IdentifierRefusal.of(syntax, constraint, limit)`, which takes an `IdentifierRefusal.SyntaxFunction`,
@@ -62,8 +75,8 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   holds at most 256 code points, or as many as it is made with, to 2,048, a lone surrogate counting one
   ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)). It refuses with an `IdentifierSyntaxException`, an
   `IdentifierConstraintException` or an `IdentifierLimitException`. A caller's own functions make the value, an
-  `IdentifierValue`, and answer the refusal with no exception, an `IdentifierRefusal`, and an `IdentifierReader` binds
-  the two once. No existing method changes, and none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
+  `IdentifierValue`, and answer the refusal with no exception, an `IdentifierRefusal`, both bound on its builder. No
+  existing method changes, and none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
   [#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)).
 - Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts and steps a text for it, and the
   module requires `io.ltr8.unicode.units`, not transitively
