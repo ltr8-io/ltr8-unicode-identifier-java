@@ -15,17 +15,12 @@
  */
 package io.ltr8.unicode.identifier;
 
-import java.util.Optional;
-
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text that is
  * no identifier of the parser's profile. {@link #rule()} and {@link #index()} are the contract a caller routes on, and are
  * the same in every port of this library; the message is English for a person, and may change. It holds nothing of the
  * text, and is safe to log: a caller that shows the text, or what the profile's form made of it, passes a refusal of its
  * own, which is given both.
- *
- * <p>The character refused is at the index of what the profile's form made of the text, where the form changed it, and
- * of the text otherwise; {@link #detail()} says which.
  */
 public final class IdentifierSyntaxException extends IllegalArgumentException {
 
@@ -35,8 +30,8 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     private final int index;
     private final String detail;
 
-    IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
-        this(rule, index, IdentifierRefusal.detail(text, from, to, rule, index, value));
+    IdentifierSyntaxException(Violation.Rule rule, int index) {
+        this(rule, index, IdentifierRefusal.detail(rule, index));
     }
 
     private IdentifierSyntaxException(Violation.Rule rule, int index, String detail) {
@@ -60,9 +55,9 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     }
 
     /**
-     * Where the character refused starts, in UTF-16 units: into what the profile's form made of the text where that is not
-     * the text, from 0, and otherwise into the sequence passed, which where a range of it was read is the larger text. An
-     * empty text is refused at its start, where a {@link Violation} has no index.
+     * Where the character refused starts, in UTF-16 units, in the sequence passed, which where a range of it was read is
+     * the larger text: as {@link IdentifierRefusal#syntax}'s {@code index}, where the form changed the text. An empty text
+     * is refused at its start, where a {@link Violation} has no index.
      */
     public int index() {
         return index;

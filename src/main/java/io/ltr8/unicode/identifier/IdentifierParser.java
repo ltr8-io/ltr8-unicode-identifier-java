@@ -77,7 +77,8 @@ public final class IdentifierParser {
     private static final IdentifierRefusal<String> NO_VALUE = new IdentifierRefusal<>() {
 
         @Override
-        public String syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
+        public String syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
+                             int valueIndex) {
             return null;
         }
 
@@ -237,7 +238,7 @@ public final class IdentifierParser {
         if (value == given && found == null && !surrogateAdded) {
             return made.of(text, from, to, value);
         }
-        return judged(text, from, to, given, value, found, made, refusal);
+        return judged(text, from, to, given, value, found, profile.normalization(), made, refusal);
     }
 
     /**
@@ -245,18 +246,21 @@ public final class IdentifierParser {
      * apart from the read of an ordinary name, which is faster without it.
      */
     private static <T> T judged(CharSequence text, int from, int to, String given, String value, Misplaced found,
-                                IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
+                                Normalization form, IdentifierValue<T> made, IdentifierRefusal<T> refusal) {
         int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
             return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
-                    : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty());
+                    : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
         }
         if (found == null) {
             return made.of(text, from, to, value);
         }
-        return value.equals(given)
-                ? refusal.syntax(text, from, to, found.rule(), from + found.index(), Optional.empty())
-                : refusal.syntax(text, from, to, found.rule(), found.index(), Optional.of(value));
+        if (value.equals(given)) {
+            return refusal.syntax(text, from, to, found.rule(), from + found.index(), Optional.empty(), -1);
+        }
+        int index = found.rule() == Violation.Rule.EMPTY ? from : WrittenIndex.of(text, from, to, form, value,
+                found.index());
+        return refusal.syntax(text, from, to, found.rule(), index, Optional.of(value), found.index());
     }
 
     /** The identifier {@code text} is, as {@link #parse(CharSequence)} answers it, or empty where it is refused. */

@@ -62,14 +62,15 @@ class IdentifierParserTest {
         return IdentifierParser.builder(profile(Normalization.NONE)).minLength(min).maxLength(max).build();
     }
 
-    private record Refused(Rule rule, int index, Optional<String> value) {
+    /** What a refusal is given: the rule, the index into the text, and the value and the index into it. */
+    private record Refused(Rule rule, int index, Optional<String> value, int valueIndex) {
 
         Refused(Rule rule, int index) {
-            this(rule, index, Optional.empty());
+            this(rule, index, Optional.empty(), -1);
         }
 
-        Refused(Rule rule, int index, String value) {
-            this(rule, index, Optional.of(value));
+        Refused(Rule rule, int index, String value, int valueIndex) {
+            this(rule, index, Optional.of(value), valueIndex);
         }
     }
 
@@ -78,8 +79,9 @@ class IdentifierParserTest {
     private static final IdentifierRefusal<Object> REFUSED = new IdentifierRefusal<>() {
 
         @Override
-        public Object syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value) {
-            return new Refused(rule, index, value);
+        public Object syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value,
+                             int valueIndex) {
+            return new Refused(rule, index, value, valueIndex);
         }
 
         @Override
@@ -142,33 +144,35 @@ class IdentifierParserTest {
         assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1), read(nfc, "a b"));
         assertEquals(new Refused(Rule.MEDIAL_AT_END, 1), read(nfc, "a-"));
 
-        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0, "2\u00E9"), read(nfc, "2e\u0301"));
-        assertEquals(new Refused(Rule.JOINER_OUT_OF_CONTEXT, 1, "\u00E9\u200Cb"), read(nfc, "e\u0301\u200Cb"));
-        assertEquals(new Refused(Rule.MEDIAL_AFTER_MEDIAL, 2, "\u00E9--"), read(nfc, "e\u0301--"));
-        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1, "\u00E9!"), read(nfc, "e\u0301!"));
-        assertEquals(new Refused(Rule.MEDIAL_AT_END, 1, "\u00E9-"), read(nfc, "e\u0301-"));
-        assertEquals(new Refused(Rule.EMPTY, 0, ""), read(parser(Normalization.NFKC_CASEFOLD), "\u00AD\u00AD"));
+        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0, "2\u00E9", 0), read(nfc, "2e\u0301"));
+        assertEquals(new Refused(Rule.JOINER_OUT_OF_CONTEXT, 2, "\u00E9\u200Cb", 1), read(nfc, "e\u0301\u200Cb"));
+        assertEquals(new Refused(Rule.MEDIAL_AFTER_MEDIAL, 3, "\u00E9--", 2), read(nfc, "e\u0301--"));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 2, "\u00E9!", 1), read(nfc, "e\u0301!"));
+        assertEquals(new Refused(Rule.MEDIAL_AT_END, 2, "\u00E9-", 1), read(nfc, "e\u0301-"));
+        assertEquals(new Refused(Rule.EMPTY, 0, "", 0), read(parser(Normalization.NFKC_CASEFOLD), "\u00AD\u00AD"));
     }
 
     /** U+FDFA is three words and the spaces between them in NFKC, so the text holds no character refused at 4. */
     @Test
-    void aCharacterOnlyTheValueHoldsIsRefusedInTheValue() {
+    void aCharacterOnlyTheFormHoldsIsRefusedAtTheCharacterItCameFrom() {
         Refused refused = (Refused) read(parser(Normalization.NFKC), "a\uFDFA!");
-        assertEquals(List.of(Rule.NOT_IDENTIFIER_CHARACTER, 4), List.of(refused.rule, refused.index));
+        assertEquals(List.of(Rule.NOT_IDENTIFIER_CHARACTER, 1, 4), List.of(refused.rule, refused.index, refused.valueIndex));
         String value = refused.value.orElseThrow();
         assertEquals(20, value.length());
         assertEquals(' ', value.charAt(4));
     }
 
     @Test
-    void inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue() {
+    void inARangeAnIndexIsIntoTheLargerText() {
         IdentifierParser nfc = parser(Normalization.NFC);
         for (CharSequence text : List.of("{a--b: e\u0301!}", new StringBuilder("{a--b: e\u0301!}"))) {
             assertEquals(new Refused(Rule.MEDIAL_AFTER_MEDIAL, 3), read(nfc, text, 1, 5));
             assertEquals(new Refused(Rule.MEDIAL_AT_END, 2), read(nfc, text, 1, 3));
             assertEquals(new Refused(Rule.NOT_START_CHARACTER, 2), read(nfc, text, 2, 5));
             assertEquals(new Refused(Rule.EMPTY, 7), read(nfc, text, 7, 7));
-            assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1, "\u00E9!"), read(nfc, text, 7, 10));
+            assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 9, "\u00E9!", 1), read(nfc, text, 7, 10));
+            assertEquals(new Refused(Rule.EMPTY, 7, "", 0), read(parser(Normalization.NFKC_CASEFOLD), text.toString()
+                    .replace("e\u0301", "\u00AD\u00AD"), 7, 9));
             assertEquals("\u00E9", read(nfc, text, 7, 9));
             assertEquals("e", read(nfc, text, 7, 8));
         }
@@ -220,7 +224,7 @@ class IdentifierParserTest {
     void aLengthIsTheTextsAndNotTheValues() {
         IdentifierParser casefold = IdentifierParser.builder(profile(Normalization.NFKC_CASEFOLD)).maxLength(2).build();
         assertEquals("ffifi", casefold.parse("\uFB03\uFB01"));
-        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 3),
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 0),
                 ignoringValue(read(casefold, "\uFDFA")));
         IdentifierParser nfc = IdentifierParser.builder(profile(Normalization.NFC)).maxLength(1).build();
         assertEquals(Constraint.MAX_LENGTH, read(nfc, "e\u0301"));
@@ -319,8 +323,9 @@ class IdentifierParserTest {
         IdentifierRefusal<String> refusal = new IdentifierRefusal<>() {
 
             @Override
-            public String syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value) {
-                given.addAll(List.of(text, from, to, rule, index, value));
+            public String syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> name,
+                                 int nameIndex) {
+                given.addAll(List.of(text, from, to, rule, index, name, nameIndex));
                 return "syntax";
             }
 
@@ -334,8 +339,8 @@ class IdentifierParserTest {
         IdentifierReader<String> reader = parser.reader(value, refusal);
         assertSame(parser, reader.parser());
         StringBuilder text = new StringBuilder("-a--e\u0301!longer");
-        List<Object> expected = List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(),
-                text, 4, 7, Rule.NOT_IDENTIFIER_CHARACTER, 1, Optional.of("\u00E9!"),
+        List<Object> expected = List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(), -1,
+                text, 4, 7, Rule.NOT_IDENTIFIER_CHARACTER, 6, Optional.of("\u00E9!"), 1,
                 text, 3, 3, Constraint.MIN_LENGTH, text, 7, 13, Constraint.MAX_LENGTH,
                 text, 1, 2, "a", text, 4, 6, "\u00E9");
         for (Ranged<String> read : List.<Ranged<String>>of(reader::read,
@@ -354,7 +359,7 @@ class IdentifierParserTest {
             given.clear();
             assertEquals("value", read.apply("e\u0301"));
             assertEquals("syntax", read.apply("1"));
-            assertEquals(List.of("e\u0301", 0, 2, "\u00E9", "1", 0, 1, Rule.NOT_START_CHARACTER, 0, Optional.empty()),
+            assertEquals(List.of("e\u0301", 0, 2, "\u00E9", "1", 0, 1, Rule.NOT_START_CHARACTER, 0, Optional.empty(), -1),
                     given);
         }
     }
@@ -370,7 +375,7 @@ class IdentifierParserTest {
     void whatAFunctionReturnsOrThrowsIsTheParses() {
         IdentifierParser parser = parser(Normalization.NFC);
         IdentifierRefusal<Integer> unasked = IdentifierRefusal.of(
-                (text, from, to, rule, index, value) -> fail("asked of " + text),
+                (text, from, to, rule, index, value, valueIndex) -> fail("asked of " + text),
                 (text, from, to, constraint) -> fail("asked of " + text));
         for (String text : List.of("a", "e\u0301")) {
             assertNull(parser.parse(text, (t, from, to, value) -> null, unasked));
@@ -383,11 +388,11 @@ class IdentifierParserTest {
         }
         IdentifierValue<Integer> unmade = (text, from, to, value) -> fail("made of " + text);
         for (String text : List.of("1", "e\u0301!", "\uD800")) {
-            assertNull(parser.parse(text, unmade, IdentifierRefusal.of((t, from, to, rule, index, value) -> null,
+            assertNull(parser.parse(text, unmade, IdentifierRefusal.of((t, from, to, rule, index, value, valueIndex) -> null,
                     (t, from, to, constraint) -> fail("a length refused"))));
             IllegalStateException thrown = new IllegalStateException("a diagnostic of the caller's");
             assertSame(thrown, assertThrows(IllegalStateException.class,
-                    () -> parser.parse(text, unmade, IdentifierRefusal.of((t, from, to, rule, index, value) -> {
+                    () -> parser.parse(text, unmade, IdentifierRefusal.of((t, from, to, rule, index, value, valueIndex) -> {
                         throw thrown;
                     }, (t, from, to, constraint) -> fail("a length refused")))));
         }
@@ -397,10 +402,10 @@ class IdentifierParserTest {
     void aRefusalOfTwoFunctionsAnswersEachKindByItsOwn() {
         IdentifierParser parser = IdentifierParser.builder(profile(Normalization.NFC)).minLength(1).maxLength(3).build();
         IdentifierReader<String> reader = parser.reader((text, from, to, value) -> value, IdentifierRefusal.of(
-                (text, from, to, rule, index, value) -> rule + " at " + index + " " + value,
+                (text, from, to, rule, index, value, valueIndex) -> rule + " at " + index + " " + value + " " + valueIndex,
                 (text, from, to, constraint) -> constraint + " of [" + from + ", " + to + ")"));
-        assertEquals("NOT_START_CHARACTER at 0 Optional.empty", reader.read("1"));
-        assertEquals("NOT_IDENTIFIER_CHARACTER at 1 Optional[\u00E9!]", reader.read("e\u0301!"));
+        assertEquals("NOT_START_CHARACTER at 0 Optional.empty -1", reader.read("1"));
+        assertEquals("NOT_IDENTIFIER_CHARACTER at 2 Optional[\u00E9!] 1", reader.read("e\u0301!"));
         assertEquals("MIN_LENGTH of [0, 0)", reader.read(""));
         assertEquals("MAX_LENGTH of [1, 5)", reader.read("{long}", 1, 5));
     }
@@ -408,7 +413,7 @@ class IdentifierParserTest {
     /** The default limit refuses a long text, though the caller set none, and a refusal answers it as any other. */
     @Test
     void aRefusalOfTwoFunctionsNeverThrowsForALongText() {
-        IdentifierRefusal<String> none = IdentifierRefusal.of((text, from, to, rule, index, value) -> null,
+        IdentifierRefusal<String> none = IdentifierRefusal.of((text, from, to, rule, index, value, valueIndex) -> null,
                 (text, from, to, constraint) -> null);
         IdentifierParser parser = parser(Normalization.NFC);
         for (String text : List.of("a".repeat(257), "a".repeat(100_000), "1".repeat(100_000))) {
@@ -419,7 +424,7 @@ class IdentifierParserTest {
 
     @Test
     void aRefusalOfTwoFunctionsTakesNoNull() {
-        IdentifierRefusal.SyntaxFunction<String> syntax = (text, from, to, rule, index, value) -> null;
+        IdentifierRefusal.SyntaxFunction<String> syntax = (text, from, to, rule, index, value, valueIndex) -> null;
         IdentifierRefusal.ConstraintFunction<String> constraint = (text, from, to, broken) -> null;
         assertThrows(NullPointerException.class, () -> IdentifierRefusal.of(null, constraint));
         assertThrows(NullPointerException.class, () -> IdentifierRefusal.of(syntax, null));
@@ -441,8 +446,9 @@ class IdentifierParserTest {
     @EnumSource(names = {"NFC", "NFKC_CASEFOLD"})
     void aRefusalsDetailIsTheWordsOfTheException(Normalization form) {
         IdentifierParser parser = parser(form);
-        IdentifierReader<String> words = parser.reader((text, from, to, value) -> "reads",
-                IdentifierRefusal.of(IdentifierRefusal::detail, (text, from, to, constraint) -> fail("a length refused")));
+        IdentifierReader<String> words = parser.reader((text, from, to, value) -> "reads", IdentifierRefusal.of(
+                (text, from, to, rule, index, value, valueIndex) -> IdentifierRefusal.detail(rule, index),
+                (text, from, to, constraint) -> fail("a length refused")));
         for (String text : List.of("", "\u00AD", "1", "a--", "a b", "a-", "ad\u200Cmin!", "\u00C9!", "e\u0301!", "a\uD800",
                 "\uD835\uDFCEa", "a\uDBFF\uDFFF")) {
             IdentifierSyntaxException whole = assertThrows(IdentifierSyntaxException.class, () -> parser.parse(text));
@@ -465,12 +471,13 @@ class IdentifierParserTest {
         IdentifierParser nfc = parser(Normalization.NFC);
         assertEquals("the text has a character at index 3 that follows another medial character",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("{a--}", 1, 4)).getMessage());
-        assertEquals("the text has a character at index 1 of its normalized form that cannot appear in an identifier",
+        assertEquals("the text has a character at index 2 that cannot appear in an identifier",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("e\u0301!")).getMessage());
-        assertEquals("the text is empty, and an identifier may not be",
+        assertEquals("the text is empty, or empty once normalized, and an identifier may not be",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("")).getMessage());
-        assertEquals("is empty once normalized, and an identifier may not be", assertThrows(IdentifierSyntaxException.class,
-                () -> parser(Normalization.NFKC_CASEFOLD).parse("\u00AD")).detail());
+        assertEquals("is empty, or empty once normalized, and an identifier may not be",
+                assertThrows(IdentifierSyntaxException.class,
+                        () -> parser(Normalization.NFKC_CASEFOLD).parse("\u00AD")).detail());
         assertEquals("has a character at index 1 that cannot appear in an identifier",
                 assertThrows(IdentifierSyntaxException.class, () -> nfc.parse("a\uDBFF\uDFFF")).detail());
         for (int length : new int[] {1, 5}) {
@@ -509,8 +516,8 @@ class IdentifierParserTest {
     private static void refusedAt(int index, IdentifierParser parser, String text) {
         Rule rule = index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER;
         String larger = "\uD840" + text + "\uDC00";
-        assertEquals(new Refused(rule, index, Optional.empty()), read(parser, text));
-        assertEquals(new Refused(rule, index + 1, Optional.empty()), read(parser, larger, 1, 1 + text.length()));
+        assertEquals(new Refused(rule, index), read(parser, text));
+        assertEquals(new Refused(rule, index + 1), read(parser, larger, 1, 1 + text.length()));
         assertFalse(parser.isValid(text));
         assertFalse(parser.isValid(larger, 1, 1 + text.length()));
         assertEquals(Optional.empty(), parser.tryParse(text));
@@ -569,14 +576,15 @@ class IdentifierParserTest {
             while (Character.charCount(text.codePointAt(index)) == 2 || !Character.isSurrogate(text.charAt(index))) {
                 index += Character.charCount(text.codePointAt(index));
             }
-            expected = new Refused(index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER, index,
-                    Optional.empty());
+            expected = new Refused(index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER, index);
         } else {
-            String value = parser.profile().normalization().apply(text);
-            expected = parser.profile().violation(value)
-                    .<Object>map(v -> new Refused(v.rule(), Math.max(v.index(), 0),
-                            value.equals(text) ? Optional.empty() : Optional.of(value)))
-                    .orElse(value);
+            Normalization form = parser.profile().normalization();
+            String value = form.apply(text);
+            Object answer = read(parser, text);
+            expected = parser.profile().violation(value).<Object>map(v -> value.equals(text)
+                    ? new Refused(v.rule(), Math.max(v.index(), 0))
+                    : new Refused(v.rule(), written(form, text, answer, Math.max(v.index(), 0)), value,
+                            Math.max(v.index(), 0))).orElse(value);
         }
         boolean reads = expected instanceof String;
         Object bound = parser.reader(AS_AN_OBJECT, REFUSED).read(text);
@@ -587,6 +595,18 @@ class IdentifierParserTest {
             assertEquals(reads, parser.isValid(text), text.chars().boxed().toList().toString());
             assertEquals(reads ? Optional.of(expected) : Optional.empty(), parser.tryParse(text));
         }
+    }
+
+    /** The index {@code answer} gives the text, where it comes back to the value's at {@code valueIndex}. */
+    private static int written(Normalization form, String text, Object answer, int valueIndex) {
+        if (!(answer instanceof Refused refused)) {
+            return -1;
+        }
+        if (refused.rule != Rule.EMPTY) {
+            assertEquals(List.of(), WrittenIndexTest.comesBack(form, text, 0, text.length(), refused.index, valueIndex),
+                    () -> text.chars().boxed().toList().toString());
+        }
+        return refused.index;
     }
 
     /** A sequence that counts the characters read of it, and is never copied. */

@@ -31,8 +31,9 @@ final class ThrowingRefusal implements IdentifierRefusal<Object> {
     }
 
     @Override
-    public Object syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
-        throw new IdentifierSyntaxException(text, from, to, rule, index, value);
+    public Object syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
+                         int valueIndex) {
+        throw new IdentifierSyntaxException(rule, index);
     }
 
     @Override
