@@ -231,9 +231,11 @@ part; the upload is `curl`.
   factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`),
   `UnicodeVersion.of`, the version's own parser, and `IdentifierParser.builder`, which takes a profile and needs no
   version. An exception's constructor is the package's, and a caller who wants one thrown passes
-  `IdentifierRefusal.throwing()`.
+  `IdentifierRefusal.throwing()`. The parser's three kinds are all that the sealed `IdentifierParserException` permits
+  (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a kind added is a change a caller sees.
+  No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is kept.
 - An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
-  (`HubVectorsTest`). The other methods do not normalize or limit a text.
+  (`HubVectorsTest`). The other methods do not normalize a text or bound its length.
   It judges the text's length first, against the limit of 8,192 code points that no option moves, before it
   normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
   `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only

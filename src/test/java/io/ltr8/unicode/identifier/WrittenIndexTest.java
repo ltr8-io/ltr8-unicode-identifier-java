@@ -317,7 +317,7 @@ class WrittenIndexTest {
                 (t, start, end, rule, index, value, valueIndex) -> Optional.of(new Refused(
                         parser.profile().normalization(), text.substring(from, to), rule, index,
                         value.orElse(""), valueIndex)),
-                (t, start, end, constraint) -> {
+                (t, start, end, constraint, bound) -> {
                     throw new AssertionError(text + " refused for " + constraint);
                 }, (t, start, end, limit, bound, index) -> {
                     throw new AssertionError(text + " refused for " + limit);
@@ -330,7 +330,7 @@ class WrittenIndexTest {
             throw new AssertionError(text + " reads");
         }, IdentifierRefusal.of((t, start, end, rule, index, value, valueIndex) -> new Refused(
                 parser.profile().normalization(), text.substring(from, to), rule, index, value.orElseThrow(), valueIndex),
-                (t, start, end, constraint) -> {
+                (t, start, end, constraint, bound) -> {
                     throw new AssertionError(text + " refused for " + constraint);
                 }, (t, start, end, limit, bound, index) -> {
                     throw new AssertionError(text + " refused for " + limit);

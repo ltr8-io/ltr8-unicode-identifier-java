@@ -119,7 +119,8 @@ class RefusalHoldsNothingOfTheTextTest {
     @Test
     void noAccessorOfARefusalAnswersTheText() {
         assertEquals(Set.of("rule", "index", "detail"), accessors(IdentifierSyntaxException.class));
-        assertEquals(Set.of("constraint"), accessors(IdentifierConstraintException.class));
+        assertEquals(Set.of("constraint", "bound"), accessors(IdentifierConstraintException.class));
+        assertEquals(Set.of(), accessors(IdentifierParserException.class));
         assertEquals(Set.of("limit", "bound", "index"), accessors(IdentifierLimitException.class));
     }
 
@@ -132,7 +133,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 message(() -> parser.parse("xyQZX!Wz", 2, 7)));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
                 message(() -> parser.parse("QZXe\u0301!W")));
-        assertEquals("the text, in the profile's form, is longer than the parser's maxLength, which is in code points",
+        assertEquals("the text, in the profile's form, is longer than the parser's maxLength, 256 code points",
                 message(() -> parser.parse("QZXW".repeat(70))));
         assertEquals("the text is longer than 8192 code points, the most a parser reads, from index 8192",
                 message(() -> parser.parse("QZXW".repeat(2_100))));

@@ -130,7 +130,9 @@ profile in NFC, as the one character `é`.
 | `tryParse(text)` | an `Optional` of the identifier, or of your value; empty where the text is refused  |
 | `isValid(text)`  | whether the text reads; it calls no function of yours                               |
 
-Each takes a range `[from, to)` too, after the text. A refusal is one of three kinds, none a kind of another:
+Each takes a range `[from, to)` too, after the text. A refusal is an `IdentifierParserException`, an
+`IllegalArgumentException`, and one of three kinds, none a kind of another. The base is sealed, so a switch over it
+needs no `default`, and a new kind is a change a caller sees: it breaks that switch.
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
@@ -140,12 +142,15 @@ Each takes a range `[from, to)` too, after the text. A refusal is one of three k
   the text, whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the parser declines the length of the value, the text in the profile's form, and
-  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
+  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`, and `bound()` the parser's
+  `minLength` or `maxLength` that it names, the figure the length was held to.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 - `IdentifierLimitException`: the text is longer than any parser reads, 8,192 code points, which no option moves.
   `limit()` is `INPUT_LENGTH`, `bound()` 8,192, and `index()` where the 8,193rd code point starts. Store the text
   another way, or read it with another reader. A minor version may add a limit; a caller that matches every limit keeps
   a default arm.
+
+Refusals are not meant to be serialized; no serialized form is kept between versions.
 
 **A length is in code points**, so that every port of the library refuses the same texts, and two are counted.
 `minLength` and `maxLength` count the value, what you keep and compare: a value may hold 256 code points unless
@@ -170,8 +175,8 @@ IdentifierParser<Column> columns = IdentifierParser.builder(names).maxLength(64)
                     errors.add("the column " + IdentifierRefusal.detail(rule, index));
                     return null;
                 },
-                (text, from, to, constraint) -> {
-                    errors.add("the column is longer than 64 characters");
+                (text, from, to, constraint, bound) -> {
+                    errors.add("the column is longer than " + bound + " characters");
                     return null;
                 },
                 (text, from, to, limit, bound, index) -> {

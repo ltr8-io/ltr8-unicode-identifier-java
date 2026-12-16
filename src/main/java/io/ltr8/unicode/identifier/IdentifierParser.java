@@ -96,7 +96,7 @@ public final class IdentifierParser<T> {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, Constraint constraint) {
+        public Object constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
             return null;
         }
 
@@ -274,15 +274,15 @@ public final class IdentifierParser<T> {
      * What {@code read} answers for a range that the form changed to {@code value}, or whose value {@code broken} or
      * {@code found} refuses. It is apart from the read of an ordinary name, which is faster without it.
      */
-    private static <R> R judged(CharSequence text, int from, int to, String given, String value, Constraint broken,
-                                Misplaced found, Normalization form, IdentifierValue<R> made, IdentifierRefusal<R> refusal) {
+    private <R> R judged(CharSequence text, int from, int to, String given, String value, Constraint broken,
+                         Misplaced found, Normalization form, IdentifierValue<R> made, IdentifierRefusal<R> refusal) {
         int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
             return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
                     : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
         }
         if (broken != null) {
-            return refusal.constraint(text, from, to, broken);
+            return refusal.constraint(text, from, to, broken, broken == Constraint.MIN_LENGTH ? minLength : maxLength);
         }
         if (found == null) {
             return made.of(text, from, to, value);

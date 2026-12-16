@@ -4,6 +4,23 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 
 ## Unreleased
 
+- **The parser's refusals share a sealed base, and a length's refusal carries its figure**
+  ([#62](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/62)). In the parser, which no release has carried yet:
+  - Changed: `IdentifierRefusal.constraint` and `IdentifierRefusal.ConstraintFunction.constraint` take
+    `(text, from, to, constraint, int bound)`: the parser's `minLength` or `maxLength`, the one `constraint` names. A
+    refusal function gains the parameter `bound`.
+  - Changed: `IdentifierSyntaxException`, `IdentifierConstraintException` and `IdentifierLimitException` extend
+    `IdentifierParserException`, and no longer `IllegalArgumentException` directly; a `catch` of
+    `IllegalArgumentException` still catches each.
+  - Changed: `IdentifierConstraintException`'s message states the figure, as `..., is longer than the parser's
+    maxLength, 256 code points`.
+  - Removed: every `serialVersionUID`. Refusals are not meant to be serialized; no serialized form is kept between
+    versions.
+  - Added: `IdentifierParserException`, a sealed abstract `IllegalArgumentException` that permits the three kinds and
+    has no accessor of its own. A caller catches it and switches over the kinds with no `default`; a new kind is a
+    change a caller sees.
+  - Added: `IdentifierConstraintException.bound()`, the figure a length was held to, and -1 for a constraint that is
+    not on a length, of which there is none yet.
 - **A parser is built with its value function and its refusal**
   ([#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)). In the parser, which no release has carried yet:
   - Changed: `IdentifierParser` is `IdentifierParser<T>`, and `IdentifierParser.Builder` is `Builder<T>`.
@@ -76,7 +93,7 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)). It refuses with an `IdentifierSyntaxException` or an
   `IdentifierConstraintException`. A caller's own functions make the value, an `IdentifierValue`, and answer the refusal
   with no exception, an `IdentifierRefusal`, both bound on its builder. No existing method changes, and
-  none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
+  none has a bound on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
   [#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)).
 - Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts and steps a text for it, and the
   module requires `io.ltr8.unicode.units`, not transitively

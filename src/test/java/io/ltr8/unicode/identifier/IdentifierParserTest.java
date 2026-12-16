@@ -27,11 +27,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -86,8 +88,8 @@ class IdentifierParserTest {
         }
 
         @Override
-        public Object constraint(CharSequence text, int from, int to, Constraint constraint) {
-            return constraint;
+        public Object constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+            return new Bounded(constraint, bound);
         }
 
         @Override
@@ -100,24 +102,38 @@ class IdentifierParserTest {
     private record Limited(Limit limit, int bound, int index) {
     }
 
+    /** What a refusal is given for a length: the constraint, and the figure the parser held the length to. */
+    private record Bounded(Constraint constraint, int bound) {
+    }
+
     /**
      * What a parse answers of a range: the value, a {@link Refused}, a {@link Constraint} or a {@link Limited}; and what
      * {@code parse}
      * throws, which carries the rule and the index the refusal is given and nothing else.
      */
     private static Object read(IdentifierParser<String> parser, CharSequence text, int from, int to) {
-        Object answer = Parsers.reading(parser, AS_AN_OBJECT, REFUSED).parse(text, from, to);
+        Object answer = unbound(parser, Parsers.reading(parser, AS_AN_OBJECT, REFUSED).parse(text, from, to));
         Object thrown;
         try {
             thrown = parser.parse(text, from, to);
         } catch (IdentifierSyntaxException e) {
             thrown = new Refused(e.rule(), e.index());
         } catch (IdentifierConstraintException e) {
+            assertEquals(e.constraint() == Constraint.MIN_LENGTH ? parser.minLength() : parser.maxLength(), e.bound());
             thrown = e.constraint();
         } catch (IdentifierLimitException e) {
             thrown = new Limited(e.limit(), e.bound(), e.index());
         }
         assertEquals(answer instanceof Refused r ? new Refused(r.rule, r.index) : answer, thrown);
+        return answer;
+    }
+
+    /** {@code answer}, or the constraint of a {@link Bounded}, whose figure must be the parser's. */
+    private static Object unbound(IdentifierParser<String> parser, Object answer) {
+        if (answer instanceof Bounded(Constraint constraint, int bound)) {
+            assertEquals(constraint == Constraint.MIN_LENGTH ? parser.minLength() : parser.maxLength(), bound);
+            return constraint;
+        }
         return answer;
     }
 
@@ -361,8 +377,8 @@ class IdentifierParserTest {
             }
 
             @Override
-            public String constraint(CharSequence text, int from, int to, Constraint constraint) {
-                given.addAll(List.of(text, from, to, constraint));
+            public String constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+                given.addAll(List.of(text, from, to, constraint, bound));
                 return "constraint";
             }
 
@@ -377,7 +393,7 @@ class IdentifierParserTest {
         StringBuilder text = new StringBuilder("-a--e\u0301!longer");
         List<Object> expected = List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(), -1,
                 text, 4, 7, Rule.NOT_IDENTIFIER_CHARACTER, 6, Optional.of("\u00E9!"), 1,
-                text, 3, 3, Constraint.MIN_LENGTH, text, 7, 13, Constraint.MAX_LENGTH,
+                text, 3, 3, Constraint.MIN_LENGTH, 1, text, 7, 13, Constraint.MAX_LENGTH, 4,
                 text, 1, 2, "a", text, 4, 6, "\u00E9");
         assertEquals("syntax", parser.parse(text, 1, 4));
         assertEquals("syntax", parser.parse(text, 4, 7));
@@ -413,7 +429,7 @@ class IdentifierParserTest {
         IdentifierParser.Builder<String> names = IdentifierParser.builder(profile(Normalization.NFC)).minLength(2);
         IdentifierParser.Builder<Integer> lengths = names.reading((text, from, to, value) -> value.length(),
                 IdentifierRefusal.of((text, from, to, rule, index, value, valueIndex) -> -1,
-                        (text, from, to, constraint) -> -2, (text, from, to, limit, bound, index) -> -3));
+                        (text, from, to, constraint, bound) -> -2, (text, from, to, limit, bound, index) -> -3));
         names.maxLength(3);
         IdentifierParser<Integer> counting = lengths.build();
         assertEquals(2, counting.minLength());
@@ -446,7 +462,7 @@ class IdentifierParserTest {
         IdentifierParser<String> parser = parser(Normalization.NFC);
         IdentifierRefusal<Integer> unasked = IdentifierRefusal.of(
                 (text, from, to, rule, index, value, valueIndex) -> fail("asked of " + text),
-                (text, from, to, constraint) -> fail("asked of " + text),
+                (text, from, to, constraint, bound) -> fail("asked of " + text),
                 (text, from, to, limit, bound, index) -> fail("asked of " + text));
         for (String text : List.of("a", "e\u0301")) {
             assertNull(Parsers.reading(parser, (t, from, to, value) -> null, unasked).parse(text));
@@ -461,14 +477,14 @@ class IdentifierParserTest {
         IdentifierValue<Integer> unmade = (text, from, to, value) -> fail("made of " + text);
         for (String text : List.of("1", "e\u0301!", "\uD800")) {
             assertNull(Parsers.reading(parser, unmade, IdentifierRefusal.of(
-                    (t, from, to, rule, index, value, valueIndex) -> null, (t, from, to, constraint) -> fail(
+                    (t, from, to, rule, index, value, valueIndex) -> null, (t, from, to, constraint, bound) -> fail(
                             "a length refused"), (t, from, to, limit, bound, index) -> fail("a limit passed"))).parse(text));
             IllegalStateException thrown = new IllegalStateException("a diagnostic of the caller's");
             IdentifierParser<Integer> throwing = Parsers.reading(parser, unmade, IdentifierRefusal.of(
                     (t, from, to, rule, index, value, valueIndex) -> {
                         throw thrown;
-                    }, (t, from, to, constraint) -> fail("a length refused"), (t, from, to, limit, bound, index) -> fail(
-                            "a limit passed")));
+                    }, (t, from, to, constraint, bound) -> fail("a length refused"),
+                    (t, from, to, limit, bound, index) -> fail("a limit passed")));
             assertSame(thrown, assertThrows(IllegalStateException.class, () -> throwing.parse(text)));
             assertEquals(Optional.empty(), throwing.tryParse(text));
         }
@@ -480,7 +496,7 @@ class IdentifierParserTest {
                 .reading((text, from, to, value) -> value, IdentifierRefusal.of(
                         (text, from, to, rule, index, value, valueIndex) -> rule + " at " + index + " " + value + " "
                                 + valueIndex,
-                        (text, from, to, constraint) -> constraint + " of [" + from + ", " + to + ")",
+                        (text, from, to, constraint, bound) -> constraint + " of [" + from + ", " + to + ")",
                         (text, from, to, limit, bound, index) -> limit + " " + bound + " at " + index)).build();
         assertEquals("NOT_START_CHARACTER at 0 Optional.empty -1", reader.parse("1"));
         assertEquals("NOT_IDENTIFIER_CHARACTER at 2 Optional[\u00E9!] 1", reader.parse("e\u0301!"));
@@ -496,7 +512,7 @@ class IdentifierParserTest {
     @Test
     void aRefusalOfThreeFunctionsNeverThrowsForALongText() {
         IdentifierRefusal<String> none = IdentifierRefusal.of((text, from, to, rule, index, value, valueIndex) -> null,
-                (text, from, to, constraint) -> null, (text, from, to, limit, bound, index) -> null);
+                (text, from, to, constraint, bound) -> null, (text, from, to, limit, bound, index) -> null);
         IdentifierParser<String> parser = parser(Normalization.NFC);
         for (String text : List.of("a".repeat(257), "a".repeat(100_000), "1".repeat(100_000))) {
             IdentifierParser<String> reader = Parsers.reading(parser, (t, from, to, value) -> value, none);
@@ -508,7 +524,7 @@ class IdentifierParserTest {
     @Test
     void aRefusalOfThreeFunctionsTakesNoNull() {
         IdentifierRefusal.SyntaxFunction<String> syntax = (text, from, to, rule, index, value, valueIndex) -> null;
-        IdentifierRefusal.ConstraintFunction<String> constraint = (text, from, to, broken) -> null;
+        IdentifierRefusal.ConstraintFunction<String> constraint = (text, from, to, broken, bound) -> null;
         IdentifierRefusal.LimitFunction<String> limit = (text, from, to, passed, bound, index) -> null;
         assertThrows(NullPointerException.class, () -> IdentifierRefusal.of(null, constraint, limit));
         assertThrows(NullPointerException.class, () -> IdentifierRefusal.of(syntax, null, limit));
@@ -533,7 +549,7 @@ class IdentifierParserTest {
         IdentifierParser<String> parser = parser(form);
         IdentifierParser<String> words = Parsers.reading(parser, (text, from, to, value) -> "reads", IdentifierRefusal.of(
                 (text, from, to, rule, index, value, valueIndex) -> IdentifierRefusal.detail(rule, index),
-                (text, from, to, constraint) -> fail("a length refused"),
+                (text, from, to, constraint, bound) -> fail("a length refused"),
                 (text, from, to, limit, bound, index) -> fail("a limit passed")));
         for (String text : List.of("", "\u00AD", "1", "a--", "a b", "a-", "ad\u200Cmin!", "\u00C9!", "e\u0301!", "a\uD800",
                 "\uD835\uDFCEa", "a\uDBFF\uDFFF")) {
@@ -569,9 +585,40 @@ class IdentifierParserTest {
         for (int length : new int[] {1, 5}) {
             String message = assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).parse("a".repeat(length)))
                     .getMessage();
-            assertTrue(message.endsWith(length == 1 ? "shorter than the parser's minLength, which is in code points"
-                    : "longer than the parser's maxLength, which is in code points"), message);
+            assertTrue(message.endsWith(length == 1 ? "shorter than the parser's minLength, 2 code points"
+                    : "longer than the parser's maxLength, 4 code points"), message);
         }
+    }
+
+    /** A length's figure is the option's: the parser's {@code minLength} or {@code maxLength}, set or by default. */
+    @Test
+    void aConstraintsBoundIsTheParsersFigure() {
+        assertEquals(2, assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).parse("a")).bound());
+        assertEquals(4, assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).parse("abcde")).bound());
+        assertEquals(256, assertThrows(IdentifierConstraintException.class,
+                () -> parser(Normalization.NFC).parse("a".repeat(257))).bound());
+    }
+
+    /**
+     * Every refusal a parse throws is of the sealed base, and a switch over it needs no {@code default}: this one does
+     * not compile if a kind is added.
+     */
+    @Test
+    void everyRefusalIsOneOfTheKindsTheBasePermits() {
+        IdentifierParser<String> parser = lengths(1, 3);
+        List<String> kinds = new ArrayList<>();
+        for (String text : List.of("1", "long", "a".repeat(8_193))) {
+            IdentifierParserException refused = assertThrows(IdentifierParserException.class, () -> parser.parse(text));
+            kinds.add(switch (refused) {
+                case IdentifierSyntaxException s -> "syntax " + s.rule();
+                case IdentifierConstraintException c -> "constraint " + c.constraint() + " " + c.bound();
+                case IdentifierLimitException l -> "limit " + l.limit() + " " + l.bound();
+            });
+            assertInstanceOf(IllegalArgumentException.class, refused);
+        }
+        assertEquals(List.of("syntax NOT_START_CHARACTER", "constraint MAX_LENGTH 3", "limit INPUT_LENGTH 8192"), kinds);
+        assertEquals(Set.of(IdentifierSyntaxException.class, IdentifierConstraintException.class,
+                IdentifierLimitException.class), Set.of(IdentifierParserException.class.getPermittedSubclasses()));
     }
 
     /**
@@ -672,7 +719,7 @@ class IdentifierParserTest {
                             Math.max(v.index(), 0))).orElse(value);
         }
         boolean reads = expected instanceof String;
-        Object bound = Parsers.reading(parser, AS_AN_OBJECT, REFUSED).parse(text);
+        Object bound = unbound(parser, Parsers.reading(parser, AS_AN_OBJECT, REFUSED).parse(text));
         if (!expected.equals(read(parser, text)) || !expected.equals(bound) || reads != parser.isValid(text)
                 || !parser.tryParse(text).equals(reads ? Optional.of(expected) : Optional.empty())) {
             assertEquals(expected, read(parser, text), text.chars().boxed().toList().toString());

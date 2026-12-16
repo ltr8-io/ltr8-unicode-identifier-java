@@ -53,9 +53,10 @@ public interface IdentifierRefusal<T> {
     /**
      * Answers {@code text[from, to)}, whose value, the text in the profile's form, has a length the parser declines.
      *
+     * @param bound the parser's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code points
      * @return the read's result
      */
-    T constraint(CharSequence text, int from, int to, Constraint constraint);
+    T constraint(CharSequence text, int from, int to, Constraint constraint, int bound);
 
     /**
      * Answers {@code text[from, to)}, which passes {@code limit}, a limit of this library's that no option moves. Nothing
@@ -81,7 +82,7 @@ public interface IdentifierRefusal<T> {
     interface ConstraintFunction<T> {
 
         /** As {@link IdentifierRefusal#constraint}. */
-        T constraint(CharSequence text, int from, int to, Constraint constraint);
+        T constraint(CharSequence text, int from, int to, Constraint constraint, int bound);
     }
 
     /** {@link IdentifierRefusal#limit} as a function of its own, for {@link #of}. */
@@ -112,8 +113,8 @@ public interface IdentifierRefusal<T> {
             }
 
             @Override
-            public T constraint(CharSequence text, int from, int to, Constraint broken) {
-                return constraint.constraint(text, from, to, broken);
+            public T constraint(CharSequence text, int from, int to, Constraint broken, int bound) {
+                return constraint.constraint(text, from, to, broken, bound);
             }
 
             @Override
