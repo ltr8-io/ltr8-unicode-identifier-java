@@ -17,8 +17,8 @@ package io.ltr8.unicode.identifier;
 
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text whose
- * length the parser declines. It says nothing of what the text holds, which was not judged, and so is no
- * {@link IdentifierSyntaxException}, nor one of these.
+ * value, the text in the profile's form, has a length the parser declines. It says nothing of what the value holds,
+ * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these.
  */
 public final class IdentifierConstraintException extends IllegalArgumentException {
 
@@ -30,10 +30,10 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
      */
     public enum Constraint {
 
-        /** The text holds fewer code points than {@link IdentifierParser#minLength()}. */
+        /** The value holds fewer code points than {@link IdentifierParser#minLength()}. */
         MIN_LENGTH,
 
-        /** The text holds more code points than {@link IdentifierParser#maxLength()}. */
+        /** The value holds more code points than {@link IdentifierParser#maxLength()}. */
         MAX_LENGTH
     }
 
@@ -41,8 +41,10 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
 
     IdentifierConstraintException(Constraint constraint) {
         super(switch (constraint) {
-            case MIN_LENGTH -> "the text is shorter than the parser's minLength, which is in code points";
-            case MAX_LENGTH -> "the text is longer than the parser's maxLength, which is in code points";
+            case MIN_LENGTH -> "the text, in the profile's form, is shorter than the parser's minLength, which is in code "
+                    + "points";
+            case MAX_LENGTH -> "the text, in the profile's form, is longer than the parser's maxLength, which is in code "
+                    + "points";
         });
         this.constraint = constraint;
     }

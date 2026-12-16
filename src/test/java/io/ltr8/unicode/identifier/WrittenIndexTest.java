@@ -101,17 +101,19 @@ class WrittenIndexTest {
     }
 
     /**
-     * The longest text a parser reads, refused at its last character, which a scan of every prefix normalizes 2,048
-     * times. Every form changes the text: each composes {@code A} and U+030A, decomposes U+00C5 or folds {@code A}.
+     * The longest value a parser reads, refused at its last character, which a scan of every prefix normalizes 2,048
+     * times. Every form changes the text: each composes {@code A} and U+030A, decomposes U+00C5 or folds {@code A}; the
+     * forms that decompose are given U+00C5 alone, which each makes two.
      */
     @ParameterizedTest
     @EnumSource(names = "NONE", mode = EnumSource.Mode.EXCLUDE)
-    void theLongestTextIsRefusedAtItsLastCharacter(Normalization form) {
+    void theLongestValueIsRefusedAtItsLastCharacter(Normalization form) {
         IdentifierParser parser = IdentifierParser.builder(Unicode.identifierProfile().normalization(form).build())
                 .maxLength(2_048).build();
-        String text = "A\u030A\u00C5".repeat(682) + "a!";
+        String text = form == Normalization.NFD || form == Normalization.NFKD ? "\u00C5".repeat(1_023) + "a!"
+                : "A\u030A\u00C5".repeat(682) + "a!";
         Refused refused = given(parser, text, 0, text.length());
-        assertEquals(2_047, refused.index);
+        assertEquals(text.length() - 1, refused.index);
         assertEquals(refused.value.length() - 1, refused.valueIndex);
     }
 
@@ -316,6 +318,8 @@ class WrittenIndexTest {
                         value.orElse(""), valueIndex)),
                 (t, start, end, constraint) -> {
                     throw new AssertionError(text + " refused for " + constraint);
+                }, (t, start, end, limit, bound, index) -> {
+                    throw new AssertionError(text + " refused for " + limit);
                 }));
     }
 
@@ -327,6 +331,8 @@ class WrittenIndexTest {
                 parser.profile().normalization(), text.substring(from, to), rule, index, value.orElseThrow(), valueIndex),
                 (t, start, end, constraint) -> {
                     throw new AssertionError(text + " refused for " + constraint);
+                }, (t, start, end, limit, bound, index) -> {
+                    throw new AssertionError(text + " refused for " + limit);
                 }));
     }
 

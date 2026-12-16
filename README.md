@@ -120,9 +120,9 @@ header.violation("content--type");
 ```
 
 **Which identifier is this text?** `IdentifierParser.builder(profile)` makes a parser, once, which then reads a text in
-one call. It judges the text's length, puts the text in the profile's form, judges what that makes as `violation` does,
-and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a profile in NFC, as the
-one character `é`.
+one call. It puts the text in the profile's form, judges the length of what that makes and then judges it as
+`violation` does, and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a
+profile in NFC, as the one character `é`.
 
 | Method                        | Answers                                                                            |
 |-------------------------------|------------------------------------------------------------------------------------|
@@ -132,8 +132,7 @@ one character `é`.
 | `parse(text, value, refusal)` | what your function `value` makes of the identifier, or what your `refusal` answers |
 | `reader(value, refusal)`      | an `IdentifierReader`, the parser with the two functions bound to it               |
 
-The first four take a range `[from, to)` too, after the text. A refusal is one of two kinds, neither a kind of the
-other:
+The first four take a range `[from, to)` too, after the text. A refusal is one of three kinds, none a kind of another:
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
@@ -142,17 +141,23 @@ other:
   is the start of the character you wrote that the form made it of. A lone surrogate is refused before anything else of
   the text, whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
-- `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
-  `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
+- `IdentifierConstraintException`: the parser declines the length of the value, the text in the profile's form, and
+  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
+- `IdentifierLimitException`: the text is longer than any parser reads, 8,192 code points, which no option moves.
+  `limit()` is `INPUT_LENGTH`, `bound()` 8,192, and `index()` where the 8,193rd code point starts. Store the text
+  another way, or read it with another reader. A minor version may add a limit; a caller that matches every limit keeps
+  a default arm.
 
-**A length is in code points**, of the text as it is given, so that every port of the library refuses the same texts. A
-lone surrogate counts one, and so does a pair. A text may hold 256 code points unless `maxLength` says otherwise, from 1
-to 2,048, and `minLength` is 0 unless it is set. There is no parser without a limit: it is what keeps the time of a read
-small, whatever the text. A limit of n code points is told from the text's length in UTF-16 units wherever that settles
-it, so a text of more than 2n units, or of fewer than a `minLength` of n, is judged with none of it read; any other is
-read no further than the answer needs, at most 2n units. The value has no limit of its own, and can hold 18 times as
-many code points as the text (`U+FDFA` in NFKC), so a caller who must bound what it stores checks the value.
+**A length is in code points**, so that every port of the library refuses the same texts, and two are counted.
+`minLength` and `maxLength` count the value, what you keep and compare: a value may hold 256 code points unless
+`maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. `e` and U+0301 are one code point
+under a profile in NFC, and `U+FDFA` eighteen in NFKC. The text as it is given may hold 8,192 code points at most,
+whatever the options: a form can take time that grows with the square of a text's length, and the limit is what keeps
+the time of a read small, whatever the text. It is told from the text's length in UTF-16 units wherever that settles it,
+and a text past it is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so
+is refused for the surrogate whatever its length. The order is the limit, a lone surrogate, `minLength`, `maxLength`,
+and then the profile.
 
 **How do I build my own value, or word my own refusal?** Give the parser two functions, and bind them once where many texts
 are read. They are the two that the family's other Java parsers take:
@@ -169,6 +174,10 @@ IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64)
                 },
                 (text, from, to, constraint) -> {
                     errors.add("the column is longer than 64 characters");
+                    return null;
+                },
+                (text, from, to, limit, bound, index) -> {
+                    errors.add("the column is longer than " + bound + " characters, the most read");
                     return null;
                 }));
 
@@ -189,8 +198,8 @@ columns.read("total, 2nd", 7, 10);   // null, and errors holds
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
   none of the text; the code point refused chooses the reason a refused start is given, and is not named.
-- **A refusal answers both kinds**, `syntax` and `constraint`, since every parser has a limit on a length whatever you
-  set: `IdentifierRefusal.of(syntax, constraint)` makes one of a function for each.
+- **A refusal answers every kind**, `syntax`, `constraint` and `limit`, since every parser has a bound on a length and a
+  limit whatever you set: `IdentifierRefusal.of(syntax, constraint, limit)` makes one of a function for each.
 
 What either returns, `null` included, or throws is the read's. A reader is immutable, and safe to share between threads
 where its functions are.
@@ -346,7 +355,7 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than `maxLength` code points is refused with no copy. A parse with functions
+  already is answered itself, and a text of more than 8,192 code points is refused with no copy. A parse with functions
   that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
