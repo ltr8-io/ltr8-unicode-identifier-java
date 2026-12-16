@@ -57,7 +57,7 @@ class HubVectorsTest {
             Stream.concat(Stream.of(Rule.EMPTY, Rule.NOT_START_CHARACTER, Rule.JOINER_OUT_OF_CONTEXT,
                     Rule.MEDIAL_AFTER_MEDIAL, Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END).map(Rule::name),
                     Stream.of(Limit.values()).map(Limit::name)).collect(Collectors.toMap(name -> name, name -> true)),
-            LENGTHS, LENGTHS, false).carryingValues());
+            LENGTHS, LENGTHS, false));
 
     /** The capability this port lacks, as the hub's {@code docs/differences.md} declares it: it reads characters. */
     private static final Set<String> LACKS = Set.of("octets");
@@ -70,47 +70,38 @@ class HubVectorsTest {
     private static final String AFTER = "\uDE00a";
 
     /**
-     * What a way in answers, in a case's terms: the identifier; or a reason, its index in code points, from the start of
-     * the text or of the value, and the value where the index is into it; or a constraint.
+     * What a way in answers, in a case's terms: the identifier; or a reason and its index in code points from the start
+     * of the text; or a constraint. No case carries a value: the index is always into the caller's own text.
      */
-    private record Answer(String accepted, String reason, Integer index, String value, String constraint) {
+    private record Answer(String accepted, String reason, Integer index, String constraint) {
 
         static Answer of(Case c) {
             Refusal refused = c.refused();
             return refused == null ? accepted((String) c.accepted())
-                    : new Answer(null, refused.reason(), refused.index(), refused.value(), refused.constraint());
+                    : new Answer(null, refused.reason(), refused.index(), refused.constraint());
         }
 
         static Answer accepted(String identifier) {
-            return new Answer(identifier, null, null, null, null);
+            return new Answer(identifier, null, null, null);
         }
 
-        static Answer refused(String text, int from, Rule rule, int index, Optional<String> value, int valueIndex) {
-            int at = value.map(v -> Case.codePoints(v, valueIndex)).orElseGet(() -> Case.codePoints(text, index - from));
-            return new Answer(null, rule.name(), at, value.orElse(null), null);
-        }
-
-        /**
-         * What the exception carries of this answer: a syntax error's rule, and not the value or the index into it; or the
-         * whole of any other.
-         */
-        Answer thrown() {
-            return reason == null || isLimit(reason) ? this : new Answer(null, reason, null, null, null);
+        static Answer refused(String text, int from, Rule rule, int index) {
+            return new Answer(null, rule.name(), Case.codePoints(text, index - from), null);
         }
 
         static Answer refused(Constraint constraint) {
-            return new Answer(null, null, null, null, constraint.name().toLowerCase(Locale.ROOT));
+            return new Answer(null, null, null, constraint.name().toLowerCase(Locale.ROOT));
         }
 
         /** A limit is stated as a reason is, by its name and its index in code points from the start of the text. */
         static Answer refused(String text, int from, Limit limit, int index) {
-            return new Answer(null, limit.name(), Case.codePoints(text, index - from), null, null);
+            return new Answer(null, limit.name(), Case.codePoints(text, index - from), null);
         }
 
         @Override
         public String toString() {
             return accepted != null ? "read " + HubSuite.show(accepted)
-                    : "refused " + HubSuite.expected(new Refusal(reason, index, value, constraint, false));
+                    : "refused " + HubSuite.expected(new Refusal(reason, index, null, constraint, false));
         }
     }
 
@@ -159,9 +150,9 @@ class HubVectorsTest {
             answers("parse" + of + "), reading", expected, given.answer, differences);
             Given givenRanged = Parsers.reading(parser, ranged, ranged).parse(around, from, to);
             answers("parse" + of + ", from, to), reading", expected, givenRanged.answer, differences);
-            // The exception carries the rule and the index the functions were given.
-            same("parse" + of + ")", given.thrown(), caught(text, 0, () -> parser.parse(whole)), differences);
-            same("parse" + of + ", from, to)", givenRanged.thrown(),
+            // The exception carries the rule and the index into the caller's text, which a case states.
+            same("parse" + of + ")", given, caught(text, 0, () -> parser.parse(whole)), differences);
+            same("parse" + of + ", from, to)", givenRanged,
                     caught(text, from, () -> parser.parse(around, from, to)), differences);
 
             Optional<String> identifier = Optional.ofNullable(expected.accepted());
@@ -214,10 +205,6 @@ class HubVectorsTest {
      * the start of the range, or null where nothing is refused at a character.
      */
     private record Given(Answer answer, Integer at) {
-
-        Given thrown() {
-            return new Given(answer.thrown(), at);
-        }
     }
 
     /** What a raising read answers, its exception read as a refusal. Any other exception fails the case. */
@@ -225,7 +212,7 @@ class HubVectorsTest {
         try {
             return new Given(Answer.accepted(read.get()), null);
         } catch (IdentifierSyntaxException e) {
-            return new Given(new Answer(null, e.rule().name(), null, null, null),
+            return new Given(Answer.refused(text, from, e.rule(), e.index()),
                     Case.codePoints(text, e.index() - from));
         } catch (IdentifierConstraintException e) {
             return new Given(Answer.refused(e.constraint()), null);
@@ -236,8 +223,9 @@ class HubVectorsTest {
 
     /**
      * The caller's functions, which are given the range the read was given, and throw nothing. Where the form changed the
-     * text, the value is the form's and the index into the text comes back to the character the value refuses; a length
-     * is held to the parser's figure.
+     * text, the value is the form's and the index into it, held by property, comes back to the character in the text
+     * that the answer's index is at; a length is held to the parser's figure. The index a case states is the one into
+     * the caller's text, whichever form the profile has.
      */
     private record Functions(String text, int from, int to, IdentifierParser<String> parser, List<String> differences)
             implements IdentifierValue<Given>, IdentifierRefusal<Given> {
@@ -252,20 +240,31 @@ class HubVectorsTest {
         public Given syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value,
                             int valueIndex) {
             range(start, end);
-            if (value.isEmpty() != (valueIndex == -1)) {
-                differences.add("given the value " + value + " and the index " + valueIndex + " into it");
-            }
             Normalization form = parser.profile().normalization();
+            String formed = form.apply(text);
+            // The value is given exactly where the form changed the text, and is then the form's.
+            // A lone surrogate is refused at its own place before any form, and is given none.
+            if (value.isPresent() != !(formed.equals(text) || lone(sequence, start, end, index))) {
+                differences.add("given the value " + value + " where the form " + (formed.equals(text) ? "left" : "changed")
+                        + " the text, or the refusal is at a lone surrogate");
+            }
             if (value.isPresent()) {
-                if (!value.get().equals(form.apply(text))) {
+                if (!value.get().equals(formed)) {
                     differences.add("given the value " + value.get() + ", not the form's");
+                }
+                // The index into the value is the one the profile refuses the value at, and 0 for a value that is empty.
+                int expectedValueIndex = rule == Rule.EMPTY ? 0
+                        : parser.profile().violation(value.get()).map(Violation::index).orElse(-2);
+                if (valueIndex != expectedValueIndex) {
+                    differences.add("given the index " + valueIndex + " into the value, not " + expectedValueIndex);
                 }
                 if (rule != Rule.EMPTY) {
                     differences.addAll(WrittenIndexTest.comesBack(form, sequence, start, end, index, valueIndex));
                 }
+            } else if (valueIndex != -1) {
+                differences.add("given the index " + valueIndex + " into no value");
             }
-            return new Given(Answer.refused(text, from, rule, index, value, valueIndex),
-                    Case.codePoints(text, index - from));
+            return new Given(Answer.refused(text, from, rule, index), Case.codePoints(text, index - from));
         }
 
         @Override
@@ -284,6 +283,15 @@ class HubVectorsTest {
                 differences.add("given the bound " + bound);
             }
             return new Given(Answer.refused(text, from, limit, index), null);
+        }
+
+        private static boolean lone(CharSequence sequence, int start, int end, int index) {
+            if (index >= end) {
+                return false;
+            }
+            char at = sequence.charAt(index);
+            return Character.isHighSurrogate(at) ? !(index + 1 < end && Character.isLowSurrogate(sequence.charAt(index + 1)))
+                    : Character.isLowSurrogate(at) && !(index > start && Character.isHighSurrogate(sequence.charAt(index - 1)));
         }
 
         private void range(int start, int end) {
@@ -335,14 +343,8 @@ class HubVectorsTest {
         }
         Rule rule = Rule.valueOf(refused.reason());
         Rule other = rule == Rule.NOT_IDENTIFIER_CHARACTER ? Rule.MEDIAL_AT_END : Rule.NOT_IDENTIFIER_CHARACTER;
-        String value = refused.value();
-        // Another value: the text itself, where the refusal carries none, and none or a longer one where it carries one.
-        String none = value == null ? c.input() : null;
-        String longer = value == null ? c.input() + "a" : value + "a";
-        return Stream.of(refusing(c, new Refusal(other.name(), refused.index(), value, null, false)),
-                refusing(c, new Refusal(rule.name(), refused.index() + 1, value, null, false)),
-                refusing(c, new Refusal(rule.name(), refused.index(), none, null, false)),
-                refusing(c, new Refusal(rule.name(), refused.index(), longer, null, false)),
+        return Stream.of(refusing(c, new Refusal(other.name(), refused.index(), null, null, false)),
+                refusing(c, new Refusal(rule.name(), refused.index() + 1, null, null, false)),
                 refusing(c, new Refusal(null, null, null, "max_length", false)), accepting(c, c.input()));
     }
 

@@ -258,8 +258,9 @@ part; the upload is `curl`.
   (`inARangeAnIndexIsIntoTheLargerText`). Where the form changed the text, the refusal function is given the value and
   the index into it as well (`aRefusalIsGivenTheValueOnlyWhereTheFormChangedTheText`), and the index into the text is
   the start of the character written whose form holds the one refused: the last boundary whose prefix normalizes to a
-  prefix of the value ending at or before the value's index (`WrittenIndexTest`, and every hub case that carries a
-  value, `HubVectorsTest`). `WrittenIndex` finds it by bisecting the boundaries, a text of n code points normalized
+  prefix of the value ending at or before the value's index (`WrittenIndexTest`, and every hub case, `HubVectorsTest`,
+  which holds the exception's index to the case's and the function's value and index into it by property: no case
+  carries a value). `WrittenIndex` finds it by bisecting the boundaries, a text of n code points normalized
   O(log n) times and not once a prefix: a refusal at the end of a text of 8,192 code points that NFKC_CASEFOLD
   shortens to 2,048 or fewer takes 15 to 25 ms, where the scan of every prefix takes 4.7 s. It answers as that scan
   does, which `WrittenIndexTest` keeps to judge it by (`aRandomTextIsRefusedWhereTheScanOfEveryPrefixRefusesIt`). The
