@@ -20,6 +20,7 @@ import io.ltr8.unicode.identifier.Violation.Rule;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -406,6 +407,52 @@ class IdentifierProfileTest {
         assertEquals(List.of(Rule.MEDIAL_AT_END, 1, (int) '-'), where(refusal(kebab, "a-")));
         assertEquals("the character at index 0 cannot start an identifier -- an identifier never begins with a digit or "
                 + "a sign", refuses(DASH_CONTINUES, "2d"));
+    }
+
+    /**
+     * A caller that words a refusal itself takes the reason from the profile: what the library's own messages say after
+     * their subject, naming the profile's characters and none of the text.
+     */
+    @Test
+    void aRefusalIsExplainedInTheProfilesOwnTerms() {
+        IdentifierProfile kebab = profile(Base.XID, Base.XID, "", "", "-", "", Normalization.NFC);
+        IdentifierProfile dollar = profile(Base.XID, Base.XID, "$", "", "", "q", Normalization.NFKC);
+        assertEquals(Map.of(
+                Rule.EMPTY, "is empty, and an identifier may not be",
+                Rule.NOT_NORMALIZED, "is not in NFKC form",
+                Rule.NOT_START_CHARACTER, "cannot start an identifier -- its Start characters are XID_Start and '$'",
+                Rule.JOINER_OUT_OF_CONTEXT, "is a join control outside the contexts UTS #39 \u00A73.1.1.1 permits -- it has "
+                        + "no shaping effect here, so it is invisible",
+                Rule.MEDIAL_AFTER_MEDIAL, "follows another medial character",
+                Rule.NOT_IDENTIFIER_CHARACTER, "cannot appear in an identifier",
+                Rule.MEDIAL_AT_END, "is a medial character and cannot end an identifier",
+                Rule.RESTRICTED_CHARACTER, "is Identifier_Status=Restricted (UTS #39)"),
+                Map.of(Rule.EMPTY, dollar.explain(Rule.EMPTY, -1),
+                        Rule.NOT_NORMALIZED, dollar.explain(Rule.NOT_NORMALIZED, -1),
+                        Rule.NOT_START_CHARACTER, dollar.explain(Rule.NOT_START_CHARACTER, '2'),
+                        Rule.JOINER_OUT_OF_CONTEXT, dollar.explain(Rule.JOINER_OUT_OF_CONTEXT, Unicode.ZWNJ),
+                        Rule.MEDIAL_AFTER_MEDIAL, kebab.explain(Rule.MEDIAL_AFTER_MEDIAL, '-'),
+                        Rule.NOT_IDENTIFIER_CHARACTER, dollar.explain(Rule.NOT_IDENTIFIER_CHARACTER, '!'),
+                        Rule.MEDIAL_AT_END, kebab.explain(Rule.MEDIAL_AT_END, '-'),
+                        Rule.RESTRICTED_CHARACTER, dollar.explain(Rule.RESTRICTED_CHARACTER, 0xFB01)));
+        // The character refused chooses the reason a refused start is given, and is not named in it.
+        assertEquals("cannot start an identifier -- this profile excludes it",
+                dollar.explain(Rule.NOT_START_CHARACTER, 'q'));
+        assertEquals("cannot start an identifier -- an identifier never begins with a digit or a sign",
+                kebab.explain(Rule.NOT_START_CHARACTER, '2'));
+        assertEquals("cannot start an identifier", kebab.explain(Rule.NOT_START_CHARACTER, 0x0301));
+        assertEquals("cannot start an identifier", kebab.explain(Rule.NOT_START_CHARACTER, -1));
+        for (String text : List.of("", "cafe\u0301", "2d", "ab\u200Cc", "a--b", "a!", "a-", "q", "\u0301")) {
+            for (IdentifierProfile profile : List.of(kebab, dollar)) {
+                profile.violation(text).ifPresent(violation -> assertEquals(violation.message(),
+                        (violation.index() < 0 ? "the text " : "the character at index " + violation.index() + " ")
+                                + profile.explain(violation.rule(), violation.codePoint())));
+            }
+        }
+        Violation restricted = Unicode.runtime().restrictedCharacter("a\uFB01", dollar).orElseThrow();
+        assertEquals("the character at index 1 " + dollar.explain(Rule.RESTRICTED_CHARACTER, 0xFB01),
+                restricted.message());
+        assertThrows(NullPointerException.class, () -> dollar.explain(null, -1));
     }
 
     /** The index is a {@code String} index: a supplementary character before the offender counts two. */

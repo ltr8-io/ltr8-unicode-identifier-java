@@ -10,6 +10,18 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   1.0.1's held the whole text. A `Violation` still carries its `codePoint`. Code that read the text or a code point out
   of a message reads `index()` and `codePoint()`, and a caller that shows the text quotes it itself, with
   ltr8-unicode-units' `io.ltr8.unicode.units.Quote`. In the parser, which no release has carried yet:
+  - Changed: a refusal's index is always into the text passed, the exception's and the one `IdentifierRefusal.syntax`
+    is given. Where the profile's form changed the text, it is the start of the character written that the form made
+    the refused one of; it was into the value
+    ([#58](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/58)).
+  - Changed: `IdentifierRefusal.syntax` and `IdentifierRefusal.SyntaxFunction.syntax` take
+    `Optional<String> value, int valueIndex`: what the form made, where it changed the text, and the index of the
+    character refused in it, -1 where there is none. A refusal function gains the parameter `valueIndex`.
+  - Changed: `IdentifierRefusal.detail(text, from, to, rule, index, value)` is `detail(rule, index)`, its words a
+    predicate on the text with the index into it.
+  - Added: `IdentifierProfile.explain(rule, codePoint)`, why the profile refuses under a rule, in the words the
+    library's messages put after their subject, for a caller that words a refusal itself. The messages of `Violation`
+    are built from it.
   - Removed: `IdentifierSyntaxException.value()`, the text the profile's form made. The exception carries `rule()` and
     `index()` alone, and its message neither quotes the text nor names a code point; a caller that wants the value
     passes a refusal of its own, which is given it.

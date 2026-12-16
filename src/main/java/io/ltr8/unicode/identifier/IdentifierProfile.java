@@ -259,20 +259,19 @@ public final class IdentifierProfile {
         Objects.checkFromToIndex(from, to, text.length());
         if (from == to) {
             return Optional.of(new Violation(Violation.Rule.EMPTY, -1, -1,
-                    "the text is empty, and an identifier may not be"));
+                    "the text " + explain(Violation.Rule.EMPTY, -1)));
         }
         // Before anything else: UTS #39 §3.1.1.1's global conditions include NFC, and Unicode.joinerPermitted is
         // written to that assumption rather than re-checking it per joiner.
         if (!normalization.isNormalized(text, from, to)) {
             return Optional.of(new Violation(Violation.Rule.NOT_NORMALIZED, -1, -1,
-                    "the text is not in " + normalization + " form"));
+                    "the text " + explain(Violation.Rule.NOT_NORMALIZED, -1)));
         }
         Misplaced found = misplaced(text, from, to);
         if (found == null) {
             return Optional.empty();
         }
-        String why = found.rule == Violation.Rule.NOT_START_CHARACTER ? whyNotStart(found.codePoint) : "";
-        return at(found.rule, found.codePoint, found.index, words(found.rule) + why);
+        return at(found.rule, found.codePoint, found.index);
     }
 
     /** The rule a text in the profile's form breaks, with the character that breaks it, or -1 where the text is empty. */
@@ -317,16 +316,45 @@ public final class IdentifierProfile {
         return null;
     }
 
-    /** What a refusal says of the character a {@link Misplaced} names. */
-    static String words(Violation.Rule rule) {
+    /**
+     * Why this profile refuses under {@code rule}, in English for a person: a predicate on the character refused, such as
+     * {@code "cannot start an identifier -- an identifier never begins with a digit or a sign"}, or for
+     * {@link Violation.Rule#EMPTY EMPTY} and {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}, which refuse a text
+     * and no character of it, a predicate on the text. It is what this library's own messages say after their subject,
+     * for a caller that words a refusal with a subject of its own, the text quoted, say. It names this profile's own
+     * characters, and never one of a text.
+     *
+     * <p>{@code codePoint} is the character refused, or -1 where there is none. It chooses the reason that
+     * {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER} gives, which is that this profile excludes it, that
+     * no identifier begins with a digit or a sign, or which characters the profile starts a name with; no other rule
+     * reads it. Its words may change, and it is not a format to parse.
+     *
+     * @throws NullPointerException if {@code rule} is null
+     */
+    public String explain(Violation.Rule rule, int codePoint) {
+        return switch (Objects.requireNonNull(rule, "rule")) {
+            case EMPTY -> "is empty, and an identifier may not be";
+            case NOT_NORMALIZED -> "is not in " + normalization + " form";
+            case NOT_START_CHARACTER -> predicate(rule) + whyNotStart(codePoint);
+            default -> predicate(rule);
+        };
+    }
+
+    /**
+     * What a refusal says of the character refused under {@code rule}, which is the same in every profile: so
+     * {@link IdentifierRefusal#detail}, which has no profile, words a refusal as {@link #explain} does, but for its
+     * reason.
+     */
+    static String predicate(Violation.Rule rule) {
         return switch (rule) {
-            case NOT_START_CHARACTER -> " cannot start an identifier";
-            case JOINER_OUT_OF_CONTEXT -> " is a join control outside the contexts UTS #39 §3.1.1.1 permits -- it has no "
+            case NOT_START_CHARACTER -> "cannot start an identifier";
+            case JOINER_OUT_OF_CONTEXT -> "is a join control outside the contexts UTS #39 §3.1.1.1 permits -- it has no "
                     + "shaping effect here, so it is invisible";
-            case MEDIAL_AFTER_MEDIAL -> " follows another medial character";
-            case NOT_IDENTIFIER_CHARACTER -> " cannot appear in an identifier";
-            case MEDIAL_AT_END -> " is a medial character and cannot end an identifier";
-            default -> " is refused as " + rule;
+            case MEDIAL_AFTER_MEDIAL -> "follows another medial character";
+            case NOT_IDENTIFIER_CHARACTER -> "cannot appear in an identifier";
+            case MEDIAL_AT_END -> "is a medial character and cannot end an identifier";
+            case RESTRICTED_CHARACTER -> "is Identifier_Status=Restricted (UTS #39)";
+            default -> "is refused as " + rule;
         };
     }
 
@@ -583,8 +611,7 @@ public final class IdentifierProfile {
         int i = restrictedIndex(text, from, to, unicode);
         return i < 0
                 ? Optional.empty()
-                : at(Violation.Rule.RESTRICTED_CHARACTER, TextRange.codePointAt(text, i, to), i,
-                        " is Identifier_Status=Restricted (UTS #39)");
+                : at(Violation.Rule.RESTRICTED_CHARACTER, TextRange.codePointAt(text, i, to), i);
     }
 
     /** The index of the first restricted character of {@code text[from, to)}, or -1. */
@@ -605,7 +632,7 @@ public final class IdentifierProfile {
     }
 
     /** The code point is the violation's to carry, and its message's only by index: a message is safe to log. */
-    private static Optional<Violation> at(Violation.Rule rule, int cp, int index, String why) {
-        return Optional.of(new Violation(rule, index, cp, "the character at index " + index + why));
+    private Optional<Violation> at(Violation.Rule rule, int cp, int index) {
+        return Optional.of(new Violation(rule, index, cp, "the character at index " + index + " " + explain(rule, cp)));
     }
 }

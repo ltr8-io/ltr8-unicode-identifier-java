@@ -137,9 +137,10 @@ other:
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
-  `MEDIAL_AT_END`. `index()` is the character refused, in what the profile's form made of the text where that is not the
-  text, and in the text otherwise; `detail()` says which. A lone surrogate is refused before anything else of the text,
-  whatever the form would make of it.
+  `MEDIAL_AT_END`. `index()` is where the character refused starts in the text you passed. Where the profile's form
+  changed the text, the character refused may be one the text does not hold, a space of `U+FDFA` in NFKC, and the index
+  is the start of the character you wrote that the form made it of. A lone surrogate is refused before anything else of
+  the text, whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
   `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
@@ -162,8 +163,8 @@ record Column(String name, int at) {}
 IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64).build().reader(
         (text, from, to, value) -> new Column(value, from),
         IdentifierRefusal.of(
-                (text, from, to, rule, index, value) -> {
-                    errors.add("the column " + IdentifierRefusal.detail(text, from, to, rule, index, value));
+                (text, from, to, rule, index, value, valueIndex) -> {
+                    errors.add("the column " + IdentifierRefusal.detail(rule, index));
                     return null;
                 },
                 (text, from, to, constraint) -> {
@@ -180,9 +181,14 @@ columns.read("total, 2nd", 7, 10);   // null, and errors holds
   is called once for a text that reads, and never for one refused. A rule of your own, a pattern or a list of names, is
   judged there.
 - **The refusal function**, an `IdentifierRefusal`, is given the text, its range and what `IdentifierSyntaxException`
-  would carry, with no exception made, and what the profile's form made of the text, `value`, where that is not the text:
-  the index is into it there. `IdentifierRefusal.detail` words it, as the exception's `detail()` and message do.
-  `IdentifierRefusal.throwing()` throws what `parse` throws.
+  would carry, with no exception made: the rule and the index into the text. Where the form changed the text it is given
+  what the form made, `value`, and the index of the character refused in it, `valueIndex`, which a message that shows
+  the character reads it at; elsewhere `value` is empty and `valueIndex` -1. `IdentifierRefusal.detail` words a refusal
+  with neither, as the exception's `detail()` and message do. `IdentifierRefusal.throwing()` throws what `parse` throws.
+- **A message of your own**, one that quotes the text, say, takes its reason from the profile:
+  `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
+  `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
+  none of the text; the code point refused chooses the reason a refused start is given, and is not named.
 - **A refusal answers both kinds**, `syntax` and `constraint`, since every parser has a limit on a length whatever you
   set: `IdentifierRefusal.of(syntax, constraint)` makes one of a function for each.
 

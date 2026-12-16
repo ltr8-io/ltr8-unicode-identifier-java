@@ -243,17 +243,29 @@ part; the upload is `curl`.
   for a lone surrogate, which it refuses before the form is applied, whatever the form and the profile
   (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
   It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
-  (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
-  there is one (`aRefusalIsGivenTheValueOnlyWhereTheFormChangedTheText`,
-  `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`). The exception carries the rule and the index alone, and no
-  value.
+  (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is always into the caller's sequence
+  (`inARangeAnIndexIsIntoTheLargerText`). Where the form changed the text, the refusal function is given the value and
+  the index into it as well (`aRefusalIsGivenTheValueOnlyWhereTheFormChangedTheText`), and the index into the text is
+  the start of the character written whose form holds the one refused: the last boundary whose prefix normalizes to a
+  prefix of the value ending at or before the value's index (`WrittenIndexTest`, and every hub case that carries a
+  value, `HubVectorsTest`). `WrittenIndex` finds it by bisecting the boundaries, a text of n code points normalized
+  O(log n) times and not once a prefix: a refusal of the longest text at its end takes 9 ms in NFKC_CASEFOLD, where
+  the scan of every prefix took 450, and a long run a profile refuses within took seconds. It answers as that scan
+  does, which `WrittenIndexTest` keeps to judge it by (`aRandomTextIsRefusedWhereTheScanOfEveryPrefixRefusesIt`). The
+  length of a prefix's form is not monotone (`theFormOfALongerPrefixCanBeShorter`), and the bisection is exact only
+  by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
+  break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
+  no value.
 - The parser's functions are the family's other Java parsers': `parse(text, from, to, value, refusal)`,
   `reader(value, refusal)`, and names and an order of parameters that are theirs. A value function is called for a text
   that reads and no other, and what a function returns or throws is the parse's
   (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Neither it nor a
   reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
-  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). A caller's own rule, a pattern or a list
-  of names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
+  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses is worded once,
+  by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal take; `detail`
+  has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused start is given
+  (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of
+  names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
   default: one that threw would make a lambda throw for a length the caller never set, so `of` takes a function for
   each (`aRefusalOfTwoFunctionsNeverThrowsForALongText`).
 - A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no

@@ -32,7 +32,7 @@ class IdentifierParseAllocationTest {
     private static final IdentifierParser PARSER = IdentifierParser.builder(Unicode.identifierProfile().build()).build();
     private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
     private static final IdentifierRefusal<String> NULL = IdentifierRefusal.of(
-            (text, from, to, rule, index, value) -> null, (text, from, to, constraint) -> null);
+            (text, from, to, rule, index, value, valueIndex) -> null, (text, from, to, constraint) -> null);
     private static final IdentifierReader<String> READER = PARSER.reader(AS_IT_IS, NULL);
     private static final IdentifierReader<String> THROWING = PARSER.reader(AS_IT_IS, IdentifierRefusal.throwing());
 

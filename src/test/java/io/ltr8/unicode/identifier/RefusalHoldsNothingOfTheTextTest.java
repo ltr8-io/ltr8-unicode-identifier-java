@@ -122,7 +122,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 "9QZXW")));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
                 message(() -> parser.parse("xyQZX!Wz", 2, 7)));
-        assertEquals("the text has a character at index 4 of its normalized form that cannot appear in an identifier",
+        assertEquals("the text has a character at index 5 that cannot appear in an identifier",
                 message(() -> parser.parse("QZXe\u0301!W")));
         assertEquals("the text is longer than the parser's maxLength, which is in code points",
                 message(() -> parser.parse("QZXW".repeat(70))));

@@ -35,13 +35,17 @@ public interface IdentifierRefusal<T> {
     /**
      * Answers {@code text[from, to)}, which is no identifier of the parser's profile. {@link #detail} words it.
      *
-     * @param rule  the rule broken, one of the six {@link IdentifierSyntaxException#rule()} names
-     * @param index the index of the character refused: into {@code value} where there is one, from 0, and otherwise into
-     *              {@code text}, not into the range
-     * @param value what the profile's form made of the range, where that is not the text the range holds
+     * @param rule       the rule broken, one of the six {@link IdentifierSyntaxException#rule()} names
+     * @param index      where the character refused starts in {@code text}, not in the range. Where the form changed the
+     *                   range, it is the start of the character written whose form holds the one refused, and of a run
+     *                   that the form composes or reorders as one, the run's first; an empty value has none, and is
+     *                   refused at {@code from}
+     * @param value      what the profile's form made of the range, where that is not the text the range holds, and
+     *                   otherwise empty
+     * @param valueIndex the index of the character refused in {@code value}, or -1 where {@code value} is empty
      * @return the read's result
      */
-    T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value);
+    T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value, int valueIndex);
 
     /**
      * Answers {@code text[from, to)}, whose length the parser declines.
@@ -55,7 +59,8 @@ public interface IdentifierRefusal<T> {
     interface SyntaxFunction<T> {
 
         /** As {@link IdentifierRefusal#syntax}. */
-        T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value);
+        T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
+                 int valueIndex);
     }
 
     /** {@link IdentifierRefusal#constraint} as a function of its own, for {@link #of}. */
@@ -78,8 +83,9 @@ public interface IdentifierRefusal<T> {
         return new IdentifierRefusal<>() {
 
             @Override
-            public T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
-                return syntax.syntax(text, from, to, rule, index, value);
+            public T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
+                            int valueIndex) {
+                return syntax.syntax(text, from, to, rule, index, value, valueIndex);
             }
 
             @Override
@@ -99,16 +105,14 @@ public interface IdentifierRefusal<T> {
     }
 
     /**
-     * What is wrong with {@code text[from, to)}, which a parse refused with these arguments, as
+     * What is wrong with a text, which a parse refused with this rule at this index into it, as
      * {@link IdentifierSyntaxException#detail()} and its message word it: a predicate on the text that holds no character
-     * of it or of {@code value}, {@code "has a character at index 0 that cannot start an identifier"}.
+     * of it, {@code "has a character at index 0 that cannot start an identifier"}.
      */
-    static String detail(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
+    static String detail(Violation.Rule rule, int index) {
         if (rule == Violation.Rule.EMPTY) {
-            return value.isPresent() ? "is empty once normalized, and an identifier may not be"
-                    : "is empty, and an identifier may not be";
+            return "is empty, or empty once normalized, and an identifier may not be";
         }
-        return "has a character at index " + index + (value.isPresent() ? " of its normalized form" : "") + " that"
-                + IdentifierProfile.words(rule);
+        return "has a character at index " + index + " that " + IdentifierProfile.predicate(rule);
     }
 }

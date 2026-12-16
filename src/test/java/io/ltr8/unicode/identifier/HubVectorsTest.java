@@ -69,7 +69,7 @@ class HubVectorsTest {
 
     /**
      * What a way in answers, in a case's terms: the identifier; or a reason, its index in code points, from the start of
-     * the text or of the value, and the value there is; or a constraint.
+     * the text or of the value, and the value where the index is into it; or a constraint.
      */
     private record Answer(String accepted, String reason, Integer index, String value, String constraint) {
 
@@ -83,12 +83,12 @@ class HubVectorsTest {
             return new Answer(identifier, null, null, null, null);
         }
 
-        static Answer refused(String text, int from, Rule rule, int index, Optional<String> value) {
-            int at = value.map(v -> Case.codePoints(v, index)).orElseGet(() -> Case.codePoints(text, index - from));
+        static Answer refused(String text, int from, Rule rule, int index, Optional<String> value, int valueIndex) {
+            int at = value.map(v -> Case.codePoints(v, valueIndex)).orElseGet(() -> Case.codePoints(text, index - from));
             return new Answer(null, rule.name(), at, value.orElse(null), null);
         }
 
-        /** What the exception carries of this answer: the rule, and not the value. */
+        /** What the exception carries of this answer: the rule, and not the value or the index into it. */
         Answer thrown() {
             return reason == null ? this : new Answer(null, reason, null, null, null);
         }
@@ -136,13 +136,14 @@ class HubVectorsTest {
         int from = BEFORE.length();
         int to = from + text.length();
         Answer expected = Answer.of(c);
+        Normalization form = parser.profile().normalization();
         List<String> differences = new ArrayList<>();
         for (boolean builder : new boolean[] {false, true}) {
             String of = builder ? "(StringBuilder" : "(String";
             CharSequence whole = builder ? new StringBuilder(text) : text;
             CharSequence around = builder ? new StringBuilder(larger) : larger;
-            Functions functions = new Functions(text, 0, text.length());
-            Functions ranged = new Functions(text, from, to);
+            Functions functions = new Functions(text, 0, text.length(), form, differences);
+            Functions ranged = new Functions(text, from, to, form, differences);
 
             Given given = parser.parse(whole, functions, functions);
             answers("parse" + of + ", value, refusal)", expected, given.answer, differences);
@@ -153,9 +154,9 @@ class HubVectorsTest {
             answers("reader.read" + of + ", from, to)", expected,
                     parser.reader(ranged, ranged).read(around, from, to).answer, differences);
             // The exception carries the rule and the index the functions were given.
-            same("parse" + of + ")", given.thrown(), caught(() -> parser.parse(whole)), differences);
+            same("parse" + of + ")", given.thrown(), caught(text, 0, () -> parser.parse(whole)), differences);
             same("parse" + of + ", from, to)", givenRanged.thrown(),
-                    caught(() -> parser.parse(around, from, to)), differences);
+                    caught(text, from, () -> parser.parse(around, from, to)), differences);
 
             Optional<String> identifier = Optional.ofNullable(expected.accepted());
             same("tryParse" + of + ")", identifier, parser.tryParse(whole), differences);
@@ -202,7 +203,10 @@ class HubVectorsTest {
                 .orElseThrow(() -> new IllegalStateException("no option is named " + name));
     }
 
-    /** What a function answers, in a case's terms, and the index a refusal is given, or null where there is none. */
+    /**
+     * What a function answers, in a case's terms, and where a refusal is: the index into the text, in code points from
+     * the start of the range, or null where nothing is refused at a character.
+     */
     private record Given(Answer answer, Integer at) {
 
         Given thrown() {
@@ -211,18 +215,23 @@ class HubVectorsTest {
     }
 
     /** What a raising read answers, its exception read as a refusal. Any other exception fails the case. */
-    private static Given caught(Supplier<String> read) {
+    private static Given caught(String text, int from, Supplier<String> read) {
         try {
             return new Given(Answer.accepted(read.get()), null);
         } catch (IdentifierSyntaxException e) {
-            return new Given(new Answer(null, e.rule().name(), null, null, null), e.index());
+            return new Given(new Answer(null, e.rule().name(), null, null, null),
+                    Case.codePoints(text, e.index() - from));
         } catch (IdentifierConstraintException e) {
             return new Given(Answer.refused(e.constraint()), null);
         }
     }
 
-    /** The caller's functions, which are given the range the read was given, and throw nothing. */
-    private record Functions(String text, int from, int to) implements IdentifierValue<Given>, IdentifierRefusal<Given> {
+    /**
+     * The caller's functions, which are given the range the read was given, and throw nothing. Where the form changed the
+     * text, the value is the form's and the index into the text comes back to the character the value refuses.
+     */
+    private record Functions(String text, int from, int to, Normalization form, List<String> differences)
+            implements IdentifierValue<Given>, IdentifierRefusal<Given> {
 
         @Override
         public Given of(CharSequence sequence, int start, int end, String value) {
@@ -231,9 +240,22 @@ class HubVectorsTest {
         }
 
         @Override
-        public Given syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value) {
+        public Given syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value,
+                            int valueIndex) {
             range(start, end);
-            return new Given(Answer.refused(text, from, rule, index, value), index);
+            if (value.isEmpty() != (valueIndex == -1)) {
+                differences.add("given the value " + value + " and the index " + valueIndex + " into it");
+            }
+            if (value.isPresent()) {
+                if (!value.get().equals(form.apply(text))) {
+                    differences.add("given the value " + value.get() + ", not the form's");
+                }
+                if (rule != Rule.EMPTY) {
+                    differences.addAll(WrittenIndexTest.comesBack(form, sequence, start, end, index, valueIndex));
+                }
+            }
+            return new Given(Answer.refused(text, from, rule, index, value, valueIndex),
+                    Case.codePoints(text, index - from));
         }
 
         @Override
