@@ -16,22 +16,20 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
-import io.ltr8.unicode.units.CodePoints;
 
+import java.util.Objects;
 import java.util.Optional;
 
 /**
  * What a parse of {@link IdentifierParser} answers in place of a value, where it refuses a text: a function of the
- * caller's, so that a caller with diagnostics of its own words them with no exception made or caught. A refusal of the
- * syntax alone is a lambda. Each method is given the sequence and the range the read was given, answers the read's
- * result, and may throw an exception of its own.
+ * caller's, so that a caller with diagnostics of its own words them with no exception made or caught. Each method is
+ * given the sequence and the range the read was given, answers the read's result, and may throw an exception of its own.
  *
- * <p>A lambda still throws an {@link IdentifierConstraintException} for a refused length, so that none is passed over
- * unseen. A caller that must not be thrown at overrides {@link #constraint}.
+ * <p>{@link #syntax} and {@link #constraint} are both required, since every parser has a limit on a text's length,
+ * whatever its options: {@link #of} makes a refusal of one function for each.
  *
  * @param <T> the value the read returns
  */
-@FunctionalInterface
 public interface IdentifierRefusal<T> {
 
     /**
@@ -49,34 +47,68 @@ public interface IdentifierRefusal<T> {
      * Answers {@code text[from, to)}, whose length the parser declines.
      *
      * @return the read's result
-     * @throws IdentifierConstraintException unless overridden
      */
-    default T constraint(CharSequence text, int from, int to, Constraint constraint) {
-        throw new IdentifierConstraintException(constraint);
+    T constraint(CharSequence text, int from, int to, Constraint constraint);
+
+    /** {@link IdentifierRefusal#syntax} as a function of its own, for {@link #of}. */
+    @FunctionalInterface
+    interface SyntaxFunction<T> {
+
+        /** As {@link IdentifierRefusal#syntax}. */
+        T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value);
+    }
+
+    /** {@link IdentifierRefusal#constraint} as a function of its own, for {@link #of}. */
+    @FunctionalInterface
+    interface ConstraintFunction<T> {
+
+        /** As {@link IdentifierRefusal#constraint}. */
+        T constraint(CharSequence text, int from, int to, Constraint constraint);
+    }
+
+    /**
+     * The refusal that answers a text that is no identifier with {@code syntax}, and one whose length the parser declines
+     * with {@code constraint}.
+     *
+     * @throws NullPointerException if an argument is null
+     */
+    static <T> IdentifierRefusal<T> of(SyntaxFunction<T> syntax, ConstraintFunction<T> constraint) {
+        Objects.requireNonNull(syntax, "syntax");
+        Objects.requireNonNull(constraint, "constraint");
+        return new IdentifierRefusal<>() {
+
+            @Override
+            public T syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
+                return syntax.syntax(text, from, to, rule, index, value);
+            }
+
+            @Override
+            public T constraint(CharSequence text, int from, int to, Constraint broken) {
+                return constraint.constraint(text, from, to, broken);
+            }
+        };
     }
 
     /**
      * The refusal that throws, as {@link IdentifierParser#parse(CharSequence)} does: an {@link IdentifierSyntaxException}
      * or an {@link IdentifierConstraintException}. It returns nothing, so it serves a read of any type.
      */
+    @SuppressWarnings("unchecked")
     static <T> IdentifierRefusal<T> throwing() {
-        return (text, from, to, rule, index, value) -> {
-            throw new IdentifierSyntaxException(text, from, to, rule, index, value);
-        };
+        return (IdentifierRefusal<T>) (IdentifierRefusal<?>) ThrowingRefusal.INSTANCE;
     }
 
     /**
      * What is wrong with {@code text[from, to)}, which a parse refused with these arguments, as
-     * {@link IdentifierSyntaxException#detail()} words it: a predicate on the text that quotes neither it nor {@code value},
-     * {@code "has U+0032 at index 0, which cannot start an identifier"}.
+     * {@link IdentifierSyntaxException#detail()} and its message word it: a predicate on the text that holds no character
+     * of it or of {@code value}, {@code "has a character at index 0 that cannot start an identifier"}.
      */
     static String detail(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
         if (rule == Violation.Rule.EMPTY) {
             return value.isPresent() ? "is empty once normalized, and an identifier may not be"
                     : "is empty, and an identifier may not be";
         }
-        int codePoint = value.isPresent() ? CodePoints.at(value.get(), index) : CodePoints.at(text, index, to);
-        return "has " + CodePoints.name(codePoint) + " at index " + index
-                + (value.isPresent() ? " of its normalized form" : "") + ", which" + IdentifierProfile.words(rule);
+        return "has a character at index " + index + (value.isPresent() ? " of its normalized form" : "") + " that"
+                + IdentifierProfile.words(rule);
     }
 }

@@ -5,7 +5,7 @@ each to its Unicode standard: identifier properties and profiles (UAX #31), norm
 NFKC_Casefold) and UTS #39's security mechanisms — identifier status, confusable skeletons over a set,
 joining-control contexts and restriction levels. It has one dependency, of the ltr8 family: ltr8-unicode-units 1.0.0
 (`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`). A text's length in code points, the
-first lone surrogate of a range, a code point's `U+` name and the quotation of a refused text are that library's, and
+first lone surrogate of a range and a code point's `U+` name are that library's, and
 this one holds no copy of them; where the JDK answers one alike and faster, ltr8-unicode-units takes the JDK's answer
 itself, and this library does not go round it. The one copy is the step from a code point to the next within a range,
 `TextRange.codePointAt` and `codePointBefore`, held to `CodePoints.at` and `before` by a test: those check their index
@@ -244,18 +244,22 @@ part; the upload is `curl`.
   (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
   It applies the form once, and does not ask whether the value is in it, which a well-formed text's is
   (`theValueOfAWellFormedTextIsInTheForm`). A refusal's index is into the caller's sequence, or into the value where
-  there is one (`aRefusalCarriesItsRuleItsIndexAndAValueOnlyWhereTheFormChangedTheText`,
-  `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`).
+  there is one (`aRefusalIsGivenTheValueOnlyWhereTheFormChangedTheText`,
+  `inARangeAnIndexIsIntoTheLargerTextUnlessThereIsAValue`). The exception carries the rule and the index alone, and no
+  value.
 - The parser's functions are the family's other Java parsers': `parse(text, from, to, value, refusal)`,
   `reader(value, refusal)`, and names and an order of parameters that are theirs. A value function is called for a text
   that reads and no other, and what a function returns or throws is the parse's
   (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Neither it nor a
   reader adds to what `parse` allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
-  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). A caller's own rule, a pattern or a list of
-  names, is judged in its value function, and is no option of the parser.
-- A refusal's message holds nothing of the text beyond its quotation by ltr8-unicode-units' `Quote.of`, 40 code points
-  at most, read in place: an `IdentifierSyntaxException`'s of the text and the value, a `Violation`'s of the text, and
-  `UnicodeVersion.of`'s (`RefusedTextQuotingTest`). A code point it names is `CodePoints.name`'s `U+` name.
+  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). A caller's own rule, a pattern or a list
+  of names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
+  default: one that threw would make a lambda throw for a length the caller never set, so `of` takes a function for
+  each (`aRefusalOfTwoFunctionsNeverThrowsForALongText`).
+- A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no
+  `Violation`'s message and no message of `UnicodeVersion.of` holds a character of the text or of the value, quoted,
+  named or otherwise; a `Violation` carries its code point as a field alone (`RefusalHoldsNothingOfTheTextTest`). A
+  code point a profile's incoherence names is the caller's own, and is `CodePoints.name`'s `U+` name.
 - A type is one question a caller asks, named for the question and not for the section of a standard.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of

@@ -88,6 +88,11 @@ class HubVectorsTest {
             return new Answer(null, rule.name(), at, value.orElse(null), null);
         }
 
+        /** What the exception carries of this answer: the rule, and not the value. */
+        Answer thrown() {
+            return reason == null ? this : new Answer(null, reason, null, null, null);
+        }
+
         static Answer refused(Constraint constraint) {
             return new Answer(null, null, null, null, constraint.name().toLowerCase(Locale.ROOT));
         }
@@ -139,15 +144,18 @@ class HubVectorsTest {
             Functions functions = new Functions(text, 0, text.length());
             Functions ranged = new Functions(text, from, to);
 
-            answers("parse" + of + ")", expected, caught(text, 0, () -> parser.parse(whole)), differences);
-            answers("parse" + of + ", from, to)", expected, caught(text, from, () -> parser.parse(around, from, to)),
+            Given given = parser.parse(whole, functions, functions);
+            answers("parse" + of + ", value, refusal)", expected, given.answer, differences);
+            Given givenRanged = parser.parse(around, from, to, ranged, ranged);
+            answers("parse" + of + ", from, to, value, refusal)", expected, givenRanged.answer, differences);
+            answers("reader.read" + of + ")", expected, parser.reader(functions, functions).read(whole).answer,
                     differences);
-            answers("parse" + of + ", value, refusal)", expected, parser.parse(whole, functions, functions), differences);
-            answers("parse" + of + ", from, to, value, refusal)", expected,
-                    parser.parse(around, from, to, ranged, ranged), differences);
-            answers("reader.read" + of + ")", expected, parser.reader(functions, functions).read(whole), differences);
-            answers("reader.read" + of + ", from, to)", expected, parser.reader(ranged, ranged).read(around, from, to),
-                    differences);
+            answers("reader.read" + of + ", from, to)", expected,
+                    parser.reader(ranged, ranged).read(around, from, to).answer, differences);
+            // The exception carries the rule and the index the functions were given.
+            same("parse" + of + ")", given.thrown(), caught(() -> parser.parse(whole)), differences);
+            same("parse" + of + ", from, to)", givenRanged.thrown(),
+                    caught(() -> parser.parse(around, from, to)), differences);
 
             Optional<String> identifier = Optional.ofNullable(expected.accepted());
             same("tryParse" + of + ")", identifier, parser.tryParse(whole), differences);
@@ -194,36 +202,44 @@ class HubVectorsTest {
                 .orElseThrow(() -> new IllegalStateException("no option is named " + name));
     }
 
+    /** What a function answers, in a case's terms, and the index a refusal is given, or null where there is none. */
+    private record Given(Answer answer, Integer at) {
+
+        Given thrown() {
+            return new Given(answer.thrown(), at);
+        }
+    }
+
     /** What a raising read answers, its exception read as a refusal. Any other exception fails the case. */
-    private static Answer caught(String text, int from, Supplier<String> read) {
+    private static Given caught(Supplier<String> read) {
         try {
-            return Answer.accepted(read.get());
+            return new Given(Answer.accepted(read.get()), null);
         } catch (IdentifierSyntaxException e) {
-            return Answer.refused(text, from, e.rule(), e.index(), e.value());
+            return new Given(new Answer(null, e.rule().name(), null, null, null), e.index());
         } catch (IdentifierConstraintException e) {
-            return Answer.refused(e.constraint());
+            return new Given(Answer.refused(e.constraint()), null);
         }
     }
 
     /** The caller's functions, which are given the range the read was given, and throw nothing. */
-    private record Functions(String text, int from, int to) implements IdentifierValue<Answer>, IdentifierRefusal<Answer> {
+    private record Functions(String text, int from, int to) implements IdentifierValue<Given>, IdentifierRefusal<Given> {
 
         @Override
-        public Answer of(CharSequence sequence, int start, int end, String value) {
+        public Given of(CharSequence sequence, int start, int end, String value) {
             range(start, end);
-            return Answer.accepted(value);
+            return new Given(Answer.accepted(value), null);
         }
 
         @Override
-        public Answer syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value) {
+        public Given syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value) {
             range(start, end);
-            return Answer.refused(text, from, rule, index, value);
+            return new Given(Answer.refused(text, from, rule, index, value), index);
         }
 
         @Override
-        public Answer constraint(CharSequence sequence, int start, int end, Constraint constraint) {
+        public Given constraint(CharSequence sequence, int start, int end, Constraint constraint) {
             range(start, end);
-            return Answer.refused(constraint);
+            return new Given(Answer.refused(constraint), null);
         }
 
         private void range(int start, int end) {

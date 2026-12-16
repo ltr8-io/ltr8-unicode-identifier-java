@@ -15,19 +15,17 @@
  */
 package io.ltr8.unicode.identifier;
 
-import io.ltr8.unicode.units.Quote;
-
 import java.util.Optional;
 
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text that is
- * no identifier of the parser's profile. {@link #rule()}, {@link #index()} and {@link #value()} are the contract a
- * caller routes on, and are the same in every port of this library; the message is English for a person, and may change.
- * It quotes the text, and the value where there is one, as every {@code ltr8} library quotes text it refused, by
- * ltr8-unicode-units' quotation: each its first 40 code points, each control, separator and invisible character
- * escaped. It holds nothing more of either.
+ * no identifier of the parser's profile. {@link #rule()} and {@link #index()} are the contract a caller routes on, and are
+ * the same in every port of this library; the message is English for a person, and may change. It holds nothing of the
+ * text, and is safe to log: a caller that shows the text, or what the profile's form made of it, passes a refusal of its
+ * own, which is given both.
  *
- * <p>The character refused is at the index of the value, where there is a value, and of the text otherwise.
+ * <p>The character refused is at the index of what the profile's form made of the text, where the form changed it, and
+ * of the text otherwise; {@link #detail()} says which.
  */
 public final class IdentifierSyntaxException extends IllegalArgumentException {
 
@@ -35,21 +33,16 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
 
     private final Violation.Rule rule;
     private final int index;
-    /** Null where the index is into the text, an {@code Optional} being no field of a serializable class. */
-    private final String value;
     private final String detail;
 
     IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value) {
-        this(text, from, to, rule, index, value, IdentifierRefusal.detail(text, from, to, rule, index, value));
+        this(rule, index, IdentifierRefusal.detail(text, from, to, rule, index, value));
     }
 
-    private IdentifierSyntaxException(CharSequence text, int from, int to, Violation.Rule rule, int index,
-                                      Optional<String> value, String detail) {
-        super(Quote.of(text, from, to) + value.map(normalized -> ", normalized to " + Quote.of(normalized) + ",").orElse("")
-                + " " + detail);
+    private IdentifierSyntaxException(Violation.Rule rule, int index, String detail) {
+        super("the text " + detail);
         this.rule = rule;
         this.index = index;
-        this.value = value.orElse(null);
         this.detail = detail;
     }
 
@@ -67,27 +60,18 @@ public final class IdentifierSyntaxException extends IllegalArgumentException {
     }
 
     /**
-     * Where the character refused starts, in UTF-16 units: into {@link #value()} where there is one, from 0, and
-     * otherwise into the sequence passed, which where a range of it was read is the larger text. An empty text is
-     * refused at its start, where a {@link Violation} has no index.
+     * Where the character refused starts, in UTF-16 units: into what the profile's form made of the text where that is not
+     * the text, from 0, and otherwise into the sequence passed, which where a range of it was read is the larger text. An
+     * empty text is refused at its start, where a {@link Violation} has no index.
      */
     public int index() {
         return index;
     }
 
     /**
-     * What the profile's form made of the text, where that is not the text itself: normalizing can move a character, and
-     * refuse one that the text does not hold. Empty where the text was in the form, and where it holds a lone surrogate,
-     * which is refused before the form is applied.
-     */
-    public Optional<String> value() {
-        return Optional.ofNullable(value);
-    }
-
-    /**
-     * What is wrong, for a person, as a predicate on the text that quotes neither it nor {@link #value()}, so a caller can
-     * lead with its own subject: {@code "has U+0032 at index 0, which cannot start an identifier"}. Its words may change; it
-     * is not the contract and not a format to parse.
+     * What is wrong, for a person, as a predicate on the text that holds no character of it, so a caller can lead with
+     * its own subject: {@code "has a character at index 0 that cannot start an identifier"}. Its words may change; it is
+     * not the contract and not a format to parse.
      */
     public String detail() {
         return detail;

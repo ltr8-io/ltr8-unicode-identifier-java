@@ -48,7 +48,7 @@ refused.rule();        // NOT_START_CHARACTER
 refused.index();       // 0
 refused.codePoint();   // 0x32, the digit 2
 refused.message();
-// "2nd_place": U+0032 at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
+// the character at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
 ```
 
 `violation` judges a name as it stands. An `IdentifierParser` takes the name as it was written, puts it in the
@@ -57,7 +57,7 @@ profile's form and answers the identifier:
 ```java
 IdentifierParser parser = IdentifierParser.builder(names).build();
 parser.parse("Total");       // "total"
-parser.parse("2nd_place");   // IdentifierSyntaxException: "2nd_place" has U+0032 at index 0, which cannot start an
+parser.parse("2nd_place");   // IdentifierSyntaxException: the text has a character at index 0 that cannot start an
                              // identifier
 ```
 
@@ -75,8 +75,8 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 - Java 21 or later.
 - JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
 - One runtime dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) 1.0.0
-  (`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), which counts a text's code points and quotes a
-  refused text, and none outside the ltr8 libraries. 1.0.1, the release below, has no dependency.
+  (`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), which counts a text's code points, and none
+  outside the ltr8 libraries. 1.0.1, the release below, has no dependency.
 - Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.0.1`, on Maven Central:
 
   ```kotlin
@@ -116,7 +116,7 @@ IdentifierProfile header = Unicode.identifierProfile()
 header.violation("content-type");   // Optional.empty
 header.violation("content--type");
 // Optional[Violation[rule=MEDIAL_AFTER_MEDIAL, index=8, codePoint=45,
-//     message="content--type": U+002D at index 8 follows another medial character]]
+//     message=the character at index 8 follows another medial character]]
 ```
 
 **Which identifier is this text?** `IdentifierParser.builder(profile)` makes a parser, once, which then reads a text in
@@ -137,9 +137,9 @@ other:
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
-  `MEDIAL_AT_END`. `value()` is what the form made of the text, where that is not the text. `index()` is the character
-  refused, in the value where there is one, and in the text otherwise. A lone surrogate is refused before anything else
-  of the text, whatever the form would make of it.
+  `MEDIAL_AT_END`. `index()` is the character refused, in what the profile's form made of the text where that is not the
+  text, and in the text otherwise; `detail()` says which. A lone surrogate is refused before anything else of the text,
+  whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the parser declines the text's length, and has judged nothing else of it.
   `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
@@ -161,24 +161,30 @@ record Column(String name, int at) {}
 
 IdentifierReader<Column> columns = IdentifierParser.builder(names).maxLength(64).build().reader(
         (text, from, to, value) -> new Column(value, from),
-        (text, from, to, rule, index, value) -> {
-            errors.add("the column " + IdentifierRefusal.detail(text, from, to, rule, index, value));
-            return null;
-        });
+        IdentifierRefusal.of(
+                (text, from, to, rule, index, value) -> {
+                    errors.add("the column " + IdentifierRefusal.detail(text, from, to, rule, index, value));
+                    return null;
+                },
+                (text, from, to, constraint) -> {
+                    errors.add("the column is longer than 64 characters");
+                    return null;
+                }));
 
 columns.read("total, 2nd", 0, 5);    // Column[name=total, at=0]
 columns.read("total, 2nd", 7, 10);   // null, and errors holds
-                                     // "the column has U+0032 at index 7, which cannot start an identifier"
+                                     // "the column has a character at index 7 that cannot start an identifier"
 ```
 
 - **The value function**, an `IdentifierValue`, is given the text, its range and the identifier in the profile's form. It
   is called once for a text that reads, and never for one refused. A rule of your own, a pattern or a list of names, is
   judged there.
 - **The refusal function**, an `IdentifierRefusal`, is given the text, its range and what `IdentifierSyntaxException`
-  would carry, with no exception made. `IdentifierRefusal.detail` words it, as the exception's `detail()` and message do.
+  would carry, with no exception made, and what the profile's form made of the text, `value`, where that is not the text:
+  the index is into it there. `IdentifierRefusal.detail` words it, as the exception's `detail()` and message do.
   `IdentifierRefusal.throwing()` throws what `parse` throws.
-- **A refused length still throws** from a lambda, so that none is passed over unseen. A caller that must not be thrown at
-  implements `constraint` beside `syntax`.
+- **A refusal answers both kinds**, `syntax` and `constraint`, since every parser has a limit on a length whatever you
+  set: `IdentifierRefusal.of(syntax, constraint)` makes one of a function for each.
 
 What either returns, `null` included, or throws is the read's. A reader is immutable, and safe to share between threads
 where its functions are.
@@ -267,8 +273,8 @@ known, a `ConfusableScope` refuses only a real collision.
   `Unicode.restrictedCharacter` return `Optional<Violation>`, empty when the text passes, and
   `IdentifierProfile.Builder.incoherence` a `List<Violation>`. Its `rule`, `index` and `codePoint` are the contract: a
   caller routes on the rule and points at the index and code point, each -1 where a refusal has no place, as an
-  empty text has none. Its `message` is not: it is English for a person, names the offending code point as
-  `U+XXXX` because much of what is refused is invisible, and may change.
+  empty text has none. Its `message` is not: it is English for a person, and may change. It names the character by its
+  index alone, and a profile's own characters as `U+XXXX`.
 - **A profile judges text already in its form.** `violation` refuses text that is not in the profile's `Normalization`
   rather than normalising it. Put the text into the form first and store it that way; equal names are then equal
   strings. An `IdentifierParser` does it for you, and the value it answers is the one to store.
@@ -312,10 +318,10 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   the range cuts, nor a letter beside it that would have put a joiner in context. An index answered, in a `Violation`
   and in its message, is into the sequence passed.
 - The sequence must not change during a call, and nothing retains it after the call returns.
-- **What a refusal holds of the text.** A message quotes the text, and the value where there is one, as every ltr8
-  library quotes text it refused, by ltr8-unicode-units' quotation: in double quotes, its first 40 code points, each
-  control, separator and invisible character escaped, and `...` where more follow. It holds nothing more of either, and
-  the quotation reads the text in place.
+- **A refusal holds nothing of the text, and is safe to log.** The message of an exception, of a `Violation` and of
+  `UnicodeVersion.of` states the rule and the index, and holds no character of the text or of what its form made,
+  quoted, named or otherwise. An exception has no cause. A caller that shows the text quotes it itself, with
+  ltr8-unicode-units' `io.ltr8.unicode.units.Quote`, which reads it in place.
 - **What copies.** `java.text.Normalizer`
   takes a whole `String`, so `isNormalized`, and with it `violation`, copies a range, or a sequence that is not a
   `String`, where only the JDK can tell the form:
