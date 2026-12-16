@@ -282,7 +282,7 @@ class IdentifierParserTest {
         for (int[] each : refused) {
             assertThrows(IllegalArgumentException.class, () -> lengths(each[0], each[1]), each[0] + ", " + each[1]);
         }
-        IdentifierParser.Builder builder = IdentifierParser.builder(profile(Normalization.NFC)).minLength(257);
+        IdentifierParser.Builder<String> builder = IdentifierParser.builder(profile(Normalization.NFC)).minLength(257);
         assertThrows(IllegalArgumentException.class, builder::build);
         assertEquals(257, builder.maxLength(257).build().minLength());
         assertEquals(2_048, lengths(2_048, 2_048).minLength());
