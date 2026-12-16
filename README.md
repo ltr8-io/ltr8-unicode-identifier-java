@@ -144,20 +144,32 @@ The first four take a range `[from, to)` too, after the text. A refusal is one o
 - `IdentifierConstraintException`: the parser declines the length of the value, the text in the profile's form, and
   has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
-- `IdentifierLimitException`: the text is longer than any parser reads, 8,192 code points, which no option moves.
-  `limit()` is `INPUT_LENGTH`, `bound()` 8,192, and `index()` where the 8,193rd code point starts. Store the text
-  another way, or read it with another reader. A minor version may add a limit; a caller that matches every limit keeps
-  a default arm.
+- `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
+  `INPUT_LENGTH` where it is longer than any parser reads, 8,192 code points, with `bound()` 8,192 and `index()` where
+  the 8,193rd code point starts; or `MARKS_IN_A_ROW` where it has more than 30 marks in a row, with `bound()` 30 and
+  `index()` where the run's first mark starts. Store the text another way, or read it with another reader. A minor
+  version may add a limit; a caller that matches every limit keeps a default arm.
 
 **A length is in code points**, so that every port of the library refuses the same texts, and two are counted.
 `minLength` and `maxLength` count the value, what you keep and compare: a value may hold 256 code points unless
 `maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. `e` and U+0301 are one code point
 under a profile in NFC, and `U+FDFA` eighteen in NFKC. The text as it is given may hold 8,192 code points at most,
-whatever the options: a form can take time that grows with the square of a text's length, and the limit is what keeps
-the time of a read small, whatever the text. It is told from the text's length in UTF-16 units wherever that settles it,
-and a text past it is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so
-is refused for the surrogate whatever its length. The order is the limit, a lone surrogate, `minLength`, `maxLength`,
-and then the profile.
+whatever the options. It is told from the text's length in UTF-16 units wherever that settles it, and a text past it
+is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so is refused for the
+surrogate whatever its length.
+
+**Nor may the text hold more than 30 marks in a row**, UAX #15's Stream-Safe figure, whatever the form, `NONE` and
+`ASCII_CASEFOLD` included. The run is counted in the text as you wrote it: a mark counts one, and so do U+FF9E and
+U+FF9F, which NFKC makes marks; a default ignorable that is no mark neither counts nor ends a run, since
+`NFKC_CASEFOLD` removes it; anything else ends it. The JDK puts a run of marks in order in time that grows with the
+square of the run, and a letter and 8,191 marks took a tenth of a second in NFC.
+
+The two limits keep the time of a read small, whatever the text. On Apple silicon, under JDK 26, a form takes at most
+about 1 ms over the longest text, and a parse at most about 16 ms: a refusal at the end of a text of 8,192 code points
+that `NFKC_CASEFOLD` shortens to 2,048, whose index into the text is found by putting prefixes in the form. A text of
+30 UTF-16 units or fewer is not read for marks at all, and a longer one costs under 1 ns a character for them, which
+adds about a quarter to the time of reading 2,040 characters of Devanagari or Han. The order is the length limit, a
+lone surrogate, marks in a row, `minLength`, `maxLength`, and then the profile.
 
 **How do I build my own value, or word my own refusal?** Give the parser two functions, and bind them once where many texts
 are read. They are the two that the family's other Java parsers take:
@@ -355,7 +367,8 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than 8,192 code points is refused with no copy. A parse with functions
+  already is answered itself, and a text of more than 8,192 code points, or with more than 30 marks in a row, is
+  refused with no copy. A parse with functions
   that capture nothing and build nothing, or a reader of them, allocates what `parse` does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a

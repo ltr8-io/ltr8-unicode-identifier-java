@@ -240,7 +240,12 @@ part; the upload is `curl`.
   to the 8,193rd code point, the limit's index (`IdentifierParserTest.aLongTextIsPutInNoForm`,
   `theLimitIsOfTheTextAndNotTheValue`). `minLength` and `maxLength` are the value's, counted once the form is applied,
   as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
-  leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Its ways in agree with each other and with
+  leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Between the two, before the form, it refuses
+  more than 30 marks in a row, counted in the text as written by `MarksInARow` in one pass that allocates nothing,
+  under every form, `NONE` included: the JDK sorts a run in time that grows with the square of its length, and runs of
+  30 keep every form linear (`aTextWithMoreThanThirtyMarksInARowIsPutInNoForm`,
+  `marksInARowAreJudgedAfterALoneSurrogateAndBeforeTheValue`, `MarksInARowTest`). The scan is no public method: the
+  parser's refusal is the answer the hub's cases ask for. Its ways in agree with each other and with
   `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate,
   which it refuses before the form is applied, whatever the form and the profile
   (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
@@ -251,9 +256,9 @@ part; the upload is `curl`.
   the start of the character written whose form holds the one refused: the last boundary whose prefix normalizes to a
   prefix of the value ending at or before the value's index (`WrittenIndexTest`, and every hub case that carries a
   value, `HubVectorsTest`). `WrittenIndex` finds it by bisecting the boundaries, a text of n code points normalized
-  O(log n) times and not once a prefix: a refusal of the longest text at its end takes 9 ms in NFKC_CASEFOLD, where
-  the scan of every prefix took 450, and a long run a profile refuses within took seconds. It answers as that scan
-  does, which `WrittenIndexTest` keeps to judge it by (`aRandomTextIsRefusedWhereTheScanOfEveryPrefixRefusesIt`). The
+  O(log n) times and not once a prefix: a refusal at the end of the longest text, 8,192 code points that NFKC_CASEFOLD
+  shortens to 2,048, takes 16 ms, where the scan of every prefix takes 4.7 s. It answers as that scan does, which
+  `WrittenIndexTest` keeps to judge it by (`aRandomTextIsRefusedWhereTheScanOfEveryPrefixRefusesIt`). The
   length of a prefix's form is not monotone (`theFormOfALongerPrefixCanBeShorter`), and the bisection is exact only
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and

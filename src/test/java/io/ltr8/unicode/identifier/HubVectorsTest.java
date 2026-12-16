@@ -63,7 +63,7 @@ class HubVectorsTest {
     private static final Set<String> LACKS = Set.of("octets");
 
     /** What the suite at the pin comes to. It changes with the pin. */
-    private static final Counts COUNTS = new Counts(1593, Map.of("octets", 266));
+    private static final Counts COUNTS = new Counts(1792, Map.of("octets", 296));
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
@@ -279,7 +279,7 @@ class HubVectorsTest {
         @Override
         public Given limit(CharSequence sequence, int start, int end, Limit limit, int bound, int index) {
             range(start, end);
-            if (bound != IdentifierParser.TEXT_LIMIT) {
+            if (bound != (limit == Limit.MARKS_IN_A_ROW ? MarksInARow.MOST : IdentifierParser.TEXT_LIMIT)) {
                 differences.add("given the bound " + bound);
             }
             return new Given(Answer.refused(text, from, limit, index), null);
