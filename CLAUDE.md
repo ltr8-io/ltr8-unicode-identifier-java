@@ -242,8 +242,9 @@ part; the upload is `curl`.
   as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
   leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Between the two, before the form, it refuses
   more than 30 marks in a row, counted in the text as written by `MarksInARow` in one pass that allocates nothing,
-  under every form, `NONE` included: the JDK sorts a run in time that grows with the square of its length, and runs of
-  30 keep every form linear (`aTextWithMoreThanThirtyMarksInARowIsPutInNoForm`,
+  under every form, `NONE` included: the JDK sorts a run in time that grows with the square of its length, and a run
+  of 30 as written, which a form makes at most 63 (U+1F82 and 30 U+0344 in NFD), keeps every form linear: 2 ms at
+  most over the longest text, in NFKC_CASEFOLD (`aTextWithMoreThanThirtyMarksInARowIsPutInNoForm`,
   `marksInARowAreJudgedAfterALoneSurrogateAndBeforeTheValue`, `MarksInARowTest`). The scan is no public method: the
   parser's refusal is the answer the hub's cases ask for. Its ways in agree with each other and with
   `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate,

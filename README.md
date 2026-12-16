@@ -164,9 +164,12 @@ U+FF9F, which NFKC makes marks; a default ignorable that is no mark neither coun
 `NFKC_CASEFOLD` removes it; anything else ends it. The JDK puts a run of marks in order in time that grows with the
 square of the run, and a letter and 8,191 marks took a tenth of a second in NFC.
 
-The two limits keep the time of a read small, whatever the text. On Apple silicon, under JDK 26, a form takes at most
-about 1 ms over the longest text, and a parse at most about 16 ms: a refusal at the end of a text of 8,192 code points
-that `NFKC_CASEFOLD` shortens to 2,048, whose index into the text is found by putting prefixes in the form. A text of
+The two limits keep the time of a read small, whatever the text. A form may still lengthen a run: U+1F82 and 30
+U+0344 are 63 marks in a row in NFD, which the form puts in order, and runs of that shape between letters are the
+worst text the limits pass. On Apple silicon, under JDK 26, a form takes at most about 2 ms over the longest text, in
+`NFKC_CASEFOLD`, and half a millisecond in the others; a parse takes at most about 16 ms: a refusal at the end of a
+text of 8,192 code points that `NFKC_CASEFOLD` shortens to 2,048, whose index into the text is found by putting
+prefixes in the form. A text of
 30 UTF-16 units or fewer is not read for marks at all, and a longer one costs under 1 ns a character for them, which
 adds about a quarter to the time of reading 2,040 characters of Devanagari or Han. The order is the length limit, a
 lone surrogate, marks in a row, `minLength`, `maxLength`, and then the profile.

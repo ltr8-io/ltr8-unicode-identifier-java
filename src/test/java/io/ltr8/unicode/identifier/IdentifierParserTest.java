@@ -363,11 +363,14 @@ class IdentifierParserTest {
         assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, text));
         assertFalse(parser.isValid(text));
         assertThrows(IdentifierLimitException.class, () -> parser.parse(new Counted(text)));
-        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 0), read(parser, "́".repeat(31)));
-        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 3), read(parser, "á".repeat(2) + "́".repeat(30)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 0), read(parser, "\u0301".repeat(31)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 3), read(parser, "a\u0301".repeat(2) + "\u0301".repeat(30)));
     }
 
-    /** Thirty marks in a row read, in every form: the worst a form is given is runs of 30 between letters. */
+    /**
+     * Thirty marks in a row read, in every form, and so does a run the form makes longer: U+1F82 and 30 U+0344 are 63
+     * marks in a row in NFD.
+     */
     @ParameterizedTest
     @EnumSource(Normalization.class)
     void thirtyMarksInARowRead(Normalization form) {
@@ -376,7 +379,10 @@ class IdentifierParserTest {
         assertEquals(2_046, runs.length());
         assertEquals(form.apply(runs), read(parser, runs));
         assertTrue(parser.isValid(runs));
-        assertEquals(form.apply("a" + "́".repeat(30)), read(parser, "a" + "́".repeat(30)));
+        assertEquals(form.apply("a" + "\u0301".repeat(30)), read(parser, "a" + "\u0301".repeat(30)));
+        String lengthened = "\u1F82" + "\u0344".repeat(30);
+        assertEquals(64, Normalization.NFD.apply(lengthened).length());
+        assertEquals(form.apply(lengthened), read(parser, lengthened));
     }
 
     /**
@@ -388,11 +394,11 @@ class IdentifierParserTest {
     @EnumSource(Normalization.class)
     void aRunIsTheTextsAsWrittenWhateverTheForm(Normalization form) {
         IdentifierParser parser = parser(form);
-        String fifteen = "́".repeat(15);
-        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "a" + fifteen + "­" + fifteen + "́"));
-        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "ｶ" + "ﾞ".repeat(31)));
-        assertFalse(read(parser, "a" + fifteen + "b" + fifteen + "́") instanceof Limited);
-        assertFalse(read(parser, "ｶ" + "ﾞ".repeat(30)) instanceof Limited);
+        String fifteen = "\u0301".repeat(15);
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "a" + fifteen + "\u00AD" + fifteen + "\u0301"));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "\uFF76" + "\uFF9E".repeat(31)));
+        assertFalse(read(parser, "a" + fifteen + "b" + fifteen + "\u0301") instanceof Limited);
+        assertFalse(read(parser, "\uFF76" + "\uFF9E".repeat(30)) instanceof Limited);
     }
 
     /**
@@ -401,7 +407,7 @@ class IdentifierParserTest {
      */
     @Test
     void marksInARowAreJudgedAfterALoneSurrogateAndBeforeTheValue() {
-        String run = "a" + "́".repeat(31);
+        String run = "a" + "\u0301".repeat(31);
         IdentifierParser parser = parser(Normalization.NFC);
         assertEquals(new Limited(Limit.INPUT_LENGTH, 8_192, 8_192), read(parser, run + "b".repeat(8_161)));
         assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, run + "b".repeat(8_160)));
@@ -419,10 +425,10 @@ class IdentifierParserTest {
     @Test
     void aRunsIndexIsIntoTheLargerText() {
         IdentifierParser parser = parser(Normalization.NFC);
-        String larger = "́".repeat(20) + "{ a" + "́".repeat(31) + " }";
+        String larger = "\u0301".repeat(20) + "{ a" + "\u0301".repeat(31) + " }";
         assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 23), read(parser, larger, 22, 54));
         assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 23), read(parser, new StringBuilder(larger), 22, 54));
-        assertEquals(Unicode.nfc("a" + "́".repeat(30)), read(parser, larger, 22, 53));
+        assertEquals(Unicode.nfc("a" + "\u0301".repeat(30)), read(parser, larger, 22, 53));
         assertEquals(new Refused(Rule.NOT_START_CHARACTER, 10), read(parser, larger, 10, 20));
     }
 

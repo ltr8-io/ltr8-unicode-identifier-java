@@ -18,7 +18,8 @@ package io.ltr8.unicode.identifier;
 /**
  * Where a text first has more than {@link #MOST} marks in a row, which {@link IdentifierParser} refuses before it puts a
  * text in a form: the JDK's normalizer sorts a run of marks in time that grows with the square of the run, and a run
- * of at most 30 keeps a form linear in the text. It reads each unit once, in place, and allocates nothing.
+ * of at most 30, which a form lengthens to 63 at most, keeps a form linear in the text. It reads each unit once, in
+ * place, and allocates nothing.
  *
  * <p>The run is counted in the text as written, with no form applied, as the hub's {@code docs/parser.md} states it. A
  * character whose General_Category is a mark counts one, whatever its combining class, and so do U+FF9E and U+FF9F,

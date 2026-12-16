@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class MarksInARowTest {
 
-    private static final String ABOVE = "́";
-    private static final String BELOW = "̖";
+    private static final String ABOVE = "\u0301";
+    private static final String BELOW = "\u0316";
     private static final int MEBI = 1 << 20;
 
     private static int longRun(CharSequence text) {
@@ -55,7 +55,7 @@ class MarksInARowTest {
         assertEquals(MEBI, runs.reads);
 
         String last = "q" + inTurn(31);
-        String joined = ("q" + inTurn(15) + "‌" + inTurn(15)).repeat(MEBI / 32).substring(0, MEBI - last.length())
+        String joined = ("q" + inTurn(15) + "\u200C" + inTurn(15)).repeat(MEBI / 32).substring(0, MEBI - last.length())
                 + last;
         Counted atTheEnd = new Counted(joined, 0, MEBI);
         assertEquals(MEBI - 31, longRun(atTheEnd));
@@ -65,7 +65,7 @@ class MarksInARowTest {
     /** Mn, Mn of class 0, Mc, Me, and two supplementary marks. */
     @Test
     void thirtyMarksOfEachCategoryAreAllowedAndThirtyOneAreNot() {
-        for (String mark : List.of(ABOVE, "ั", "ः", "⃝", "𝅧", "𝅥")) {
+        for (String mark : List.of(ABOVE, "\u0E31", "\u0903", "\u20DD", "\uD834\uDD67", "\uD834\uDD65")) {
             assertEquals(-1, longRun("q" + mark.repeat(30)), mark);
             assertEquals(1, longRun("q" + mark.repeat(31)), mark);
             assertEquals(0, longRun(mark.repeat(31)), mark);
@@ -74,12 +74,12 @@ class MarksInARowTest {
 
     @Test
     void theHalfWidthSoundMarksCountAndOtherLettersDoNot() {
-        for (String c : List.of("ﾞ", "ﾟ")) {
-            assertEquals(-1, longRun("ｶ" + c.repeat(30)), c);
-            assertEquals(1, longRun("ｶ" + c.repeat(31)), c);
+        for (String c : List.of("\uFF9E", "\uFF9F")) {
+            assertEquals(-1, longRun("\uFF76" + c.repeat(30)), c);
+            assertEquals(1, longRun("\uFF76" + c.repeat(31)), c);
             assertEquals(1, longRun("q" + ABOVE.repeat(15) + c + ABOVE.repeat(15)), c);
         }
-        for (String c : List.of("゛", "゜", "ｰ", "ʼ")) {
+        for (String c : List.of("\u309B", "\u309C", "\uFF70", "\u02BC")) {
             assertEquals(-1, longRun("q" + ABOVE.repeat(15) + c + ABOVE.repeat(16)), c);
         }
     }
@@ -87,17 +87,17 @@ class MarksInARowTest {
     /** U+00AD is below U+0300, where no mark is, and U+2065 and U+E0FFF are default ignorable and assigned nowhere. */
     @Test
     void aDefaultIgnorableThatIsNoMarkJoinsTheTwoSidesOfIt() {
-        for (String c : List.of("‌", "­", "ᅟ", "⁥", "󠿿")) {
+        for (String c : List.of("\u200C", "\u00AD", "\u115F", "\u2065", "\uDB43\uDFFF")) {
             assertEquals(1, longRun("q" + ABOVE.repeat(15) + c + ABOVE.repeat(16)), c);
             assertEquals(-1, longRun("q" + ABOVE.repeat(15) + c + ABOVE.repeat(15)), c);
             assertEquals(1 + c.length(), longRun("q" + c + ABOVE.repeat(31)), c);
         }
-        assertEquals(1, longRun("q" + ABOVE.repeat(15) + "‌".repeat(1_000) + ABOVE.repeat(16)));
+        assertEquals(1, longRun("q" + ABOVE.repeat(15) + "\u200C".repeat(1_000) + ABOVE.repeat(16)));
     }
 
     @Test
     void aDefaultIgnorableThatIsAMarkCounts() {
-        for (String c : List.of("͏", "️", "󠄀")) {
+        for (String c : List.of("\u034F", "\uFE0F", "\uDB40\uDD00")) {
             assertEquals(1, longRun("q" + ABOVE.repeat(30) + c), c);
             assertEquals(-1, longRun("q" + ABOVE.repeat(29) + c), c);
         }
@@ -105,7 +105,7 @@ class MarksInARowTest {
 
     @Test
     void anythingElseEndsARunALoneSurrogateAmongIt() {
-        for (String c : List.of("q", "1", " ", "\u0000", "ᅡ", "�", "😀", "\uD835", "\uDC00")) {
+        for (String c : List.of("q", "1", " ", "\u0000", "\u1161", "\uFFFD", "\uD83D\uDE00", "\uD835", "\uDC00")) {
             assertEquals(-1, longRun("q" + ABOVE.repeat(30) + c + ABOVE.repeat(30)), c);
             assertEquals(31 + c.length(), longRun("q" + ABOVE.repeat(30) + c + ABOVE.repeat(31)), c);
         }
@@ -113,7 +113,7 @@ class MarksInARowTest {
 
     @Test
     void theIndexIsOfTheFirstRunsFirstMarkInUtf16UnitsOfTheTextPassed() {
-        assertEquals(6, longRun("𠀀".repeat(3) + ABOVE.repeat(31)));
+        assertEquals(6, longRun("\uD840\uDC00".repeat(3) + ABOVE.repeat(31)));
         assertEquals(1, longRun("q" + ABOVE.repeat(31) + "q" + ABOVE.repeat(31)));
         String larger = "{ " + "q" + ABOVE.repeat(31) + " }";
         assertEquals(3, MarksInARow.longRun(larger, 2, larger.length() - 2));
