@@ -89,11 +89,11 @@ class UnicodeTest {
         Unicode seventeen = Unicode.ofVersion(UnicodeVersion.V17_0);
         assertTrue(sixteen.restrictedCharacter("a\u0114", plain).isEmpty());
         Violation ligature = seventeen.restrictedCharacter("a\u0114", plain).orElseThrow();
-        assertTrue(ligature.message().contains("U+0114"));
+        assertEquals("the character at index 1 is Identifier_Status=Restricted (UTS #39)", ligature.message());
         assertEquals(Rule.RESTRICTED_CHARACTER, ligature.rule());
         assertEquals(1, ligature.index());
         assertEquals(0x0114, ligature.codePoint());
-        assertTrue(sixteen.restrictedCharacter("a$", plain).orElseThrow().message().contains("U+0024"));
+        assertEquals(0x24, sixteen.restrictedCharacter("a$", plain).orElseThrow().codePoint());
         assertTrue(sixteen.restrictedCharacter("a$", dollar).isEmpty());
         assertTrue(sixteen.restrictedCharacter("a\u200Db", plain).isEmpty());
     }

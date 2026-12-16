@@ -16,7 +16,6 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.units.CodePoints;
-import io.ltr8.unicode.units.Quote;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -250,29 +249,30 @@ public final class IdentifierProfile {
 
     /**
      * This profile over {@code text[from, to)}, judged as {@link #violation(CharSequence)} judges the text the range
-     * holds: nothing outside it is read, a joiner's context included. A violation's index is into {@code text}, and its
-     * message quotes the range. The range is copied only for that message, and where the profile's form can be told only
-     * by the JDK ({@link Normalization#isNormalized(CharSequence, int, int)}).
+     * holds: nothing outside it is read, a joiner's context included. A violation's index is into {@code text}. The range
+     * is copied only where the profile's form can be told only by the JDK
+     * ({@link Normalization#isNormalized(CharSequence, int, int)}).
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */
     public Optional<Violation> violation(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, text.length());
         if (from == to) {
-            return Optional.of(new Violation(Violation.Rule.EMPTY, -1, -1, "an identifier may not be empty"));
+            return Optional.of(new Violation(Violation.Rule.EMPTY, -1, -1,
+                    "the text is empty, and an identifier may not be"));
         }
         // Before anything else: UTS #39 §3.1.1.1's global conditions include NFC, and Unicode.joinerPermitted is
         // written to that assumption rather than re-checking it per joiner.
         if (!normalization.isNormalized(text, from, to)) {
             return Optional.of(new Violation(Violation.Rule.NOT_NORMALIZED, -1, -1,
-                    Quote.of(text, from, to) + " is not in " + normalization + " form"));
+                    "the text is not in " + normalization + " form"));
         }
         Misplaced found = misplaced(text, from, to);
         if (found == null) {
             return Optional.empty();
         }
         String why = found.rule == Violation.Rule.NOT_START_CHARACTER ? whyNotStart(found.codePoint) : "";
-        return at(found.rule, text, from, to, found.codePoint, found.index, words(found.rule) + why);
+        return at(found.rule, found.codePoint, found.index, words(found.rule) + why);
     }
 
     /** The rule a text in the profile's form breaks, with the character that breaks it, or -1 where the text is empty. */
@@ -583,7 +583,7 @@ public final class IdentifierProfile {
         int i = restrictedIndex(text, from, to, unicode);
         return i < 0
                 ? Optional.empty()
-                : at(Violation.Rule.RESTRICTED_CHARACTER, text, from, to, TextRange.codePointAt(text, i, to), i,
+                : at(Violation.Rule.RESTRICTED_CHARACTER, TextRange.codePointAt(text, i, to), i,
                         " is Identifier_Status=Restricted (UTS #39)");
     }
 
@@ -604,10 +604,8 @@ public final class IdentifierProfile {
         return contains(startAdd, codePoint) || contains(continueAdd, codePoint) || contains(medial, codePoint);
     }
 
-    /** Names the offending code point rather than printing it -- much of what this rejects is invisible. */
-    private static Optional<Violation> at(Violation.Rule rule, CharSequence text, int from, int to, int cp, int index,
-                                          String why) {
-        return Optional.of(new Violation(rule, index, cp,
-                Quote.of(text, from, to) + ": " + CodePoints.name(cp) + " at index " + index + why));
+    /** The code point is the violation's to carry, and its message's only by index: a message is safe to log. */
+    private static Optional<Violation> at(Violation.Rule rule, int cp, int index, String why) {
+        return Optional.of(new Violation(rule, index, cp, "the character at index " + index + why));
     }
 }

@@ -406,7 +406,7 @@ public final class Unicode {
     /**
      * The restricted-character rule over {@code text[from, to)}, as
      * {@link #restrictedCharacter(CharSequence, IdentifierProfile)} judges the text the range holds. A violation's index
-     * is into {@code text}, and its message quotes the range, which is copied for nothing else.
+     * is into {@code text}.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      */

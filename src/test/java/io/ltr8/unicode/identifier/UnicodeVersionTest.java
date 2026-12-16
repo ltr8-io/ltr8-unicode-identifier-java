@@ -44,7 +44,7 @@ class UnicodeVersionTest {
     void textNamingNoCarriedVersionIsRefusedWithTheCarriedOnes(String text) {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> UnicodeVersion.of(text));
-        assertTrue(refusal.getMessage().startsWith("\"" + text + "\" is not"), refusal.getMessage());
+        assertTrue(refusal.getMessage().startsWith("the text is not"), refusal.getMessage());
         assertTrue(refusal.getMessage().contains("[15.0, 15.1, 16.0, 17.0, 18.0]"), refusal.getMessage());
     }
 }

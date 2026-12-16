@@ -4,6 +4,19 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
 
 ## Unreleased
 
+- **A refusal holds nothing of the text, and is safe to log** (ltr8-io/ltr8-io-standards#64,
+  [#58](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/58)). The message of a `Violation` and of
+  `UnicodeVersion.of` states the rule and the index, and holds no character of the text, quoted or named as `U+XXXX`;
+  1.0.1's held the whole text. A `Violation` still carries its `codePoint`. Code that read the text or a code point out
+  of a message reads `index()` and `codePoint()`, and a caller that shows the text quotes it itself, with
+  ltr8-unicode-units' `io.ltr8.unicode.units.Quote`. In the parser, which no release has carried yet:
+  - Removed: `IdentifierSyntaxException.value()`, the text the profile's form made. The exception carries `rule()` and
+    `index()` alone, and its message neither quotes the text nor names a code point; a caller that wants the value
+    passes a refusal of its own, which is given it.
+  - Changed: `IdentifierRefusal.constraint` has no default, and the interface is no `@FunctionalInterface`: a lambda
+    threw for the parser's default `maxLength`, which the caller never set. Compile again, and where a lambda was a
+    refusal, use `IdentifierRefusal.of(syntax, constraint)`, which takes an `IdentifierRefusal.SyntaxFunction` and an
+    `IdentifierRefusal.ConstraintFunction`.
 - **Compile again.** Each method that judges or converts a text takes a `CharSequence` in place of a `String`, so code
   compiled against 1.0.x fails with a `NoSuchMethodError` until it is compiled again. Source that passes a `String`
   compiles unchanged and gets the same answers, but for two forms
@@ -25,11 +38,7 @@ What each version of `io.ltr8:ltr8-unicode-identifier` changed. The versions are
   with no exception, an `IdentifierRefusal`, and an `IdentifierReader` binds the two once. No existing method changes, and
   none has a limit on a length ([#30](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/30),
   [#35](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/35)).
-- Changed: a refusal's message quotes the text by ltr8-unicode-units' quotation: in double quotes, at most 40 code
-  points of it with `...` where it stops, and each control, separator, surrogate, invisible character, `"` and `\`
-  escaped. A message held the whole text in single quotes. It names a code point `U+0032` as before
-  ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)).
-- Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts, steps and quotes a text for it, and the
+- Changed: the library depends on `io.ltr8:ltr8-unicode-units` 1.0.0, which counts and steps a text for it, and the
   module requires `io.ltr8.unicode.units`, not transitively
   ([#55](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/55)).
 - Changed: `Normalization.NFD`, `NFKC` and `NFKD` tell that ASCII text is normalized without asking the JDK, and so

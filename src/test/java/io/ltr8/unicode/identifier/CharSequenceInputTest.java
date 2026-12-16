@@ -266,7 +266,7 @@ class CharSequenceInputTest {
         Violation violation = profile.violation(new Guarded(persian, 2, 5, true), 2, 5).orElseThrow();
         assertEquals(List.of(Violation.Rule.JOINER_OUT_OF_CONTEXT, 4, 0x200C),
                 List.of(violation.rule(), violation.index(), violation.codePoint()));
-        assertTrue(violation.message().startsWith("\"\u0627\u0628\\u200C\": U+200C at index 4 "), violation.message());
+        assertTrue(violation.message().startsWith("the character at index 4 "), violation.message());
     }
 
     @Test

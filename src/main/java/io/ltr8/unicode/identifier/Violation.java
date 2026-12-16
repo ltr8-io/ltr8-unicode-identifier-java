@@ -28,7 +28,8 @@ import java.util.Objects;
  * @param index     the index, in UTF-16 units, of the offending character in the text passed, which where a range of it
  *                  was judged is the larger text, or -1 where the refusal has no place
  * @param codePoint the offending code point, or -1 where the refusal has none
- * @param message   the refusal in English, for a person: its words may change, and it is not a format to parse
+ * @param message   the refusal in English, for a person: its words may change, and it is not a format to parse. It
+ *                  holds no character of a text refused, and so is safe to log; a profile's own characters it names
  */
 public record Violation(Rule rule, int index, int codePoint, String message) {
 
