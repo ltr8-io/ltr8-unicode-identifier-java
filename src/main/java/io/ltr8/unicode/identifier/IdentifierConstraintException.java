@@ -18,11 +18,10 @@ package io.ltr8.unicode.identifier;
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text whose
  * value, the text in the profile's form, has a length the parser declines. It says nothing of what the value holds,
- * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these.
+ * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names the
+ * option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the text.
  */
-public final class IdentifierConstraintException extends IllegalArgumentException {
-
-    private static final long serialVersionUID = 1L;
+public final class IdentifierConstraintException extends IdentifierParserException {
 
     /**
      * The option of the parser that refused a text. A minor version may add a constraint; a caller
@@ -38,19 +37,29 @@ public final class IdentifierConstraintException extends IllegalArgumentExceptio
     }
 
     private final Constraint constraint;
+    private final int bound;
 
-    IdentifierConstraintException(Constraint constraint) {
+    IdentifierConstraintException(Constraint constraint, int bound) {
         super(switch (constraint) {
-            case MIN_LENGTH -> "the text, in the profile's form, is shorter than the parser's minLength, which is in code "
-                    + "points";
-            case MAX_LENGTH -> "the text, in the profile's form, is longer than the parser's maxLength, which is in code "
-                    + "points";
+            case MIN_LENGTH -> "the text, in the profile's form, is shorter than the parser's minLength, " + bound
+                    + " code points";
+            case MAX_LENGTH -> "the text, in the profile's form, is longer than the parser's maxLength, " + bound
+                    + " code points";
         });
         this.constraint = constraint;
+        this.bound = bound;
     }
 
     /** The option that refused the text. */
     public Constraint constraint() {
         return constraint;
+    }
+
+    /**
+     * The parser's {@code minLength} or {@code maxLength} in code points, the one {@link #constraint()} names; -1 for a
+     * constraint that is not on a length, of which there is none yet. It is the option's figure and nothing of the text.
+     */
+    public int bound() {
+        return bound;
     }
 }

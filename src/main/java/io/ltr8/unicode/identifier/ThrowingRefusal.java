@@ -38,8 +38,8 @@ final class ThrowingRefusal implements IdentifierRefusal<Object> {
     }
 
     @Override
-    public Object constraint(CharSequence text, int from, int to, Constraint constraint) {
-        throw new IdentifierConstraintException(constraint);
+    public Object constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+        throw new IdentifierConstraintException(constraint, bound);
     }
 
     @Override

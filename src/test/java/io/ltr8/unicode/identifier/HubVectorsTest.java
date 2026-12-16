@@ -152,8 +152,8 @@ class HubVectorsTest {
             String of = builder ? "(StringBuilder" : "(String";
             CharSequence whole = builder ? new StringBuilder(text) : text;
             CharSequence around = builder ? new StringBuilder(larger) : larger;
-            Functions functions = new Functions(text, 0, text.length(), form, differences);
-            Functions ranged = new Functions(text, from, to, form, differences);
+            Functions functions = new Functions(text, 0, text.length(), parser, differences);
+            Functions ranged = new Functions(text, from, to, parser, differences);
 
             Given given = Parsers.reading(parser, functions, functions).parse(whole);
             answers("parse" + of + "), reading", expected, given.answer, differences);
@@ -236,9 +236,10 @@ class HubVectorsTest {
 
     /**
      * The caller's functions, which are given the range the read was given, and throw nothing. Where the form changed the
-     * text, the value is the form's and the index into the text comes back to the character the value refuses.
+     * text, the value is the form's and the index into the text comes back to the character the value refuses; a length
+     * is held to the parser's figure.
      */
-    private record Functions(String text, int from, int to, Normalization form, List<String> differences)
+    private record Functions(String text, int from, int to, IdentifierParser<String> parser, List<String> differences)
             implements IdentifierValue<Given>, IdentifierRefusal<Given> {
 
         @Override
@@ -254,6 +255,7 @@ class HubVectorsTest {
             if (value.isEmpty() != (valueIndex == -1)) {
                 differences.add("given the value " + value + " and the index " + valueIndex + " into it");
             }
+            Normalization form = parser.profile().normalization();
             if (value.isPresent()) {
                 if (!value.get().equals(form.apply(text))) {
                     differences.add("given the value " + value.get() + ", not the form's");
@@ -267,8 +269,11 @@ class HubVectorsTest {
         }
 
         @Override
-        public Given constraint(CharSequence sequence, int start, int end, Constraint constraint) {
+        public Given constraint(CharSequence sequence, int start, int end, Constraint constraint, int bound) {
             range(start, end);
+            if (bound != (constraint == Constraint.MIN_LENGTH ? parser.minLength() : parser.maxLength())) {
+                differences.add("given the bound " + bound + " for " + constraint);
+            }
             return new Given(Answer.refused(constraint), null);
         }
 

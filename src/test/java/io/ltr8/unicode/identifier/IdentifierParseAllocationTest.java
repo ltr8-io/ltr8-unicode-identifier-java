@@ -33,7 +33,7 @@ class IdentifierParseAllocationTest {
             .build();
     private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
     private static final IdentifierRefusal<String> NULL = IdentifierRefusal.of(
-            (text, from, to, rule, index, value, valueIndex) -> null, (text, from, to, constraint) -> null,
+            (text, from, to, rule, index, value, valueIndex) -> null, (text, from, to, constraint, bound) -> null,
             (text, from, to, limit, bound, index) -> null);
     private static final IdentifierParser<String> READER = Parsers.reading(PARSER, AS_IT_IS, NULL);
     private static final IdentifierParser<String> THROWING = Parsers.reading(PARSER, AS_IT_IS,
