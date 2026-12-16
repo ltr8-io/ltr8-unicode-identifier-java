@@ -153,7 +153,7 @@ publishing {
                     "Unicode identifiers and their security: UAX #31 identifier profiles, normalization forms, and " +
                         "UTS #39 identifier status, confusable skeletons and restriction levels"
                 )
-                url.set("https://github.com/ltr8-io/ltr8-unicode-identifier-java")
+                url.set("https://ltr8.io/unicode-identifier/java/")
                 licenses {
                     license {
                         name.set("The Apache License, Version 2.0")
