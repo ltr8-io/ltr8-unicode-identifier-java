@@ -291,7 +291,8 @@ class HubVectorsTest {
             }
             char at = sequence.charAt(index);
             return Character.isHighSurrogate(at) ? !(index + 1 < end && Character.isLowSurrogate(sequence.charAt(index + 1)))
-                    : Character.isLowSurrogate(at) && !(index > start && Character.isHighSurrogate(sequence.charAt(index - 1)));
+                    : Character.isLowSurrogate(at)
+                    && !(index > start && Character.isHighSurrogate(sequence.charAt(index - 1)));
         }
 
         private void range(int start, int end) {

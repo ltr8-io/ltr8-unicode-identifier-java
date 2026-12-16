@@ -5,10 +5,6 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- **Tests only: the hub's cases at ltr8-io/ltr8-unicode-identifier#88 are held.** Every case's index is into the
-  caller's own text, and no case carries a value. The refusal is unchanged
-  ([#58](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/58)).
-
 - **A text with more than 30 marks in a row is refused**
   ([#34](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/34)). The JDK puts a run of marks in order in time
   that grows with the square of the run, so a run of thousands took a tenth of a second to read at 8,192 code points. In
