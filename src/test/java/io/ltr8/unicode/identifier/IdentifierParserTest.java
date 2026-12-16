@@ -439,6 +439,7 @@ class IdentifierParserTest {
         assertEquals(-1, counting.parse("1a"));
         assertEquals(Optional.of(2), counting.tryParse("e\u0301e\u0301", 0, 4));
         IdentifierParser<String> named = names.build();
+        assertEquals(2, named.minLength());
         assertEquals(3, named.maxLength());
         assertEquals("abc", named.parse("abc"));
         assertThrows(IdentifierConstraintException.class, () -> named.parse("abcd"));

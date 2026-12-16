@@ -306,11 +306,11 @@ class HubVectorsTest {
         }
     }
 
-    /** {@code c} with each other answer near its own: every one is wrong, since a case has one answer. */
     private static boolean isLimit(String reason) {
         return Stream.of(Limit.values()).anyMatch(limit -> limit.name().equals(reason));
     }
 
+    /** {@code c} with each other answer near its own: every one is wrong, since a case has one answer. */
     private static Stream<Case> altered(Case c) {
         Refusal refused = c.refused();
         if (refused == null) {
