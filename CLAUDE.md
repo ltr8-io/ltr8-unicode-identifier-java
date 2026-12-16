@@ -274,7 +274,7 @@ part; the upload is `curl`.
   (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of
   names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
   default: one that threw would make a lambda throw for a length the caller never set, so `of` takes a function for
-  each (`aRefusalOfTwoFunctionsNeverThrowsForALongText`).
+  each (`aRefusalOfThreeFunctionsNeverThrowsForALongText`).
 - A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no
   `Violation`'s message and no message of `UnicodeVersion.of` holds a character of the text or of the value, quoted,
   named or otherwise; a `Violation` carries its code point as a field alone (`RefusalHoldsNothingOfTheTextTest`). A
