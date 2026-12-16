@@ -5,6 +5,22 @@ port; its patch is this port's own.
 
 ## Unreleased
 
+- **A text with more than 30 marks in a row is refused**
+  ([#34](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/34)). The JDK puts a run of marks in order in time
+  that grows with the square of the run, so a run of thousands took a tenth of a second to read at 8,192 code points. In
+  the parser, which no release has carried yet, whatever its form, `NONE` and `ASCII_CASEFOLD` included:
+  - Added: `IdentifierLimitException.Limit.MARKS_IN_A_ROW`, with `bound()` 30, UAX #15's Stream-Safe figure, and
+    `index()` where the run's first mark starts in the text passed. It is answered through `IdentifierRefusal.limit`,
+    which has no new method. A caller's `switch` over `Limit` with no default arm: a switch expression no longer
+    compiles, and one compiled before this change throws `MatchException` when it meets `MARKS_IN_A_ROW`; a switch
+    statement compiles and skips `MARKS_IN_A_ROW` without a word.
+  - Changed: a text with such a run is refused that a parser read, or refused under its profile: a letter and 31
+    U+0301 in NFC, say, which reads as one character and 30 marks. Nothing released in 1.0.x changes:
+    `Normalization`, `violation` and every other method answer a long run as before.
+  - Changed: a text is judged in the order the input limit, a lone surrogate, marks in a row, `minLength`,
+    `maxLength`, the profile. The run is counted in the text as written, before any form: a mark counts one, and so do
+    U+FF9E and U+FF9F, which NFKC makes marks; a default ignorable that is no mark neither counts nor ends a run;
+    anything else ends it.
 - **The parser's refusals share a sealed base, and a length's refusal carries its figure**
   ([#62](https://github.com/ltr8-io/ltr8-unicode-identifier/issues/62)). In the parser, which no release has carried yet:
   - Changed: `IdentifierRefusal.constraint` and `IdentifierRefusal.ConstraintFunction.constraint` take

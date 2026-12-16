@@ -39,11 +39,12 @@ import java.util.stream.IntStream;
  * </pre>
  *
  * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against the 8,192
- * code points a parser reads, before anything else is asked of it; then a lone surrogate, at the first; then the length of
- * the value its form makes, against {@link #minLength()} and then {@link #maxLength()}; then the value as
- * {@code violation} judges it. A text with a lone surrogate is not well formed, has no value, and is refused whatever the
- * profile and its form would make of it: where {@link Normalization#NFKC_CASEFOLD} removes a character from between two
- * halves, they would become a pair that the text does not hold. It is refused in the text as it is given, as
+ * code points a parser reads, before anything else is asked of it; then a lone surrogate, at the first; then a run of
+ * more than 30 marks; then the length of the value its form makes, against {@link #minLength()} and then
+ * {@link #maxLength()}; then the value as {@code violation} judges it. A text with a lone surrogate is not well formed,
+ * has no value, and is refused whatever the profile and its form would make of it: where
+ * {@link Normalization#NFKC_CASEFOLD} removes a character from between two halves, they would become a pair that the
+ * text does not hold. It is refused in the text as it is given, as
  * {@link Violation.Rule#NOT_START_CHARACTER NOT_START_CHARACTER} where it comes first and
  * {@link Violation.Rule#NOT_IDENTIFIER_CHARACTER NOT_IDENTIFIER_CHARACTER} after that. A well-formed text's value is in the
  * form, so nothing is refused as {@link Violation.Rule#NOT_NORMALIZED NOT_NORMALIZED}.
@@ -58,6 +59,12 @@ import java.util.stream.IntStream;
  * grows with the square of a text's length. A longer text is refused as {@link Limit#INPUT_LENGTH}, a limit no option
  * moves, at the 8,193rd code point. It is put in no form, and read no further than that code point: the limit is judged
  * from the text's length in UTF-16 units wherever that settles it, and otherwise from at most 16,384 of them.
+ *
+ * <p><b>Nor does it put in a form a text with more than 30 marks in a row</b>, UAX #15's Stream-Safe figure, whatever
+ * the form, {@link Normalization#NONE} included: the JDK sorts a run of marks in time that grows with the square of
+ * the run. Such a text is refused as {@link Limit#MARKS_IN_A_ROW}, at the run's first mark. The run is counted in the
+ * text as written: a mark counts one, and so do U+FF9E and U+FF9F, which NFKC makes marks; a default ignorable that is
+ * no mark neither counts nor ends a run; anything else ends it.
  *
  * <p><b>The ways in agree on every text.</b> The caller decides what a parse builds, once, on the builder:
  * {@link Builder#reading} takes the function that makes the value and the one that answers a refusal, with no exception
@@ -243,6 +250,12 @@ public final class IdentifierParser<T> {
         if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT)) {
             return refusal.limit(text, from, to, Limit.INPUT_LENGTH, TEXT_LIMIT, pastTheLimit(text, from, to));
         }
+        int run = MarksInARow.longRun(text, from, to);
+        if (run >= 0) {
+            int lone = Utf16.loneSurrogateIndex(text, from, to);
+            return lone >= 0 ? loneSurrogate(text, from, to, lone, refusal)
+                    : refusal.limit(text, from, to, Limit.MARKS_IN_A_ROW, MarksInARow.MOST, run);
+        }
         String given = TextRange.string(text, from, to);
         String value = profile.normalization().apply(given);
         Constraint broken = broken(value);
@@ -278,8 +291,7 @@ public final class IdentifierParser<T> {
                          Misplaced found, Normalization form, IdentifierValue<R> made, IdentifierRefusal<R> refusal) {
         int lone = Utf16.loneSurrogateIndex(text, from, to);
         if (lone >= 0) {
-            return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
-                    : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
+            return loneSurrogate(text, from, to, lone, refusal);
         }
         if (broken != null) {
             return refusal.constraint(text, from, to, broken, broken == Constraint.MIN_LENGTH ? minLength : maxLength);
@@ -293,6 +305,11 @@ public final class IdentifierParser<T> {
         int index = found.rule() == Violation.Rule.EMPTY ? from : WrittenIndex.of(text, from, to, form, value,
                 found.index());
         return refusal.syntax(text, from, to, found.rule(), index, Optional.of(value), found.index());
+    }
+
+    private static <R> R loneSurrogate(CharSequence text, int from, int to, int lone, IdentifierRefusal<R> refusal) {
+        return refusal.syntax(text, from, to, lone == from ? Violation.Rule.NOT_START_CHARACTER
+                : Violation.Rule.NOT_IDENTIFIER_CHARACTER, lone, Optional.empty(), -1);
     }
 
     /**
@@ -335,7 +352,7 @@ public final class IdentifierParser<T> {
      */
     public boolean isValid(CharSequence text, int from, int to) {
         Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
-        if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT)) {
+        if (TextRange.isLongerThan(text, from, to, TEXT_LIMIT) || MarksInARow.longRun(text, from, to) >= 0) {
             return false;
         }
         if (profile.normalization().isNormalized(text, from, to)) {

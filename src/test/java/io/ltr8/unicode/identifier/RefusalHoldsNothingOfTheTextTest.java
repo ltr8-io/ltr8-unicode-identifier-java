@@ -54,7 +54,7 @@ class RefusalHoldsNothingOfTheTextTest {
      */
     private static final List<String> REFUSED = List.of("", "9QZXW", "QZX!W", "QZ--XW", "QZXW-", "QZ\u200CXW",
             "QZXe\u0301!W", "9e\u0301QZX", "QZXW\uD800", "\u00AD\u00AD\u00AD", "QZXW".repeat(70),
-            "QZXW".repeat(2_100));
+            "QZXW".repeat(2_100), "QZX" + "\u0301".repeat(31));
 
     @Test
     void noRefusalOfAParseHoldsAPieceOfTheTextOrACause() {
@@ -90,7 +90,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END), rules);
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
         assertEquals(EnumSet.allOf(Limit.class), limits);
-        assertEquals(245, refusals);
+        assertEquals(266, refusals);
     }
 
     @Test
@@ -137,6 +137,8 @@ class RefusalHoldsNothingOfTheTextTest {
                 message(() -> parser.parse("QZXW".repeat(70))));
         assertEquals("the text is longer than 8192 code points, the most a parser reads, from index 8192",
                 message(() -> parser.parse("QZXW".repeat(2_100))));
+        assertEquals("the text has more than 30 marks in a row, the most a parser puts in a form, from index 1",
+                message(() -> parser.parse("Q" + "\u0301".repeat(31))));
         assertEquals("the character at index 2 cannot appear in an identifier",
                 PROFILE.violation("QZ!XW").orElseThrow().message());
         assertEquals("the text is not in NFC form", PROFILE.violation("QZXe\u0301W").orElseThrow().message());

@@ -352,6 +352,104 @@ class IdentifierParserTest {
                 read(parser(Normalization.NFC), "1".repeat(8_192) + "\uD800"));
     }
 
+    /** One mark of each combining class from 232 down to 1, an order the JDK's sort undoes a pair at a time. */
+    private static final int[] DESCENDING = {0x0315, 0x0301, 0x05AE, 0x059A, 0x0316, 0x1DFA, 0x031B, 0x1DCE, 0x0321,
+            0x0F74, 0x0F72, 0x0F71, 0x0EC8, 0x0EB8, 0x0E48, 0x0E38, 0x0C56, 0x0C55, 0x0711, 0x0670, 0x0652, 0x094D, 0x093C,
+            0x0334};
+
+    /** {@code a} and then {@code marks} more, in runs of each of {@link #DESCENDING} in turn. */
+    private static String descending(int marks) {
+        StringBuilder text = new StringBuilder("a");
+        int left = marks;
+        for (int i = 0; i < DESCENDING.length; i++) {
+            int run = left / (DESCENDING.length - i);
+            text.append(Character.toString(DESCENDING[i]).repeat(run));
+            left -= run;
+        }
+        return text.toString();
+    }
+
+    /**
+     * The JDK sorts this text's 8,191 marks in time that grows with the square of their number, a tenth of a second in
+     * NFC. The parser puts none of it in a form, in any form, and copies none of it.
+     */
+    @ParameterizedTest
+    @EnumSource(Normalization.class)
+    void aTextWithMoreThanThirtyMarksInARowIsPutInNoForm(Normalization form) {
+        IdentifierParser<String> parser = IdentifierParser.builder(profile(form)).maxLength(2_048).build();
+        String text = descending(8_191);
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, text));
+        assertFalse(parser.isValid(text));
+        assertThrows(IdentifierLimitException.class, () -> parser.parse(new Counted(text)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 0), read(parser, "\u0301".repeat(31)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 3), read(parser, "a\u0301".repeat(2) + "\u0301".repeat(30)));
+    }
+
+    /**
+     * Thirty marks in a row read, in every form, and so does a run the form makes longer: U+1F82 and 30 U+0344 are 63
+     * marks in a row in NFD.
+     */
+    @ParameterizedTest
+    @EnumSource(Normalization.class)
+    void thirtyMarksInARowRead(Normalization form) {
+        IdentifierParser<String> parser = IdentifierParser.builder(profile(form)).maxLength(2_048).build();
+        String runs = descending(30).repeat(66);
+        assertEquals(2_046, runs.length());
+        assertEquals(form.apply(runs), read(parser, runs));
+        assertTrue(parser.isValid(runs));
+        assertEquals(form.apply("a" + "\u0301".repeat(30)), read(parser, "a" + "\u0301".repeat(30)));
+        String lengthened = "\u1F82" + "\u0344".repeat(30);
+        assertEquals(64, Normalization.NFD.apply(lengthened).length());
+        assertEquals(form.apply(lengthened), read(parser, lengthened));
+    }
+
+    /**
+     * A run is counted in the text as written, whatever the form: a default ignorable that is no mark joins the marks
+     * either side of it, as {@code NFKC_CASEFOLD} removes it, and the half-width sound marks count, as NFKC makes them
+     * marks.
+     */
+    @ParameterizedTest
+    @EnumSource(Normalization.class)
+    void aRunIsTheTextsAsWrittenWhateverTheForm(Normalization form) {
+        IdentifierParser<String> parser = parser(form);
+        String fifteen = "\u0301".repeat(15);
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "a" + fifteen + "\u00AD" + fifteen + "\u0301"));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "\uFF76" + "\uFF9E".repeat(31)));
+        assertFalse(read(parser, "a" + fifteen + "b" + fifteen + "\u0301") instanceof Limited);
+        assertFalse(read(parser, "\uFF76" + "\uFF9E".repeat(30)) instanceof Limited);
+    }
+
+    /**
+     * Marks in a row come after the input ceiling and a lone surrogate, wherever each is in the text, and before the
+     * value's length and the profile.
+     */
+    @Test
+    void marksInARowAreJudgedAfterALoneSurrogateAndBeforeTheValue() {
+        String run = "a" + "\u0301".repeat(31);
+        IdentifierParser<String> parser = parser(Normalization.NFC);
+        assertEquals(new Limited(Limit.INPUT_LENGTH, 8_192, 8_192), read(parser, run + "b".repeat(8_161)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, run + "b".repeat(8_160)));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 32), read(parser, run + "\uD800"));
+        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 0), read(parser, "\uDC00" + run));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(lengths(0, 2), run));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(lengths(40, 50), run));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 1), read(parser, "1" + run.substring(1)));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 2), read(parser, "a!" + run.substring(1)));
+        assertFalse(parser.isValid(run));
+        assertFalse(lengths(0, 2).isValid(run));
+    }
+
+    /** The index is into the caller's text, and the marks outside the range are not read. */
+    @Test
+    void aRunsIndexIsIntoTheLargerText() {
+        IdentifierParser<String> parser = parser(Normalization.NFC);
+        String larger = "\u0301".repeat(20) + "{ a" + "\u0301".repeat(31) + " }";
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 23), read(parser, larger, 22, 54));
+        assertEquals(new Limited(Limit.MARKS_IN_A_ROW, 30, 23), read(parser, new StringBuilder(larger), 22, 54));
+        assertEquals(Unicode.nfc("a" + "\u0301".repeat(30)), read(parser, larger, 22, 53));
+        assertEquals(new Refused(Rule.NOT_START_CHARACTER, 10), read(parser, larger, 10, 20));
+    }
+
     /** A text with a lone surrogate has no value, so no length of one: it is refused for it whatever its length. */
     @Test
     void aLoneSurrogateIsRefusedBeforeTheValuesLength() {
@@ -608,7 +706,7 @@ class IdentifierParserTest {
     void everyRefusalIsOneOfTheKindsTheBasePermits() {
         IdentifierParser<String> parser = lengths(1, 3);
         List<String> kinds = new ArrayList<>();
-        for (String text : List.of("1", "long", "a".repeat(8_193))) {
+        for (String text : List.of("1", "long", "a".repeat(8_193), "a" + "\u0301".repeat(31))) {
             IdentifierParserException refused = assertThrows(IdentifierParserException.class, () -> parser.parse(text));
             kinds.add(switch (refused) {
                 case IdentifierSyntaxException s -> "syntax " + s.rule();
@@ -617,7 +715,8 @@ class IdentifierParserTest {
             });
             assertInstanceOf(IllegalArgumentException.class, refused);
         }
-        assertEquals(List.of("syntax NOT_START_CHARACTER", "constraint MAX_LENGTH 3", "limit INPUT_LENGTH 8192"), kinds);
+        assertEquals(List.of("syntax NOT_START_CHARACTER", "constraint MAX_LENGTH 3", "limit INPUT_LENGTH 8192",
+                "limit MARKS_IN_A_ROW 30"), kinds);
         assertEquals(Set.of(IdentifierSyntaxException.class, IdentifierConstraintException.class,
                 IdentifierLimitException.class), Set.of(IdentifierParserException.class.getPermittedSubclasses()));
     }

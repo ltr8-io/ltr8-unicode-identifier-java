@@ -118,22 +118,22 @@ class WrittenIndexTest {
     }
 
     /**
-     * A run the form reorders or composes as one, however long, is answered by its start. U+0338 is reordered before
-     * every U+0301 and composes {@code =} into U+2260; and a profile that excludes U+0301 refuses the first of them
-     * once U+0323, of a lower class, is reordered before them all.
+     * A run the form reorders or composes as one is answered by its start, the longest a parser puts in a form, of 30
+     * marks, included. U+0338 is reordered before every U+0301 and composes {@code =} into U+2260; and a profile that
+     * excludes U+0301 refuses the first of them once U+0323, of a lower class, is reordered before them all.
      */
     @Test
     void aLongRunTheFormMakesAsOneIsAnsweredByItsStart() {
         IdentifierParser<String> nfc = IdentifierParser.builder(Unicode.identifierProfile().build()).maxLength(2_048)
                 .build();
-        String composed = "a=" + "\u0301".repeat(2_040) + "\u0338";
+        String composed = "a=" + "\u0301".repeat(29) + "\u0338";
         assertEquals(new Refused(Normalization.NFC, composed, Rule.NOT_IDENTIFIER_CHARACTER, 1,
-                "a\u2260" + "\u0301".repeat(2_040), 1), given(nfc, composed, 0, composed.length()));
+                "a\u2260" + "\u0301".repeat(29), 1), given(nfc, composed, 0, composed.length()));
         IdentifierParser<String> noAcute = IdentifierParser.builder(Unicode.identifierProfile().exclude("\u0301").build())
                 .maxLength(2_048).build();
-        String reordered = "q" + "\u0301".repeat(1_000) + "\u0323".repeat(1_000);
+        String reordered = "q" + "\u0301".repeat(15) + "\u0323".repeat(15);
         assertEquals(new Refused(Normalization.NFC, reordered, Rule.NOT_IDENTIFIER_CHARACTER, 1,
-                "q" + "\u0323".repeat(1_000) + "\u0301".repeat(1_000), 1_001),
+                "q" + "\u0323".repeat(15) + "\u0301".repeat(15), 16),
                 given(noAcute, reordered, 0, reordered.length()));
     }
 

@@ -145,10 +145,11 @@ needs no `default`, and a new kind is a change a caller sees: it breaks that swi
   has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`, and `bound()` the parser's
   `minLength` or `maxLength` that it names, the figure the length was held to.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
-- `IdentifierLimitException`: the text is longer than any parser reads, 8,192 code points, which no option moves.
-  `limit()` is `INPUT_LENGTH`, `bound()` 8,192, and `index()` where the 8,193rd code point starts. Store the text
-  another way, or read it with another reader. A minor version may add a limit; a caller that matches every limit keeps
-  a default arm.
+- `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
+  `INPUT_LENGTH` where it is longer than any parser reads, 8,192 code points, with `bound()` 8,192 and `index()` where
+  the 8,193rd code point starts; or `MARKS_IN_A_ROW` where it has more than 30 marks in a row, with `bound()` 30 and
+  `index()` where the run's first mark starts. Store the text another way, or read it with another reader. A minor
+  version may add a limit; a caller that matches every limit keeps a default arm.
 
 Refusals are not meant to be serialized; no serialized form is kept between versions.
 
@@ -156,11 +157,26 @@ Refusals are not meant to be serialized; no serialized form is kept between vers
 `minLength` and `maxLength` count the value, what you keep and compare: a value may hold 256 code points unless
 `maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. `e` and U+0301 are one code point
 under a profile in NFC, and `U+FDFA` eighteen in NFKC. The text as it is given may hold 8,192 code points at most,
-whatever the options: a form can take time that grows with the square of a text's length, and the limit is what keeps
-the time of a read small, whatever the text. It is told from the text's length in UTF-16 units wherever that settles it,
-and a text past it is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so
-is refused for the surrogate whatever its length. The order is the limit, a lone surrogate, `minLength`, `maxLength`,
-and then the profile.
+whatever the options. It is told from the text's length in UTF-16 units wherever that settles it, and a text past it
+is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so is refused for the
+surrogate whatever its length.
+
+**Nor may the text hold more than 30 marks in a row**, UAX #15's Stream-Safe figure, whatever the form, `NONE` and
+`ASCII_CASEFOLD` included. The run is counted in the text as you wrote it: a mark counts one, and so do U+FF9E and
+U+FF9F, which NFKC makes marks; a default ignorable that is no mark neither counts nor ends a run, since
+`NFKC_CASEFOLD` removes it; anything else ends it. The JDK puts a run of marks in order in time that grows with the
+square of the run, and a letter and 8,191 marks took a tenth of a second in NFC.
+
+With the two limits, a form takes time linear in the text. The marks limit bounds the sort: a form puts in order no
+run longer than those the limit passes, which a form may lengthen, since U+1F82 and 30 U+0344 are 63 marks in a row in
+NFD. What costs most is what a form makes of the text, not the sort. On Apple silicon, under JDK 26, at 8,192 code
+points: `NFKC_CASEFOLD` makes U+FDFA eighteen code points, and takes about 11 ms over 8,192 of them, and U+3300 about
+7 ms; the other forms take at most about half a millisecond over the texts measured. The slowest read measured is a
+refusal at the end of a long text that `NFKC_CASEFOLD` changes, U+1F82 and tag characters it removes, say, whose index
+into the text is found by putting prefixes in the form: 20 to 25 ms. A text of 30 UTF-16 units or fewer is not read
+for marks at all, and a longer one costs under 1 ns a character for them, which adds about a quarter to the time
+of reading 2,040 characters of Devanagari or Han. The order is the length limit, a lone surrogate, marks in a row,
+`minLength`, `maxLength`, and then the profile.
 
 **How do I build my own value, or word my own refusal?** Give the builder two functions, once, with `reading`. They are
 the two that the family's other Java parsers take:
@@ -180,7 +196,11 @@ IdentifierParser<Column> columns = IdentifierParser.builder(names).maxLength(64)
                     return null;
                 },
                 (text, from, to, limit, bound, index) -> {
-                    errors.add("the column is longer than " + bound + " characters, the most read");
+                    errors.add(switch (limit) {
+                        case INPUT_LENGTH -> "the column is longer than " + bound + " characters, the most read";
+                        case MARKS_IN_A_ROW -> "the column has more than " + bound + " marks in a row";
+                        default -> "the column passes a limit of " + bound;
+                    });
                     return null;
                 })).build();
 
@@ -363,8 +383,9 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
 - `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than 8,192 code points is refused with no copy. A parser of functions
-  that capture nothing and build nothing allocates what one without them does (`./gradlew parseAllocation`).
+  already is answered itself, and a text of more than 8,192 code points, or with more than 30 marks in a row, is
+  refused with no copy. A parser of functions that capture nothing and build nothing allocates what one without them
+  does (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
   `String`, so `apply` takes no other sequence.

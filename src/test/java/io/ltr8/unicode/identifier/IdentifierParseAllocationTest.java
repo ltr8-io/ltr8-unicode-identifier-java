@@ -45,6 +45,10 @@ class IdentifierParseAllocationTest {
     private static final int FROM = 2;
     private static final int TO = FROM + NAME.length();
     private static final String REFUSED = "caf\u00E9 total";
+    private static final IdentifierParser<String> AS_WRITTEN = IdentifierParser.builder(Unicode.identifierProfile()
+            .normalization(Normalization.NONE).build()).maxLength(2_048).build();
+    private static final String RUNS_OF_THIRTY = ("q" + "\u0316\u0301".repeat(15)).repeat(8);
+    private static final String A_RUN_OF_THIRTY_ONE = "q" + "\u0316\u0301".repeat(15) + "\u0316";
 
     @BeforeAll
     static void measurable() {
@@ -75,6 +79,16 @@ class IdentifierParseAllocationTest {
         Runnable parsed = () -> AllocationProbe.sink = PARSER.parse(BUFFER, FROM, TO);
         AllocationProbe.noneBeyond("parse(StringBuilder, from, to), functions",
                 () -> AllocationProbe.sink = READER.parse(BUFFER, FROM, TO), parsed);
+    }
+
+    /** Counting marks in a row allocates nothing, where the text passes and where a run is refused. */
+    @Test
+    void marksInARow() {
+        AllocationProbe.none("parse(text), runs of 30", () -> AllocationProbe.sink = AS_WRITTEN.parse(RUNS_OF_THIRTY));
+        AllocationProbe.none("isValid(text), runs of 30", () -> AllocationProbe.sink = AS_WRITTEN.isValid(RUNS_OF_THIRTY));
+        AllocationProbe.none("parse(text), functions, a run of 31",
+                () -> AllocationProbe.sink = READER.parse(A_RUN_OF_THIRTY_ONE));
+        AllocationProbe.none("isValid(text), a run of 31", () -> AllocationProbe.sink = PARSER.isValid(A_RUN_OF_THIRTY_ONE));
     }
 
     /** A refusal may allocate, its index and its rule being found apart, and a function that answers it adds nothing. */

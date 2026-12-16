@@ -59,8 +59,8 @@ public interface IdentifierRefusal<T> {
     T constraint(CharSequence text, int from, int to, Constraint constraint, int bound);
 
     /**
-     * Answers {@code text[from, to)}, which passes {@code limit}, a limit of this library's that no option moves. Nothing
-     * else of the text was judged.
+     * Answers {@code text[from, to)}, which passes {@code limit}, a limit of this library's that no option moves. The
+     * text was put in no form and judged by no profile.
      *
      * @param bound the figure passed, as {@link IdentifierLimitException#bound()} says it
      * @param index where, as {@link IdentifierLimitException#index()} says it: into {@code text}, not into the range

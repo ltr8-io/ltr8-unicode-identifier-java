@@ -17,9 +17,9 @@ package io.ltr8.unicode.identifier;
 
 /**
  * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text past a
- * limit of this library's that no option moves: one too long to put in a form at all. Its caller stores the text
- * another way, or reads it with another reader; no option of the parser admits it. It says nothing of what the text
- * holds, which was not judged.
+ * limit of this library's that no option moves: one too long, or with too long a run of marks, to put in a form at all.
+ * Its caller stores the text another way, or reads it with another reader; no option of the parser admits it. It says
+ * nothing else of what the text holds, which was put in no form and judged by no profile.
  */
 public final class IdentifierLimitException extends IdentifierParserException {
 
@@ -33,7 +33,15 @@ public final class IdentifierLimitException extends IdentifierParserException {
          * {@link IdentifierParser#maxLength()}: a form can take time that grows with the square of a text's length. The
          * bound is 8,192, and the index is where the code point past it starts, the 8,193rd.
          */
-        INPUT_LENGTH
+        INPUT_LENGTH,
+
+        /**
+         * The text holds more than 30 marks in a row, as written, the most a parser puts in a form, whatever the form:
+         * the JDK sorts a run of marks in time that grows with the square of the run. The bound is 30, UAX #15's
+         * Stream-Safe figure, and the index is where the run's first mark starts. {@link IdentifierParser} says what
+         * counts.
+         */
+        MARKS_IN_A_ROW
     }
 
     private final Limit limit;
@@ -41,7 +49,12 @@ public final class IdentifierLimitException extends IdentifierParserException {
     private final int index;
 
     IdentifierLimitException(Limit limit, int bound, int index) {
-        super("the text is longer than " + bound + " code points, the most a parser reads, from index " + index);
+        super(switch (limit) {
+            case INPUT_LENGTH -> "the text is longer than " + bound + " code points, the most a parser reads, from index "
+                    + index;
+            case MARKS_IN_A_ROW -> "the text has more than " + bound
+                    + " marks in a row, the most a parser puts in a form, from index " + index;
+        });
         this.limit = limit;
         this.bound = bound;
         this.index = index;
@@ -52,7 +65,10 @@ public final class IdentifierLimitException extends IdentifierParserException {
         return limit;
     }
 
-    /** The figure the text passed, as {@link Limit} gives it: 8,192 code points for {@link Limit#INPUT_LENGTH}. */
+    /**
+     * The figure the text passed, as {@link Limit} gives it: 8,192 code points for {@link Limit#INPUT_LENGTH}, and 30
+     * marks for {@link Limit#MARKS_IN_A_ROW}.
+     */
     public int bound() {
         return bound;
     }
