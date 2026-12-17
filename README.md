@@ -76,18 +76,18 @@ unicode.firstCollision(List.of("order", "payment", "payrnent"));
 - JPMS module `io.ltr8.unicode.identifier`, exporting the package `io.ltr8.unicode.identifier`.
 - One runtime dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) 1.0.0
   (`io.ltr8:ltr8-unicode-units`, module `io.ltr8.unicode.units`), which counts a text's code points, and none
-  outside the ltr8 libraries. 1.0.1, the release below, has no dependency.
-- Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.0.1`, on Maven Central:
+  outside the ltr8 libraries.
+- Maven coordinates `io.ltr8:ltr8-unicode-identifier:1.1.0`, on Maven Central:
 
   ```kotlin
-  implementation("io.ltr8:ltr8-unicode-identifier:1.0.1")
+  implementation("io.ltr8:ltr8-unicode-identifier:1.1.0")
   ```
 
   ```xml
   <dependency>
       <groupId>io.ltr8</groupId>
       <artifactId>ltr8-unicode-identifier</artifactId>
-      <version>1.0.1</version>
+      <version>1.1.0</version>
   </dependency>
   ```
 
@@ -464,7 +464,7 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 ```
 scripts/fetch-references.sh      # fetches the Unicode data files and the stated cases the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.1.0 in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.1.1-SNAPSHOT in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
 
