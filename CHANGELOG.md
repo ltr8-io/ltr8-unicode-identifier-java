@@ -3,7 +3,7 @@
 What each version of `io.ltr8:ltr8-unicode-identifier` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
-## Unreleased
+## 1.1.0 - 2026-12-17
 
 - **Compile again.** Each method that judges or converts a text takes a `CharSequence` in place of a
   `String`, so code compiled against 1.0.x fails with a `NoSuchMethodError` until it is compiled
