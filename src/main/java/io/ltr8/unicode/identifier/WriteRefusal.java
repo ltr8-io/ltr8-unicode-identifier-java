@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026, Litterat Pty Ltd. All Rights Reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.ltr8.unicode.identifier;
+
+import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
+
+import java.util.Optional;
+
+/**
+ * What a write of an {@link IdentifierFormat} throws in place of a text it refuses: the format is built with one, by
+ * {@link IdentifierFormat.Builder#writeRefusal}, and throws what it answers. A write refuses where the format's read
+ * would refuse the text, for the same reason at the same index, and each method is given the text that was refused,
+ * whose every index is into it. Each answers the exception to throw, which must not be null; it is called only where a
+ * write refuses, and the sink is then as it was. No method has a default.
+ */
+public interface WriteRefusal {
+
+    /**
+     * The exception for {@code text}, which is no identifier of the format's profile: as
+     * {@link ReadRefusal#syntax}, of the whole of {@code text}.
+     */
+    RuntimeException syntax(CharSequence text, Violation.Rule rule, int index, Optional<String> value, int valueIndex);
+
+    /** The exception for {@code text}, whose value has a length the format declines: as {@link ReadRefusal#constraint}. */
+    RuntimeException constraint(CharSequence text, Constraint constraint, int bound);
+
+    /** The exception for {@code text}, which passes a limit no option moves: as {@link ReadRefusal#limit}. */
+    RuntimeException limit(CharSequence text, Limit limit, int bound, int index);
+
+    /**
+     * The refusal a format writes with where it is given none: what {@link ReadRefusal#throwing()} throws for the same
+     * text, holding nothing of it.
+     */
+    static WriteRefusal throwing() {
+        return ThrowingRefusals.INSTANCE;
+    }
+}

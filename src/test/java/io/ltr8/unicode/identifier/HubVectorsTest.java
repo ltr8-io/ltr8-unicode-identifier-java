@@ -40,7 +40,10 @@ import java.util.stream.Stream;
 /**
  * The hub's stated cases ({@code ltr8-unicode-identifier/conformance/cases/}), every case judged through each way in to
  * an {@link IdentifierParser} of its options: {@code parse}, {@code tryParse}, {@code isValid}, the caller's functions
- * and a reader, each of a whole text and of a range of a larger one, of a {@code String} and of a {@code StringBuilder}.
+ * and a reader, each of a whole text and of a range of a larger one, of a {@code String} and of a {@code StringBuilder};
+ * and through each way in to an {@link IdentifierFormat} of the same options: {@code readIdentifier}, {@code readString},
+ * which answers the text as given where a case reads, {@code readValue} with the caller's refusal, the try reads,
+ * {@code isValid}, and the write of the text, which appends it where a case reads and refuses it as the read does.
  *
  * <p>The answers hold on a JDK of every Unicode version carried. The cases the hub marks {@code joiners} are asked on
  * each, 15.0 included, where this library has the two joiners in {@code XID_Continue} as from 15.1.
@@ -143,8 +146,10 @@ class HubVectorsTest {
             String of = builder ? "(StringBuilder" : "(String";
             CharSequence whole = builder ? new StringBuilder(text) : text;
             CharSequence around = builder ? new StringBuilder(larger) : larger;
-            Functions functions = new Functions(text, 0, text.length(), parser, differences);
-            Functions ranged = new Functions(text, from, to, parser, differences);
+            IdentifierFormat options = IdentifierFormat.builder().profile(parser.profile()).minLength(parser.minLength())
+                    .maxLength(parser.maxLength()).build();
+            Functions functions = new Functions(text, 0, text.length(), options, differences);
+            Functions ranged = new Functions(text, from, to, options, differences);
 
             Given given = Parsers.reading(parser, functions, functions).parse(whole);
             answers("parse" + of + "), reading", expected, given.answer, differences);
@@ -161,7 +166,125 @@ class HubVectorsTest {
             same("isValid" + of + ")", identifier.isPresent(), parser.isValid(whole), differences);
             same("isValid" + of + ", from, to)", identifier.isPresent(), parser.isValid(around, from, to), differences);
         }
+        formatted(text, IdentifierFormat.builder().profile(parser.profile()).minLength(parser.minLength())
+                .maxLength(parser.maxLength()).build(), expected, differences);
         return differences;
+    }
+
+    /** Every way in to a format of the case's options, each of a whole text and of a range, as {@link #judge} has them. */
+    private static void formatted(String text, IdentifierFormat format, Answer expected, List<String> differences) {
+        String larger = BEFORE + text + AFTER;
+        int from = BEFORE.length();
+        int to = from + text.length();
+        Optional<String> identifier = Optional.ofNullable(expected.accepted());
+        for (boolean builder : new boolean[] {false, true}) {
+            String of = builder ? "(StringBuilder" : "(String";
+            CharSequence whole = builder ? new StringBuilder(text) : text;
+            CharSequence around = builder ? new StringBuilder(larger) : larger;
+            Functions functions = new Functions(text, 0, text.length(), format, differences);
+            Functions ranged = new Functions(text, from, to, format, differences);
+            IdentifierFormat refusing = Refusals.of(format, functions);
+            IdentifierFormat refusingRanged = Refusals.of(format, ranged);
+
+            Given given = Carried.given(() -> refusing.readValue(whole, functions));
+            answers("readValue" + of + "), a refusal", expected, given.answer, differences);
+            Given givenRanged = Carried.given(() -> refusingRanged.readValue(around, from, to, ranged));
+            answers("readValue" + of + ", from, to), a refusal", expected, givenRanged.answer, differences);
+            same("readIdentifier" + of + ")", given, caught(text, 0, () -> format.readIdentifier(whole)), differences);
+            same("readIdentifier" + of + ", from, to)", givenRanged,
+                    caught(text, from, () -> format.readIdentifier(around, from, to)), differences);
+            // The text as given is answered where the identifier is, and refused as it is.
+            Given asGiven = identifier.isPresent() ? new Given(Answer.accepted(text), null) : given;
+            Given asGivenRanged = identifier.isPresent() ? asGiven : givenRanged;
+            same("readString" + of + ")", asGiven, caught(text, 0, () -> format.readString(whole)), differences);
+            same("readString" + of + ", from, to)", asGivenRanged,
+                    caught(text, from, () -> format.readString(around, from, to)), differences);
+            same("readString" + of + "), a refusal", asGiven, Carried.given(() -> new Given(
+                    Answer.accepted(refusing.readString(whole)), null)), differences);
+
+            same("tryReadIdentifier" + of + ")", identifier, format.tryReadIdentifier(whole), differences);
+            same("tryReadIdentifier" + of + ", from, to)", identifier, format.tryReadIdentifier(around, from, to),
+                    differences);
+            Optional<String> text1 = identifier.map(read -> text);
+            same("tryReadString" + of + ")", text1, format.tryReadString(whole), differences);
+            same("tryReadString" + of + ", from, to)", text1, format.tryReadString(around, from, to), differences);
+            same("isValid" + of + ")", identifier.isPresent(), format.isValid(whole), differences);
+            same("isValid" + of + ", from, to)", identifier.isPresent(), format.isValid(around, from, to), differences);
+            if (!builder) {
+                StringBuilder sink = new StringBuilder();
+                Given written = Carried.given(() -> {
+                    refusing.write(sink, text);
+                    return new Given(Answer.accepted(sink.toString()), null);
+                });
+                same("write(String), a refusal", asGiven, written, differences);
+                same("write(String)", asGiven, caught(text, 0, () -> {
+                    StringBuilder appended = new StringBuilder();
+                    format.write(appended, text);
+                    return appended.toString();
+                }), differences);
+                same("what a refused write appends", identifier.isPresent() ? text : "", sink.toString(), differences);
+            }
+        }
+    }
+
+    /** What a refusal of a format answers: the {@link Given} its functions make, carried out by the exception. */
+    private static final class Carried extends RuntimeException {
+
+        private final Given carried;
+
+        private Carried(Given carried) {
+            super(null, null, false, false);
+            this.carried = carried;
+        }
+
+        static Given given(Supplier<Given> read) {
+            try {
+                return read.get();
+            } catch (Carried c) {
+                return c.carried;
+            }
+        }
+    }
+
+    /** A format's read and write refusals over the caller's functions, whose read is of the whole text or of a range. */
+    private record Refusals(Functions functions) implements ReadRefusal, WriteRefusal {
+
+        static IdentifierFormat of(IdentifierFormat format, Functions functions) {
+            Refusals refusals = new Refusals(functions);
+            return IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
+                    .maxLength(format.maxLength()).readRefusal(refusals).writeRefusal(refusals).build();
+        }
+
+        @Override
+        public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value,
+                                       int valueIndex) {
+            return new Carried(functions.syntax(text, from, to, rule, index, value, valueIndex));
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+            return new Carried(functions.constraint(text, from, to, constraint, bound));
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            return new Carried(functions.limit(text, from, to, limit, bound, index));
+        }
+
+        @Override
+        public RuntimeException syntax(CharSequence text, Rule rule, int index, Optional<String> value, int valueIndex) {
+            return syntax(text, 0, text.length(), rule, index, value, valueIndex);
+        }
+
+        @Override
+        public RuntimeException constraint(CharSequence text, Constraint constraint, int bound) {
+            return constraint(text, 0, text.length(), constraint, bound);
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, Limit limit, int bound, int index) {
+            return limit(text, 0, text.length(), limit, bound, index);
+        }
     }
 
     /** The parser of a case's options, or the refusal of them, which is the profile's or the parser's own. */
@@ -227,7 +350,7 @@ class HubVectorsTest {
      * that the answer's index is at; a length is held to the parser's figure. The index a case states is the one into
      * the caller's text, whichever form the profile has.
      */
-    private record Functions(String text, int from, int to, IdentifierParser<String> parser, List<String> differences)
+    private record Functions(String text, int from, int to, IdentifierFormat parser, List<String> differences)
             implements IdentifierValue<Given>, IdentifierRefusal<Given> {
 
         @Override
@@ -279,7 +402,7 @@ class HubVectorsTest {
         @Override
         public Given limit(CharSequence sequence, int start, int end, Limit limit, int bound, int index) {
             range(start, end);
-            if (bound != (limit == Limit.MARKS_IN_A_ROW ? MarksInARow.MOST : IdentifierParser.TEXT_LIMIT)) {
+            if (bound != (limit == Limit.MARKS_IN_A_ROW ? MarksInARow.MOST : IdentifierFormat.TEXT_LIMIT)) {
                 differences.add("given the bound " + bound);
             }
             return new Given(Answer.refused(text, from, limit, index), null);

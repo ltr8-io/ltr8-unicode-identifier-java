@@ -232,6 +232,26 @@ asked is left as it was. A parser built without it answers the identifier as it 
 What either returns, `null` included, or throws is the parse's; `tryParse` answers a `null` value empty. A parser is
 immutable, and safe to share between threads where its functions are.
 
+**A format reads and writes an identifier**, beside the parser: `IdentifierFormat.builder()` takes the profile, the
+two lengths and two refusals, and `IdentifierFormat.STANDARD` is the format of none set, UAX #31's default identifier in
+NFC. It reads the same texts as a parser of the same options, and refuses each for the same reason at the same index.
+
+| Method                      | Answers                                                                        |
+|-----------------------------|--------------------------------------------------------------------------------|
+| `readIdentifier(text)`      | the identifier, the text in the profile's form, as `parse` does                |
+| `readString(text)`          | the text as it was given, where `readIdentifier` reads it                      |
+| `readValue(text, value)`    | what your `IdentifierValue`, given at the read, makes of the text and the identifier |
+| `tryRead...(text)`          | an `Optional` of each of the three, empty where the text is refused            |
+| `isValid(text)`             | whether the text reads                                                         |
+| `write(sink, string)`       | appends the string as given, where `readString` reads it, and refuses it otherwise |
+
+Each read takes a range `[from, to)` too. A refused read throws what the format's `ReadRefusal` answers, and a refused
+write what its `WriteRefusal` answers, each by default the exceptions above; a refusal answers the exception to throw,
+and the try reads and `isValid` never call it. `minLength` and `maxLength` count the identifier, so `readString` of `e`
+and U+0301 under a profile in NFC with a `maxLength` of 1 answers both characters. An identifier has no parts, so the
+`String` is the one thing a format writes. A form can make a run of marks longer than the text holds: `a` and 30
+U+0344 read, under NFC, to an identifier of 59 marks in a row, which the same format refuses to write.
+
 **Is this character space, or invisible?** The properties `java.lang.Character` lacks are static methods of `Unicode`.
 `isWhitespace(cp)` is Unicode's White_Space, which `Character.isWhitespace` is not; `isPatternWhitespace(cp)` is the
 eleven characters a syntax following UAX #31 reads as space between tokens, a set that never changes; and

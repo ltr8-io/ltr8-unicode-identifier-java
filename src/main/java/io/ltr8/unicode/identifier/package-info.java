@@ -37,6 +37,10 @@
  *       the profile's form, judges the length of what that makes, and answers it with the two functions it was built
  *       with: an {@link io.ltr8.unicode.identifier.IdentifierValue}, which makes the value, and an {@link
  *       io.ltr8.unicode.identifier.IdentifierRefusal}, which answers a refusal.</li>
+ *   <li>{@link io.ltr8.unicode.identifier.IdentifierFormat} -- reads a text as an identifier of one profile, and writes
+ *       one: answers the identifier, the text as given, or what an {@link io.ltr8.unicode.identifier.IdentifierValue}
+ *       given at the read makes, and refuses through a {@link io.ltr8.unicode.identifier.ReadRefusal} and a {@link
+ *       io.ltr8.unicode.identifier.WriteRefusal}, each of which answers the exception to throw.</li>
  *   <li>{@link io.ltr8.unicode.identifier.ConfusableScope} -- skeleton distinctness over a set of names.</li>
  *   <li>{@link io.ltr8.unicode.identifier.RestrictionLevel} -- UTS #39's restriction levels, which a {@code Unicode} applies
  *       to one run of text.</li>

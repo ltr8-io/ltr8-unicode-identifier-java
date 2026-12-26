@@ -3,6 +3,16 @@
 What each version of `io.ltr8:ltr8-unicode-identifier` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
+## Unreleased
+
+- **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options, built by
+  `IdentifierFormat.builder()`, with `IdentifierFormat.STANDARD` the format of none set
+  (ltr8-io/ltr8-io-standards#99). `readIdentifier` answers the identifier, `readString` the text as given and
+  `readValue` what a value function given at the read makes; `tryReadIdentifier`, `tryReadString` and `tryReadValue`
+  answer empty in place of refusing, and `isValid` a boolean. `write(StringBuilder, String)` appends a text that
+  `readString` reads, and refuses one it would refuse. Its refusals, `ReadRefusal` and `WriteRefusal`, answer the
+  exception to throw. `IdentifierParser` is unchanged.
+
 ## 1.1.0 - 2026-12-17
 
 - **Compile again.** Each method that judges or converts a text takes a `CharSequence` in place of a

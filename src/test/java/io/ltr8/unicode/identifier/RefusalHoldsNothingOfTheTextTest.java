@@ -42,7 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * A refusal holds nothing of the text, and is safe to log: a name is often a user's own. Its message states the rule and
  * the index, and no character of the text or of the text its form made, quoted, named by its code point or otherwise,
- * by every path: a parse's exception, whole and ranged, of each kind of sequence, a violation and a version.
+ * by every path: a parse's exception, a format's read's and its write's, whole and ranged, of each kind of sequence, a
+ * violation and a version.
  */
 class RefusalHoldsNothingOfTheTextTest {
 
@@ -90,7 +91,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END), rules);
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
         assertEquals(EnumSet.allOf(Limit.class), limits);
-        assertEquals(266, refusals);
+        assertEquals(494, refusals);
     }
 
     @Test
@@ -172,6 +173,8 @@ class RefusalHoldsNothingOfTheTextTest {
         int to = 2 + text.length();
         IdentifierValue<String> asItIs = (t, from, end, value) -> value;
         IdentifierParser<String> reader = Parsers.reading(parser, asItIs, IdentifierRefusal.throwing());
+        IdentifierFormat format = IdentifierFormat.builder().profile(parser.profile()).minLength(parser.minLength())
+                .maxLength(parser.maxLength()).build();
         List<RuntimeException> refused = new ArrayList<>();
         for (Executable parse : List.<Executable>of(
                 () -> parser.parse(text),
@@ -180,7 +183,13 @@ class RefusalHoldsNothingOfTheTextTest {
                 () -> parser.parse(larger, 2, to),
                 () -> parser.parse(new StringBuilder(larger), 2, to),
                 () -> reader.parse(text),
-                () -> reader.parse(new StringBuilder(larger), 2, to))) {
+                () -> reader.parse(new StringBuilder(larger), 2, to),
+                () -> format.readIdentifier(text),
+                () -> format.readIdentifier(CharBuffer.wrap(larger), 2, to),
+                () -> format.readString(new StringBuilder(text)),
+                () -> format.readString(larger, 2, to),
+                () -> format.readValue(new StringBuilder(larger), 2, to, asItIs),
+                () -> format.write(new StringBuilder(), text))) {
             refused.add(assertThrows(RuntimeException.class, parse, () -> text + " was not refused"));
         }
         return refused;
