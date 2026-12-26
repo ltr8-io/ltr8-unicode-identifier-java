@@ -46,11 +46,20 @@ import java.util.stream.IntStream;
  * {@link #isValid} a boolean; neither calls the refusal, and neither makes an exception. Every read of a text agrees with
  * every other: one reads it exactly where another does, and refuses it for the same reason at the same index.
  *
+ * <p><b>Two reads answer a {@code String}</b>, and both have the shape {@code (CharSequence)String}. A caller that binds
+ * a field of type {@code String} to a read by its type binds {@code readIdentifier}, the value: the identifier is what
+ * is kept and compared. {@code readString} is the text as given, which a caller asks for by name, and is the read that
+ * {@link #write} round-trips: a write appends the text as given, which {@code readString} gives back unchanged.
+ *
  * <p><b>A write appends a {@code String} as it is given</b>, where {@code readString} reads it, and so where
  * {@code readIdentifier} reads it to the same identifier as the text it gives back. It refuses, through the format's
  * {@link WriteRefusal}, where that read would refuse the text, for the same reason at the same index, and the sink is
  * then as it was. An identifier has no parts, so there is no other write: a caller's own type is written by the
- * {@code String} it holds.
+ * {@code String} it holds. A write chooses no spelling, so a bound on a length, which elsewhere in the family can refuse
+ * the one spelling a write chooses of a value read, never does here: {@code minLength} and {@code maxLength} count the
+ * identifier, which a write of the text as given and a write of the identifier itself make alike, since the identifier
+ * is in the form already. The one exception to the rule that a value read is written is the run of marks a form
+ * lengthens, below.
  *
  * <p><b>A text is judged in this order</b>, and is refused for the first that refuses it: its length against the 8,192
  * code points a format reads, before anything else is asked of it; then a lone surrogate, at the first; then a run of
@@ -123,10 +132,11 @@ public final class IdentifierFormat {
     private final ReadRefusal readRefusal;
     private final WriteRefusal writeRefusal;
 
-    private IdentifierFormat(Builder builder) {
-        this.profile = builder.profile;
-        this.minLength = builder.minLength;
-        this.maxLength = builder.maxLength;
+    private IdentifierFormat(Builder builder, IdentifierProfile profile, int minLength, int maxLength) {
+        // The builder's figures are checked to be 0 to 2,048, and so are held as an int, which the scans take.
+        this.profile = profile;
+        this.minLength = minLength;
+        this.maxLength = maxLength;
         this.surrogateAdded = IntStream.rangeClosed(Character.MIN_SURROGATE, Character.MAX_SURROGATE)
                 .anyMatch(profile::adds);
         this.readRefusal = builder.readRefusal;
@@ -148,8 +158,8 @@ public final class IdentifierFormat {
     public static final class Builder {
 
         private IdentifierProfile profile;
-        private int minLength = 0;
-        private int maxLength = DEFAULT_MAX_LENGTH;
+        private long minLength = 0;
+        private long maxLength = DEFAULT_MAX_LENGTH;
         private ReadRefusal readRefusal = ReadRefusal.throwing();
         private WriteRefusal writeRefusal = WriteRefusal.throwing();
 
@@ -168,13 +178,13 @@ public final class IdentifierFormat {
         }
 
         /** The fewest code points the value may hold, 0 or more: 0, which is every length, unless it is set. */
-        public Builder minLength(int minLength) {
+        public Builder minLength(long minLength) {
             this.minLength = minLength;
             return this;
         }
 
         /** The most code points the value may hold, 1 to 2,048: 256 unless it is set. */
-        public Builder maxLength(int maxLength) {
+        public Builder maxLength(long maxLength) {
             this.maxLength = maxLength;
             return this;
         }
@@ -206,33 +216,37 @@ public final class IdentifierFormat {
          *                                  {@code minLength} above {@code maxLength}, set or by default
          */
         public IdentifierFormat build() {
-            if (minLength < 0) {
-                throw new IllegalArgumentException("minLength " + minLength + " is below 0");
+            long min = minLength;
+            long max = maxLength;
+            if (min < 0) {
+                throw new IllegalArgumentException("minLength " + min + " is below 0");
             }
-            if (maxLength < 1 || maxLength > GREATEST_MAX_LENGTH) {
-                throw new IllegalArgumentException("maxLength " + maxLength + " is not 1 to " + GREATEST_MAX_LENGTH);
+            if (max < 1 || max > GREATEST_MAX_LENGTH) {
+                throw new IllegalArgumentException("maxLength " + max + " is not 1 to " + GREATEST_MAX_LENGTH);
             }
-            if (minLength > maxLength) {
-                throw new IllegalArgumentException("minLength " + minLength + " is above maxLength " + maxLength);
+            if (min > max) {
+                throw new IllegalArgumentException("minLength " + min + " is above maxLength " + max);
             }
-            if (profile == null) {
-                profile = Unicode.identifierProfile().build();
-            }
-            return new IdentifierFormat(this);
+            return new IdentifierFormat(this, profile == null ? Unicode.identifierProfile().build() : profile, (int) min,
+                    (int) max);
         }
     }
 
+    /**
+     * The profile the format reads: the one the builder was given, or UAX #31's default identifier in NFC,
+     * {@link Unicode#identifierProfile()} as it starts, where it was given none.
+     */
     public IdentifierProfile profile() {
         return profile;
     }
 
-    /** The fewest code points the value may hold. */
-    public int minLength() {
+    /** The fewest code points the value may hold: what the builder was given, or 0, every length, where it was not. */
+    public long minLength() {
         return minLength;
     }
 
-    /** The most code points the value may hold. */
-    public int maxLength() {
+    /** The most code points the value may hold: what the builder was given, or 256 where it was not. */
+    public long maxLength() {
         return maxLength;
     }
 
@@ -283,11 +297,11 @@ public final class IdentifierFormat {
     /**
      * What {@code value} makes of {@code text[from, to)} and the identifier it is, where
      * {@link #readIdentifier(CharSequence, int, int)} reads it. Everything is judged before {@code value} is called, so
-     * it is never called for a text refused; what it returns or throws is the read's, null included.
+     * it is never called for a text refused; what it returns or throws is the read's. It may not answer null.
      *
      * @throws RuntimeException          what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
-     * @throws NullPointerException      if {@code text} or {@code value} is null
+     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, IdentifierValue<T> value) {
@@ -334,10 +348,10 @@ public final class IdentifierFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, IdentifierValue)} would answer, or empty where it would refuse the
-     * text; a value function's null is empty too. The refusal is not called.
+     * text. The refusal is not called.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
-     * @throws NullPointerException      if {@code text} or {@code value} is null
+     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, IdentifierValue<T> value) {
         Objects.requireNonNull(value, "value");
@@ -384,8 +398,8 @@ public final class IdentifierFormat {
      * read of what is appended gives back the same text, and the same identifier.
      *
      * @throws RuntimeException     what the format's {@link WriteRefusal} answers where the read would refuse the text,
-     *                              with the reason and the index, the constraint and its bound, or the limit, its bound
-     *                              and its index, that the read gives, each index into {@code text}
+     *                              with the reason and the index, the constraint, the length and its bound, or the
+     *                              limit, its bound and its index, that the read gives, each index into {@code text}
      * @throws NullPointerException if an argument is null
      */
     public void write(StringBuilder sink, String text) {
@@ -405,7 +419,15 @@ public final class IdentifierFormat {
 
     @SuppressWarnings("unchecked")
     private static <T> Optional<T> optional(Object answer) {
-        return answer == REFUSED ? Optional.empty() : Optional.ofNullable((T) answer);
+        return answer == REFUSED ? Optional.empty() : Optional.of((T) answer);
+    }
+
+    /** What a value function answered, which may not be null: no read answers null. */
+    private static Object answered(Object answer) {
+        if (answer == null) {
+            throw new NullPointerException("the value function answered null");
+        }
+        return answer;
     }
 
     /**
@@ -434,7 +456,7 @@ public final class IdentifierFormat {
         // A lone surrogate is refused before the value is judged, its length included, and is looked for only where there
         // can be one: the profile refuses it in a text that the form did not change.
         if (value == given && broken == null && found == null && !surrogateAdded) {
-            return made == GIVEN ? given : made.of(text, from, to, value);
+            return made == GIVEN ? given : answered(made.of(text, from, to, value));
         }
         return judged(text, from, to, given, value, broken, found, made, mode);
     }
@@ -468,12 +490,13 @@ public final class IdentifierFormat {
             if (mode == QUIET) {
                 return REFUSED;
             }
-            int bound = broken == Constraint.MIN_LENGTH ? minLength : maxLength;
-            throw mode == READ ? readRefusal.constraint(text, from, to, broken, bound)
-                    : writeRefusal.constraint(text, broken, bound);
+            long count = value.codePointCount(0, value.length());
+            long bound = broken == Constraint.MIN_LENGTH ? minLength : maxLength;
+            throw mode == READ ? readRefusal.length(text, from, to, this, broken, count, bound)
+                    : writeRefusal.length(text, this, broken, count, bound);
         }
         if (found == null) {
-            return made == GIVEN ? given : made.of(text, from, to, value);
+            return made == GIVEN ? given : answered(made.of(text, from, to, value));
         }
         if (mode == QUIET) {
             return REFUSED;
@@ -493,12 +516,12 @@ public final class IdentifierFormat {
 
     private Object syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
                           int valueIndex, int mode) {
-        throw mode == READ ? readRefusal.syntax(text, from, to, rule, index, value, valueIndex)
-                : writeRefusal.syntax(text, rule, index, value, valueIndex);
+        throw mode == READ ? readRefusal.syntax(text, from, to, this, rule, index, value, valueIndex)
+                : writeRefusal.syntax(text, this, rule, index, value, valueIndex);
     }
 
-    private Object limit(CharSequence text, int from, int to, Limit limit, int bound, int index, int mode) {
-        throw mode == READ ? readRefusal.limit(text, from, to, limit, bound, index)
-                : writeRefusal.limit(text, limit, bound, index);
+    private Object limit(CharSequence text, int from, int to, Limit limit, long bound, int index, int mode) {
+        throw mode == READ ? readRefusal.limit(text, from, to, this, limit, bound, index)
+                : writeRefusal.limit(text, this, limit, bound, index);
     }
 }

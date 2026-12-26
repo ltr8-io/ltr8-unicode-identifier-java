@@ -128,19 +128,24 @@ profile in NFC, as the one character `é`.
 
 | Method                     | Answers                                                                              |
 |----------------------------|--------------------------------------------------------------------------------------|
-| `readIdentifier(text)`     | the identifier, the text in the profile's form, or throws                            |
+| `readIdentifier(text)`     | the identifier, the text in the profile's form, or throws: the read a `String` field binds to |
 | `readString(text)`         | the text as it was given, where `readIdentifier` reads it, or throws as it does       |
 | `readValue(text, value)`   | what your `IdentifierValue`, given at the read, makes of the text and the identifier |
 | `tryReadIdentifier(text)`, `tryReadString(text)`, `tryReadValue(text, value)` | an `Optional` of each; empty where the text is refused |
 | `isValid(text)`            | whether the text reads; it calls no function of yours                                |
 | `write(sink, string)`      | appends the string as given where `readString` reads it, and otherwise throws, appending nothing |
 
-Each read takes a range `[from, to)` too, after the text. `minLength` and `maxLength` count the identifier and not the
-text, so `readString` of `e` and U+0301 under a profile in NFC and a `maxLength` of 1 answers both characters. An
-identifier has no parts, so a `String` is the one thing a format writes, and the text a read of it gives back is the
-same text and the same identifier. The identifier a read answers is not always a text the same format reads: a form
-can make a run of marks longer than the text holds, and `a` and 30 U+0344 read, under NFC, to an identifier of 59 marks
-in a row, which the format refuses to write.
+A `String` has two reads of one shape, `(CharSequence)String`: a caller that binds a field of type `String` by its type
+binds `readIdentifier`, the identifier, and names `readString` where it wants the text as given. Each read takes a range
+`[from, to)` too, after the text. `minLength` and `maxLength` count the identifier and not the text, so `readString` of
+`e` and U+0301 under a profile in NFC and a `maxLength` of 1 answers both characters. An identifier has no parts, so a
+`String` is the one thing a format writes, and the text a read of it gives back is the same text and the same
+identifier. The identifier a read answers is not always a text the same format reads: a form can make a run of marks
+longer than the text holds, and `a` and 30 U+0344 read, under NFC, to an identifier of 59 marks in a row, which the
+format refuses to write. 66 pairs of a form and a text among the hub's accepted cases read so. That is the one
+exception: a write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a
+write chooses, never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same
+for the text as given and for the identifier written itself, and `readString` with `write` always goes both ways.
 
 A refusal is by default an `IdentifierParserException`, an `IllegalArgumentException`, and one of three kinds, none a
 kind of another. The base is sealed, so a switch over it needs no `default`, and a new kind is a change a caller sees:
@@ -153,9 +158,9 @@ it breaks that switch. A read and a write of the same text throw the same except
   is the start of the character you wrote that the form made it of. A lone surrogate is refused before anything else of
   the text, whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
-- `IdentifierConstraintException`: the format declines the length of the value, the text in the profile's form, and
-  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`, and `bound()` the format's
-  `minLength` or `maxLength` that it names, the figure the length was held to.
+- `IdentifierConstraintException`: the format declines the length of the value, the text in the profile's form, and has
+  judged nothing else of it; a refusal of your own is asked for it by `length`. `constraint()` is `MIN_LENGTH` or
+  `MAX_LENGTH`, and `bound()` the format's `minLength` or `maxLength` that it names, the figure the length was held to.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 - `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
   `INPUT_LENGTH` where it is longer than any format reads, 8,192 code points, with `bound()` 8,192 and `index()` where
@@ -197,14 +202,16 @@ the builder a refusal, a `ReadRefusal`, which answers the exception a refused re
 record Column(String name, int at) {}
 
 IdentifierFormat columns = IdentifierFormat.builder().profile(names).maxLength(64).readRefusal(new ReadRefusal() {
-    public RuntimeException syntax(CharSequence text, int from, int to, Violation.Rule rule, int index,
-                                   Optional<String> value, int valueIndex) {
+    public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat format, Violation.Rule rule,
+                                   int index, Optional<String> value, int valueIndex) {
         return new BadColumn("the column " + ReadRefusal.detail(rule, index));
     }
-    public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
-        return new BadColumn("the column is longer than " + bound + " characters");
+    public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat format,
+                                   Constraint constraint, long count, long bound) {
+        return new BadColumn("the column is " + count + " characters, longer than " + bound);
     }
-    public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+    public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat format, Limit limit,
+                                  long bound, int index) {
         return new BadColumn(switch (limit) {
             case INPUT_LENGTH -> "the column is longer than " + bound + " characters, the most read";
             case MARKS_IN_A_ROW -> "the column has more than " + bound + " marks in a row";
@@ -223,22 +230,27 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
 - **The value function** is given the text, its range and the identifier in the profile's form. It is called once for a
   text that `readValue` or `tryReadValue` reads, and never for one refused, nor by `isValid`. A rule of your own, a
   pattern or a list of names, is judged there. One format serves every value function.
-- **The read refusal** is given the text, its range and what `IdentifierSyntaxException` would carry: the rule and the
-  index into the text. Where the form changed the text it is given what the form made, `value`, and the index of the
-  character refused in it, `valueIndex`, which a message that shows the character reads it at; elsewhere `value` is
-  empty and `valueIndex` -1. `ReadRefusal.detail` words a refusal with neither, as the exception's `detail()` and
-  message do. `ReadRefusal.throwing()` answers the library's exceptions, which a format given none throws. Only a read
-  that throws calls it: a try read answers a refusal empty, and `isValid` false.
+- **The read refusal** is given the text, its range, the format that refused, whose options it can read back, and what
+  the exception would carry. `syntax` is given the rule and the index into the text, from its start and not from the
+  range's; `length` the constraint, the value's length in code points and the bound it breaks; and `limit` the limit,
+  its figure and its index. Every figure is a `long`. Where the form changed the text it is given what the form made,
+  `value`, and the index of the character refused in it, `valueIndex`, which a message that shows the character reads it
+  at; elsewhere `value` is empty and `valueIndex` -1. `ReadRefusal.detail` words a refusal with neither, as the
+  exception's `detail()` and message do. `ReadRefusal.throwing()` answers the library's exceptions, which a format given
+  none throws. Only a read that throws calls it: a try read answers a refusal empty, and `isValid` false.
 - **The write refusal**, a `WriteRefusal`, given by `writeRefusal`, is given the `String` refused and the same reasons
   and indexes, each index into it. `WriteRefusal.throwing()` answers what a read of the text throws.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
   none of the text; the code point refused chooses the reason a refused start is given, and is not named.
-- **A refusal answers every kind**, `syntax`, `constraint` and `limit`, since every format has a bound on a length and a
+- **A refusal answers every kind**, `syntax`, `length` and `limit`, since every format has a bound on a length and a
   limit whatever you set, and none of its methods has a default.
+- **The options read back are those in force.** `profile()`, `minLength()` and `maxLength()` answer what the builder
+  was given, or the default where it was given none: the default identifier in NFC, 0 and 256 code points.
 
-What a value function returns, `null` included, or throws is the read's; `tryReadValue` answers a `null` value empty.
+What a value function returns or throws is the read's. It may not answer `null`: `readValue` and `tryReadValue` then
+throw a `NullPointerException` that names the value function.
 What a refusal answers is thrown, and what it throws itself is thrown in its place. A format is immutable, and safe to
 share between threads where its refusals are.
 
@@ -327,14 +339,19 @@ format in place of a parser.
 |-----------------------------------------------------------------|---------------------------------------------------------------------------|
 | `IdentifierParser<T>`                                           | `IdentifierFormat`, of no type parameter                                  |
 | `IdentifierParser.builder(profile)`                             | `IdentifierFormat.builder().profile(profile)`                             |
-| `IdentifierParser.Builder<T>`'s `minLength`, `maxLength`, `build` | the same on `IdentifierFormat.Builder`                                  |
+| `IdentifierParser.Builder<T>`'s `minLength(int)`, `maxLength(int)`, `build` | `minLength(long)`, `maxLength(long)`, `build` on `IdentifierFormat.Builder` |
 | `IdentifierParser.Builder.reading(value, refusal)`              | the value given at the read, `readValue(text, value)`, and the refusal on the builder, `readRefusal(refusal)` |
 | `parse(text)`, `parse(text, from, to)`                          | `readIdentifier(text)`, `readIdentifier(text, from, to)`                  |
 | `parse` of a parser built with `reading`                        | `readValue(text, value)`, `readValue(text, from, to, value)`, of a format built with `readRefusal` |
 | `tryParse(text)`, `tryParse(text, from, to)`                    | `tryReadIdentifier`, or `tryReadValue` with the value function            |
 | `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`                                            |
-| `profile()`, `minLength()`, `maxLength()`                       | the same on `IdentifierFormat`                                            |
+| `profile()`, `minLength()`, `maxLength()`, the last two an `int` | the same on `IdentifierFormat`, the last two a `long`, each the value in force |
+| a value function's `null`, answered by `parse` and empty from `tryParse` | none: `readValue` and `tryReadValue` throw a `NullPointerException` |
 | `IdentifierRefusal<T>`                                          | `ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
+| `IdentifierRefusal.syntax(text, from, to, rule, index, value, valueIndex)` | `ReadRefusal.syntax(text, from, to, format, rule, index, value, valueIndex)` |
+| `IdentifierRefusal.constraint(text, from, to, constraint, int bound)` | `ReadRefusal.length(text, from, to, format, constraint, long count, long bound)` |
+| `IdentifierRefusal.limit(text, from, to, limit, int bound, index)` | `ReadRefusal.limit(text, from, to, format, limit, long bound, index)` |
+| `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()`, an `int` | the same, a `long` |
 | `IdentifierRefusal.of(syntax, constraint, limit)`, and `SyntaxFunction`, `ConstraintFunction`, `LimitFunction` | none: a `ReadRefusal` of the caller's own, which implements each method |
 | `IdentifierRefusal.throwing()`                                  | `ReadRefusal.throwing()`, and `WriteRefusal.throwing()` for a write       |
 | `IdentifierRefusal.detail(rule, index)`                         | `ReadRefusal.detail(rule, index)`                                         |

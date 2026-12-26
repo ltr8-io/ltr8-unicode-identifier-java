@@ -317,7 +317,7 @@ class WrittenIndexTest {
     /** What the refusal of {@code text[from, to)} is given, with the value where the form left the text alone. */
     private static Optional<Refused> refusal(IdentifierFormat format, String text, int from, int to) {
         try {
-            giving(format, text, from, to, false).readValue(text, from, to, (t, start, end, value) -> null);
+            giving(format, text, from, to, false).readValue(text, from, to, (t, start, end, value) -> value);
             return Optional.empty();
         } catch (Carried carried) {
             return Optional.of(carried.refused);
@@ -338,26 +338,27 @@ class WrittenIndexTest {
 
     /** A format of {@code format}'s options whose refusal carries out what it is given, and fails a length or a limit. */
     private static IdentifierFormat giving(IdentifierFormat format, String text, int from, int to, boolean valued) {
-        Normalization form = format.profile().normalization();
+        Normalization form = Formats.profile(format).normalization();
         String range = text.substring(from, to);
-        return IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
-                .maxLength(format.maxLength()).readRefusal(new ReadRefusal() {
+        return Formats.like(format).readRefusal(new ReadRefusal() {
 
                     @Override
-                    public RuntimeException syntax(CharSequence t, int start, int end, Rule rule, int index,
+                    public RuntimeException syntax(CharSequence t, int start, int end, IdentifierFormat by, Rule rule,
+                            int index,
                                                    Optional<String> value, int valueIndex) {
                         return new Carried(new Refused(form, range, rule, index,
                                 valued ? value.orElseThrow() : value.orElse(""), valueIndex));
                     }
 
                     @Override
-                    public RuntimeException constraint(CharSequence t, int start, int end, Constraint constraint,
-                                                       int bound) {
+                    public RuntimeException length(CharSequence t, int start, int end, IdentifierFormat by,
+                            Constraint constraint, long count, long bound) {
                         throw new AssertionError(text + " refused for " + constraint);
                     }
 
                     @Override
-                    public RuntimeException limit(CharSequence t, int start, int end, Limit limit, int bound,
+                    public RuntimeException limit(CharSequence t, int start, int end, IdentifierFormat by, Limit limit,
+                            long bound,
                                                   int index) {
                         throw new AssertionError(text + " refused for " + limit);
                     }

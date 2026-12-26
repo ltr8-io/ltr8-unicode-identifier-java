@@ -16,11 +16,11 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Thrown by a read or a write of {@link IdentifierFormat}, through {@link ReadRefusal#throwing()} and
- * {@link WriteRefusal#throwing()}, for a text whose value, the text in the profile's form, has a length the format
- * declines. It says nothing of what the value holds,
- * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names the
- * option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the text.
+ * Thrown by a read or a write of {@link IdentifierFormat}, through the {@code length} of {@link ReadRefusal#throwing()}
+ * and {@link WriteRefusal#throwing()}, for a text whose value, the text in the profile's form, has a length the format
+ * declines. It says nothing of what the value holds, which was not judged, and so is no
+ * {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names the option, and {@link #bound()}
+ * the figure a length was held to; the message states the two, and nothing of the text.
  */
 public final class IdentifierConstraintException extends IdentifierParserException {
 
@@ -38,9 +38,9 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
     }
 
     private final Constraint constraint;
-    private final int bound;
+    private final long bound;
 
-    IdentifierConstraintException(Constraint constraint, int bound) {
+    IdentifierConstraintException(Constraint constraint, long bound) {
         super(switch (constraint) {
             case MIN_LENGTH -> "the text, in the profile's form, is shorter than the format's minLength, " + bound
                     + " code points";
@@ -57,10 +57,10 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
     }
 
     /**
-     * The format's {@code minLength} or {@code maxLength} in code points, the one {@link #constraint()} names; -1 for a
-     * constraint that is not on a length, of which there is none yet. It is the option's figure and nothing of the text.
+     * The format's {@code minLength} or {@code maxLength} in code points, the one {@link #constraint()} names. It is the
+     * option's figure and nothing of the text.
      */
-    public int bound() {
+    public long bound() {
         return bound;
     }
 }

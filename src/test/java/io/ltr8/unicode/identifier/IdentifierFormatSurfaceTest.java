@@ -21,9 +21,13 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -78,14 +82,61 @@ class IdentifierFormatSurfaceTest {
         expected.addAll(Set.of("field STANDARD", "builder()", "profile()", "minLength()", "maxLength()",
                 "write(StringBuilder,String)"));
         assertEquals(expected, publicMembers(IdentifierFormat.class));
-        assertEquals(Set.of("profile(IdentifierProfile)", "minLength(int)", "maxLength(int)", "readRefusal(ReadRefusal)",
+        assertEquals(Set.of("profile(IdentifierProfile)", "minLength(long)", "maxLength(long)", "readRefusal(ReadRefusal)",
                 "writeRefusal(WriteRefusal)", "build()"), publicMembers(IdentifierFormat.Builder.class));
-        assertEquals(Set.of("syntax(CharSequence,int,int,Rule,int,Optional,int)",
-                "constraint(CharSequence,int,int,Constraint,int)", "limit(CharSequence,int,int,Limit,int,int)",
-                "throwing()", "detail(Rule,int)"), publicMembers(ReadRefusal.class));
-        assertEquals(Set.of("syntax(CharSequence,Rule,int,Optional,int)", "constraint(CharSequence,Constraint,int)",
-                "limit(CharSequence,Limit,int,int)", "throwing()"), publicMembers(WriteRefusal.class));
+        assertEquals(Set.of("syntax(CharSequence,int,int,IdentifierFormat,Rule,int,Optional,int)",
+                "length(CharSequence,int,int,IdentifierFormat,Constraint,long,long)",
+                "limit(CharSequence,int,int,IdentifierFormat,Limit,long,int)", "throwing()", "detail(Rule,int)"),
+                publicMembers(ReadRefusal.class));
+        assertEquals(Set.of("syntax(CharSequence,IdentifierFormat,Rule,int,Optional,int)",
+                "length(CharSequence,IdentifierFormat,Constraint,long,long)",
+                "limit(CharSequence,IdentifierFormat,Limit,long,int)", "throwing()"), publicMembers(WriteRefusal.class));
         assertEquals(Set.of("of(CharSequence,int,int,String)"), publicMembers(IdentifierValue.class));
+    }
+
+    /**
+     * The accessors answer what holds in the format, the defaults included, and every option has a default, so none is
+     * an {@code Optional}; a length and every figure a refusal is handed is a {@code long}, and every index an
+     * {@code int}.
+     */
+    @Test
+    void anAccessorAnswersWhatHoldsAndAFigureIsALong() throws NoSuchMethodException {
+        assertEquals(IdentifierProfile.class, IdentifierFormat.class.getMethod("profile").getReturnType());
+        assertEquals(long.class, IdentifierFormat.class.getMethod("minLength").getReturnType());
+        assertEquals(long.class, IdentifierFormat.class.getMethod("maxLength").getReturnType());
+        assertEquals(long.class, IdentifierConstraintException.class.getMethod("bound").getReturnType());
+        assertEquals(long.class, IdentifierLimitException.class.getMethod("bound").getReturnType());
+        assertEquals(int.class, IdentifierLimitException.class.getMethod("index").getReturnType());
+    }
+
+    /**
+     * One read and one write of each type in the plain shapes, {@code (CharSequence)T}, {@code (CharSequence,int,int)T}
+     * and {@code (StringBuilder,T)void}, which a tie finds by signature: but for a {@code String}, of which there are two
+     * reads of each shape, {@code readIdentifier}, the value a {@code String} field binds to, and {@code readString}, the
+     * text as given, which a caller names.
+     */
+    @Test
+    void eachTypeHasOneReadAndOneWriteOfEachPlainShape() {
+        Map<String, List<String>> shapes = new TreeMap<>();
+        for (Method method : IdentifierFormat.class.getMethods()) {
+            Class<?>[] parameters = method.getParameterTypes();
+            boolean read = Arrays.equals(parameters, new Class<?>[] {CharSequence.class})
+                    || Arrays.equals(parameters, new Class<?>[] {CharSequence.class, int.class, int.class});
+            boolean write = parameters.length == 2 && parameters[0] == StringBuilder.class
+                    && method.getReturnType() == void.class;
+            if (!Modifier.isStatic(method.getModifiers()) && (read || write)) {
+                String shape = write ? "(StringBuilder," + parameters[1].getSimpleName() + ")void"
+                        : "(" + parameters.length + ")" + method.getReturnType().getSimpleName();
+                shapes.computeIfAbsent(shape, k -> new ArrayList<>()).add(method.getName());
+            }
+        }
+        shapes.values().forEach(names -> names.sort(null));
+        assertEquals(Map.of("(1)String", List.of("readIdentifier", "readString"),
+                "(3)String", List.of("readIdentifier", "readString"),
+                "(1)Optional", List.of("tryReadIdentifier", "tryReadString"),
+                "(3)Optional", List.of("tryReadIdentifier", "tryReadString"),
+                "(1)boolean", List.of("isValid"), "(3)boolean", List.of("isValid"),
+                "(StringBuilder,String)void", List.of("write")), shapes);
     }
 
     /**

@@ -23,18 +23,21 @@ import java.util.Optional;
 /**
  * What a read of an {@link IdentifierFormat} throws in place of a value, where it refuses a text: the format is built
  * with one, by {@link IdentifierFormat.Builder#readRefusal}, and throws what it answers, so that the caller owns the
- * refusal's type and its words. Each method is given the sequence and the range the read was given and why it refused,
- * and answers the exception to throw, which must not be null. It is called only where a read refuses, and never by a
+ * refusal's type and its words. Each method is given the sequence and the range the read was given, the format that
+ * refused, whose options a refusal can read back, and why it refused, and answers the exception to throw, which must
+ * not be null. It is called only where a read refuses, and never by a
  * {@code tryRead} or by {@link IdentifierFormat#isValid(CharSequence)}. The sequence must not be retained past the call.
  *
  * <p>Each method is required, and none has a default, since every format has a bound on a value's length and a limit
- * on what it reads, whatever its options.
+ * on what it reads, whatever its options. Every figure is a {@code long}, and every index an {@code int} into
+ * {@code text} from its start, not from {@code from}.
  */
 public interface ReadRefusal {
 
     /**
      * The exception for {@code text[from, to)}, which is no identifier of the format's profile. {@link #detail} words it.
      *
+     * @param format     the format that refused the text
      * @param rule       the rule broken, one of the six {@link IdentifierSyntaxException#rule()} names
      * @param index      where the character refused starts in {@code text}, not in the range. Where the form changed the
      *                   range, it is the start of the character written whose form holds the one refused, and of a run
@@ -44,25 +47,32 @@ public interface ReadRefusal {
      *                   otherwise empty
      * @param valueIndex the index of the character refused in {@code value}, or -1 where {@code value} is empty
      */
-    RuntimeException syntax(CharSequence text, int from, int to, Violation.Rule rule, int index, Optional<String> value,
-                            int valueIndex);
+    RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat format, Violation.Rule rule, int index,
+                            Optional<String> value, int valueIndex);
 
     /**
      * The exception for {@code text[from, to)}, whose value, the text in the profile's form, has a length the format
-     * declines.
+     * declines. Nothing else of the value was judged.
      *
-     * @param bound the format's {@code minLength} or {@code maxLength}, the one {@code constraint} names, in code points
+     * @param format     the format that refused the text
+     * @param constraint which bound the length breaks, {@code MIN_LENGTH} or {@code MAX_LENGTH}
+     * @param count      the value's length, in code points
+     * @param bound      the format's {@link IdentifierFormat#minLength()} or {@link IdentifierFormat#maxLength()}, the
+     *                   one {@code constraint} names, in code points
      */
-    RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound);
+    RuntimeException length(CharSequence text, int from, int to, IdentifierFormat format, Constraint constraint,
+                            long count, long bound);
 
     /**
      * The exception for {@code text[from, to)}, which passes {@code limit}, a limit of this library's that no option
      * moves. The text was put in no form and judged by no profile.
      *
-     * @param bound the figure passed, as {@link IdentifierLimitException#bound()} says it
-     * @param index where, as {@link IdentifierLimitException#index()} says it: into {@code text}, not into the range
+     * @param format the format that refused the text
+     * @param bound  the figure passed, as {@link IdentifierLimitException#bound()} says it
+     * @param index  where, as {@link IdentifierLimitException#index()} says it: into {@code text}, not into the range
      */
-    RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index);
+    RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat format, Limit limit, long bound,
+                           int index);
 
     /**
      * The refusal a format reads with where it is given none: an {@link IdentifierSyntaxException}, an

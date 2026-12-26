@@ -30,7 +30,10 @@ import org.junit.jupiter.api.Test;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,11 +43,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * A caller shaped as TSON's tie: an identifier type's facets, as TSON's {@code IdentifierType} holds them, made into one
- * configured format, and a field's Java type bound to method handles on it, {@code (CharSequence)T} and
- * {@code (StringBuilder,T)void}, by rule and with no table: the read is {@code read} and the type's simple name, and
- * the write is {@code write} of the type. The one type a format writes is a {@code String}, and the rule binds it to
- * {@code readString}, the text as given. A type of the caller's own is read through {@code readValue} with its value
- * function inserted when the tie is made, and written through the write of its one part, the identifier. No part of it
+ * configured format, and a field's Java type bound to method handles on it, {@code (CharSequence)T},
+ * {@code (CharSequence,int,int)T} and {@code (StringBuilder,T)void}, by rule and with no table: each is found by its
+ * signature, as TSON's tie finds them, and two of one shape for one type are a fault. A {@code String} is the one
+ * exception: {@code readIdentifier} and {@code readString} both have the shape {@code (CharSequence)String}, and the
+ * tie names {@code readIdentifier}, the identifier, which is the value a caller keeps and compares; {@code readString}
+ * is the text as given, which a caller asks for by name. A type of the caller's own is read through {@code readValue}
+ * with its value function inserted when the tie is made, and written through the write of its one part, the
+ * identifier. No part of it
  * is the library's; the record copies the shape of TSON's {@code IdentifierType}, but for its type chain, and nothing of
  * TSON is used.
  */
@@ -76,8 +82,8 @@ class TsonTieTest {
                 .continueAdd(facets.continueAdd().orElse("")).medial(facets.medial().orElse(""))
                 .exclude(facets.exclude().orElse("")).normalization(facets.normalization()).build();
         IdentifierFormat.Builder builder = IdentifierFormat.builder().profile(profile);
-        facets.length().or(facets::minLength).ifPresent(min -> builder.minLength(Math.toIntExact(min)));
-        facets.length().or(facets::maxLength).ifPresent(max -> builder.maxLength(Math.toIntExact(max)));
+        facets.length().or(facets::minLength).ifPresent(builder::minLength);
+        facets.length().or(facets::maxLength).ifPresent(builder::maxLength);
         return builder.build();
     }
 
@@ -86,21 +92,46 @@ class TsonTieTest {
     record Tie(MethodHandle read, MethodHandle write) {
     }
 
-    private static final MethodHandles.Lookup PUBLIC = MethodHandles.publicLookup();
-
-    /** The name of the read of {@code type}, by the one rule: {@code read} and the type's simple name. */
-    private static String readOf(Class<?> type) {
-        String name = type.getSimpleName();
-        return "read" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    /** The reads and the write of a type: of a whole text, of a range of one, and into a sink. */
+    record Ties(MethodHandle read, MethodHandle readRange, MethodHandle write) {
     }
 
-    /** The read and the write of {@code type} on {@code format}, found by name and type alone. */
+    private static final MethodHandles.Lookup PUBLIC = MethodHandles.publicLookup();
+
+    /**
+     * The one public method of {@code format} of the signature {@code (params)type}, found by its shape alone. Two of one
+     * shape are a fault, but for the reads of a {@code String}, of which the tie names {@code readIdentifier}: the value,
+     * and not the text as given that {@code readString} answers by the same shape.
+     */
+    private static Method bySignature(Object format, Class<?> type, Class<?>... params) throws NoSuchMethodException {
+        List<Method> found = new ArrayList<>();
+        for (Method method : format.getClass().getMethods()) {
+            if (method.getReturnType() == type && Arrays.equals(method.getParameterTypes(), params)
+                    && !Modifier.isStatic(method.getModifiers())) {
+                found.add(method);
+            }
+        }
+        if (found.size() > 1 && type == String.class && params[0] == CharSequence.class) {
+            found.removeIf(method -> !method.getName().equals("readIdentifier"));
+        }
+        if (found.size() != 1) {
+            throw new NoSuchMethodException(found.size() + " methods of " + format.getClass().getSimpleName()
+                    + " are (" + Arrays.toString(params) + ")" + type.getSimpleName());
+        }
+        return found.get(0);
+    }
+
+    /** The reads and the write of {@code type} on {@code format}, found by their signatures alone. */
+    static Ties ties(Object format, Class<?> type) throws ReflectiveOperationException {
+        return new Ties(PUBLIC.unreflect(bySignature(format, type, CharSequence.class)).bindTo(format),
+                PUBLIC.unreflect(bySignature(format, type, CharSequence.class, int.class, int.class)).bindTo(format),
+                PUBLIC.unreflect(bySignature(format, void.class, StringBuilder.class, type)).bindTo(format));
+    }
+
+    /** The read and the write of {@code type} on {@code format}, found by their signatures alone. */
     static Tie tie(Object format, Class<?> type) throws ReflectiveOperationException {
-        Class<?> of = format.getClass();
-        MethodHandle read = PUBLIC.findVirtual(of, readOf(type), methodType(type, CharSequence.class)).bindTo(format);
-        MethodHandle write = PUBLIC.findVirtual(of, "write", methodType(void.class, StringBuilder.class, type))
-                .bindTo(format);
-        return new Tie(read, write);
+        Ties ties = ties(format, type);
+        return new Tie(ties.read(), ties.write());
     }
 
     /**
@@ -134,7 +165,7 @@ class TsonTieTest {
             accessors[i] = lookup.unreflect(components[i].getAccessor());
             reorder[i + 1] = 1;
         }
-        MethodHandle byParts = PUBLIC.findVirtual(of, "write", methodType(void.class, parts)).bindTo(format);
+        MethodHandle byParts = PUBLIC.unreflect(bySignature(format, void.class, parts)).bindTo(format);
         MethodHandle write = MethodHandles.permuteArguments(MethodHandles.filterArguments(byParts, 1, accessors),
                 methodType(void.class, StringBuilder.class, type), reorder);
         return new Tie(read, write);
@@ -151,8 +182,9 @@ class TsonTieTest {
     @Test
     void eachHandleIsOfTheExactType() throws ReflectiveOperationException {
         IdentifierFormat format = configure(IDENTIFIER);
-        Tie text = tie(format, String.class);
+        Ties text = ties(format, String.class);
         assertEquals(methodType(String.class, CharSequence.class), text.read().type());
+        assertEquals(methodType(String.class, CharSequence.class, int.class, int.class), text.readRange().type());
         assertEquals(methodType(void.class, StringBuilder.class, String.class), text.write().type());
         Tie name = tieRecord(format, Name.class, NAME, MethodHandles.lookup());
         assertEquals(methodType(Name.class, CharSequence.class), name.read().type());
@@ -168,33 +200,39 @@ class TsonTieTest {
     }
 
     /**
-     * A {@code String} field, bound by the rule, keeps the text as given: every option judges it, its lengths the
-     * identifier's, and its write appends it. The identifier, the text in the profile's form, is not what the rule binds
-     * a {@code String} to: it is {@code readIdentifier}, which a tie names, or a type that holds it (below).
+     * A {@code String} field, bound by the rule, is the identifier: every option judges it, its lengths the
+     * identifier's, and its write appends it as given, which a read gives back as the same identifier. The text as
+     * given is {@code readString}, which a tie names; a write of it gives it back unchanged.
      */
     @Test
-    void aStringFieldIsTheTextAsGivenAndTheIdentifierIsAnotherRead() throws Throwable {
+    void aStringFieldIsTheIdentifierAndTheTextAsGivenIsAnotherRead() throws Throwable {
         IdentifierType folding = new IdentifierType(IDENTIFIER.spec(), Optional.empty(), Optional.of(7L), Optional.empty(),
                 Optional.empty(), Optional.empty(), Base.XID, Base.XID, Optional.empty(), Optional.of("-"),
                 Optional.empty(), Optional.empty(), Normalization.NFKC_CASEFOLD);
         IdentifierFormat format = configure(folding);
-        Tie text = tie(format, String.class);
+        Ties text = ties(format, String.class);
         String read = (String) text.read().invokeExact((CharSequence) "Stra\u00DFe");
-        assertEquals("Stra\u00DFe", read);
+        assertEquals("strasse", read);
+        assertEquals("strasse", (String) text.readRange().invokeExact((CharSequence) "{Stra\u00DFe}", 1, 7));
         StringBuilder sink = new StringBuilder();
         text.write().invokeExact(sink, read);
-        assertEquals("Stra\u00DFe", sink.toString());
-        MethodHandle identifier = PUBLIC.findVirtual(IdentifierFormat.class, "readIdentifier",
+        assertEquals("strasse", sink.toString());
+        assertEquals(read, (String) text.read().invokeExact((CharSequence) sink.toString()));
+        MethodHandle given = PUBLIC.findVirtual(IdentifierFormat.class, "readString",
                 methodType(String.class, CharSequence.class)).bindTo(format);
-        assertEquals("strasse", (String) identifier.invokeExact((CharSequence) "Stra\u00DFe"));
+        assertEquals("Stra\u00DFe", (String) given.invokeExact((CharSequence) "Stra\u00DFe"));
+        sink.setLength(0);
+        text.write().invokeExact(sink, "Stra\u00DFe");
+        assertEquals("Stra\u00DFe", (String) given.invokeExact((CharSequence) sink.toString()));
         assertThrows(IdentifierConstraintException.class, () -> {
             String unused = (String) text.read().invokeExact((CharSequence) "Gro\u00DFstadt");
-        }, "eight letters once folded, past a max_length of 7");
+        }, "ten letters once folded, past a max_length of 7");
+        sink.setLength(0);
         IdentifierSyntaxException refused = assertThrows(IdentifierSyntaxException.class, () -> {
             text.write().invokeExact(sink, "2nd");
         });
         assertEquals(Violation.Rule.NOT_START_CHARACTER, refused.rule());
-        assertEquals("Stra\u00DFe", sink.toString(), "a refused write appends nothing");
+        assertEquals("", sink.toString(), "a refused write appends nothing");
     }
 
     /**

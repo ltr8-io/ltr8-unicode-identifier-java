@@ -179,6 +179,22 @@ class HubVectorsTest {
             same("tryReadString" + of + ", from, to)", text1, format.tryReadString(around, from, to), differences);
             same("isValid" + of + ")", identifier.isPresent(), format.isValid(whole), differences);
             same("isValid" + of + ", from, to)", identifier.isPresent(), format.isValid(around, from, to), differences);
+            // The write rule: an identifier the format reads is one its write writes. It holds but where the form made a
+            // run of marks longer than the 30 the format reads, which is the hub's to settle: at the pin, 66 pairs of a
+            // form and a text, all in choice-marks-in-a-row.json and long-runs.json. Any other is a difference.
+            Optional<String> read = format.tryReadIdentifier(text);
+            if (!builder && read.isPresent() && !format.isValid(read.get())) {
+                try {
+                    format.readIdentifier(read.get());
+                    differences.add("isValid refuses the identifier read, and readIdentifier reads it");
+                } catch (IdentifierLimitException e) {
+                    if (e.limit() != Limit.MARKS_IN_A_ROW || MarksInARow.longRun(text, 0, text.length()) >= 0) {
+                        differences.add("the identifier read is refused as " + e.limit());
+                    }
+                } catch (IdentifierParserException e) {
+                    differences.add("the identifier read is a text the same format refuses: " + e.getMessage());
+                }
+            }
             if (!builder) {
                 StringBuilder sink = new StringBuilder();
                 Given written = Carried.given(() -> {
@@ -220,39 +236,43 @@ class HubVectorsTest {
 
         static IdentifierFormat of(IdentifierFormat format, Functions functions) {
             Refusals refusals = new Refusals(functions);
-            return IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
-                    .maxLength(format.maxLength()).readRefusal(refusals).writeRefusal(refusals).build();
+            return Formats.like(format).readRefusal(refusals).writeRefusal(refusals).build();
         }
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value,
+        public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
+                Optional<String> value,
                                        int valueIndex) {
-            return new Carried(functions.syntax(text, from, to, rule, index, value, valueIndex));
+            return new Carried(functions.syntax(text, from, to, by, rule, index, value, valueIndex));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
-            return new Carried(functions.constraint(text, from, to, constraint, bound));
+        public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                       long count, long bound) {
+            return new Carried(functions.length(text, from, to, by, constraint, count, bound));
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
-            return new Carried(functions.limit(text, from, to, limit, bound, index));
+        public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit, long bound,
+                                      int index) {
+            return new Carried(functions.limit(text, from, to, by, limit, bound, index));
         }
 
         @Override
-        public RuntimeException syntax(CharSequence text, Rule rule, int index, Optional<String> value, int valueIndex) {
-            return syntax(text, 0, text.length(), rule, index, value, valueIndex);
+        public RuntimeException syntax(CharSequence text, IdentifierFormat by, Rule rule, int index,
+                                       Optional<String> value, int valueIndex) {
+            return syntax(text, 0, text.length(), by, rule, index, value, valueIndex);
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, Constraint constraint, int bound) {
-            return constraint(text, 0, text.length(), constraint, bound);
+        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
+                                       long bound) {
+            return length(text, 0, text.length(), by, constraint, count, bound);
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, Limit limit, int bound, int index) {
-            return limit(text, 0, text.length(), limit, bound, index);
+        public RuntimeException limit(CharSequence text, IdentifierFormat by, Limit limit, long bound, int index) {
+            return limit(text, 0, text.length(), by, limit, bound, index);
         }
     }
 
@@ -324,14 +344,15 @@ class HubVectorsTest {
 
         @Override
         public Given of(CharSequence sequence, int start, int end, String value) {
-            range(start, end);
+            range(start, end, false, null);
             return new Given(Answer.accepted(value), null);
         }
 
-        Given syntax(CharSequence sequence, int start, int end, Rule rule, int index, Optional<String> value,
+        Given syntax(CharSequence sequence, int start, int end, IdentifierFormat by, Rule rule, int index,
+                Optional<String> value,
                      int valueIndex) {
-            range(start, end);
-            Normalization form = format.profile().normalization();
+            range(start, end, true, by);
+            Normalization form = Formats.profile(format).normalization();
             String formed = form.apply(text);
             // The value is given exactly where the form changed the text, and is then the form's.
             // A lone surrogate is refused at its own place before any form, and is given none.
@@ -345,7 +366,7 @@ class HubVectorsTest {
                 }
                 // The index into the value is the one the profile refuses the value at, and 0 for a value that is empty.
                 int expectedValueIndex = rule == Rule.EMPTY ? 0
-                        : format.profile().violation(value.get()).map(Violation::index).orElse(-2);
+                        : Formats.profile(format).violation(value.get()).map(Violation::index).orElse(-2);
                 if (valueIndex != expectedValueIndex) {
                     differences.add("given the index " + valueIndex + " into the value, not " + expectedValueIndex);
                 }
@@ -358,16 +379,21 @@ class HubVectorsTest {
             return new Given(Answer.refused(text, from, rule, index), Case.codePoints(text, index - from));
         }
 
-        Given constraint(CharSequence sequence, int start, int end, Constraint constraint, int bound) {
-            range(start, end);
-            if (bound != (constraint == Constraint.MIN_LENGTH ? format.minLength() : format.maxLength())) {
+        Given length(CharSequence sequence, int start, int end, IdentifierFormat by, Constraint constraint, long count,
+                     long bound) {
+            range(start, end, true, by);
+            if (bound != (constraint == Constraint.MIN_LENGTH ? Formats.minLength(format) : Formats.maxLength(format))) {
                 differences.add("given the bound " + bound + " for " + constraint);
+            }
+            String value = Formats.profile(format).normalization().apply(text);
+            if (count != value.codePointCount(0, value.length())) {
+                differences.add("given the length " + count + ", not the value's");
             }
             return new Given(Answer.refused(constraint), null);
         }
 
-        Given limit(CharSequence sequence, int start, int end, Limit limit, int bound, int index) {
-            range(start, end);
+        Given limit(CharSequence sequence, int start, int end, IdentifierFormat by, Limit limit, long bound, int index) {
+            range(start, end, true, by);
             if (bound != (limit == Limit.MARKS_IN_A_ROW ? MarksInARow.MOST : IdentifierFormat.TEXT_LIMIT)) {
                 differences.add("given the bound " + bound);
             }
@@ -384,10 +410,15 @@ class HubVectorsTest {
                     && !(index > start && Character.isHighSurrogate(sequence.charAt(index - 1)));
         }
 
-        private void range(int start, int end) {
+        /** That a refusal was given the range read, and a format of the case's options, the one that refused. */
+        private void range(int start, int end, boolean handed, IdentifierFormat by) {
             if (start != from || end != to) {
                 throw new IllegalStateException("a function was given [" + start + ", " + end + ") of [" + from + ", " + to
                         + ")");
+            }
+            if (handed && (by == null || !(by.profile().equals(format.profile()) && by.minLength() == format.minLength()
+                    && by.maxLength() == format.maxLength()))) {
+                differences.add("given a format of other options than the case's");
             }
         }
     }

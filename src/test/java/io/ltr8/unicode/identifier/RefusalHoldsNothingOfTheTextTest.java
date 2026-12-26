@@ -72,11 +72,11 @@ class RefusalHoldsNothingOfTheTextTest {
             for (IdentifierFormat each : List.of(format, folding, fewest).stream().filter(p -> !p.isValid(text))
                     .toList()) {
                 for (RuntimeException refused : refusals(each, text)) {
-                    holdsNothing(text, each.profile().normalization().apply(text), refused.getMessage());
+                    holdsNothing(text, Formats.profile(each).normalization().apply(text), refused.getMessage());
                     assertNull(refused.getCause(), refused::getMessage);
                     assertEquals(0, refused.getSuppressed().length, refused::getMessage);
                     if (refused instanceof IdentifierSyntaxException syntax) {
-                        holdsNothing(text, each.profile().normalization().apply(text), syntax.detail());
+                        holdsNothing(text, Formats.profile(each).normalization().apply(text), syntax.detail());
                         rules.add(syntax.rule());
                     } else if (refused instanceof IdentifierLimitException limit) {
                         limits.add(limit.limit());
@@ -175,9 +175,8 @@ class RefusalHoldsNothingOfTheTextTest {
         String larger = "xy" + text + "z";
         int to = 2 + text.length();
         IdentifierValue<String> asItIs = (t, from, end, value) -> value;
-        IdentifierFormat given = IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
-                .maxLength(format.maxLength()).readRefusal(ReadRefusal.throwing()).writeRefusal(WriteRefusal.throwing())
-                .build();
+        IdentifierFormat given = Formats.like(format).readRefusal(ReadRefusal.throwing())
+                .writeRefusal(WriteRefusal.throwing()).build();
         List<RuntimeException> refused = new ArrayList<>();
         for (Executable read : List.<Executable>of(
                 () -> format.readIdentifier(text),

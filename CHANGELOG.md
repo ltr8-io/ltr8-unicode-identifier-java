@@ -10,6 +10,15 @@ port; its patch is this port's own.
   replaces each removed method. A format reads every text a parser of the same options read, to the same identifier,
   and refuses every other for the same reason at the same index. `IdentifierRefusal.of` has no successor: a refusal
   answers the exception to throw, and a caller implements its three methods.
+- **Breaking: a refusal's methods are handed the format, a length is refused by `length`, and every figure is a
+  `long`** (the alignment pass of ltr8-io/ltr8-io-standards#99). `ReadRefusal` and `WriteRefusal` each have `syntax`,
+  `length` and `limit`, and each is handed the `IdentifierFormat` that refused, after the text and before the reason.
+  `length` takes the place of `constraint`, and is handed the value's length in code points before the bound.
+  `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()` answer a `long`.
+- **Breaking: a format's lengths are a `long`.** The builder's `minLength` and `maxLength` take one, and the format's
+  `minLength()` and `maxLength()` answer the length in force, given or by default.
+- **Breaking: a value function may not answer `null`.** `parse` answered it, and `tryParse` answered it empty;
+  `readValue` and `tryReadValue` throw a `NullPointerException` that names the value function.
 - **Changed: the messages of `IdentifierConstraintException` and `IdentifierLimitException`** name the format, "the
   format's maxLength" and "the most a format reads", in place of the parser. A message is no contract.
 - **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options, built by

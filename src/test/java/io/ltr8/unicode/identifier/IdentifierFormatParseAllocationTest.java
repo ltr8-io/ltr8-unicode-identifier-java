@@ -40,18 +40,21 @@ class IdentifierFormatParseAllocationTest {
     private static final ReadRefusal HOLDING = new ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, Violation.Rule rule, int index,
+        public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Violation.Rule rule,
+                int index,
                                        Optional<String> value, int valueIndex) {
             return HELD;
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                       long count, long bound) {
             return HELD;
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit, long bound,
+                                      int index) {
             return HELD;
         }
     };

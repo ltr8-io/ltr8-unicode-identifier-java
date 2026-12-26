@@ -33,34 +33,37 @@ final class ThrowingRefusals implements ReadRefusal, WriteRefusal {
     }
 
     @Override
-    public RuntimeException syntax(CharSequence text, int from, int to, Violation.Rule rule, int index,
+    public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat format, Violation.Rule rule,
+                                   int index, Optional<String> value, int valueIndex) {
+        return new IdentifierSyntaxException(rule, index);
+    }
+
+    @Override
+    public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat format, Constraint constraint,
+                                   long count, long bound) {
+        return new IdentifierConstraintException(constraint, bound);
+    }
+
+    @Override
+    public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat format, Limit limit, long bound,
+                                  int index) {
+        return new IdentifierLimitException(limit, bound, index);
+    }
+
+    @Override
+    public RuntimeException syntax(CharSequence text, IdentifierFormat format, Violation.Rule rule, int index,
                                    Optional<String> value, int valueIndex) {
         return new IdentifierSyntaxException(rule, index);
     }
 
     @Override
-    public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+    public RuntimeException length(CharSequence text, IdentifierFormat format, Constraint constraint, long count,
+                                   long bound) {
         return new IdentifierConstraintException(constraint, bound);
     }
 
     @Override
-    public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
-        return new IdentifierLimitException(limit, bound, index);
-    }
-
-    @Override
-    public RuntimeException syntax(CharSequence text, Violation.Rule rule, int index, Optional<String> value,
-                                   int valueIndex) {
-        return new IdentifierSyntaxException(rule, index);
-    }
-
-    @Override
-    public RuntimeException constraint(CharSequence text, Constraint constraint, int bound) {
-        return new IdentifierConstraintException(constraint, bound);
-    }
-
-    @Override
-    public RuntimeException limit(CharSequence text, Limit limit, int bound, int index) {
+    public RuntimeException limit(CharSequence text, IdentifierFormat format, Limit limit, long bound, int index) {
         return new IdentifierLimitException(limit, bound, index);
     }
 }

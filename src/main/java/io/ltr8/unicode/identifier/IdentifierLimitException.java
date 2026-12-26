@@ -46,10 +46,10 @@ public final class IdentifierLimitException extends IdentifierParserException {
     }
 
     private final Limit limit;
-    private final int bound;
+    private final long bound;
     private final int index;
 
-    IdentifierLimitException(Limit limit, int bound, int index) {
+    IdentifierLimitException(Limit limit, long bound, int index) {
         super(switch (limit) {
             case INPUT_LENGTH -> "the text is longer than " + bound + " code points, the most a format reads, from index "
                     + index;
@@ -70,7 +70,7 @@ public final class IdentifierLimitException extends IdentifierParserException {
      * The figure the text passed, as {@link Limit} gives it: 8,192 code points for {@link Limit#INPUT_LENGTH}, and 30
      * marks for {@link Limit#MARKS_IN_A_ROW}.
      */
-    public int bound() {
+    public long bound() {
         return bound;
     }
 

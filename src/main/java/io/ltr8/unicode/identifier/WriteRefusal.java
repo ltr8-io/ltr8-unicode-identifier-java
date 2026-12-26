@@ -24,8 +24,9 @@ import java.util.Optional;
  * What a write of an {@link IdentifierFormat} throws in place of a text it refuses: the format is built with one, by
  * {@link IdentifierFormat.Builder#writeRefusal}, and throws what it answers. A write refuses where the format's read
  * would refuse the text, for the same reason at the same index, and each method is given the text that was refused,
- * whose every index is into it. Each answers the exception to throw, which must not be null; it is called only where a
- * write refuses, and the sink is then as it was. No method has a default.
+ * whose every index is into it from its start, and the format that refused it. Each answers the exception to throw,
+ * which must not be null; it is called only where a write refuses, and the sink is then as it was. No method has a
+ * default.
  */
 public interface WriteRefusal {
 
@@ -33,13 +34,15 @@ public interface WriteRefusal {
      * The exception for {@code text}, which is no identifier of the format's profile: as
      * {@link ReadRefusal#syntax}, of the whole of {@code text}.
      */
-    RuntimeException syntax(CharSequence text, Violation.Rule rule, int index, Optional<String> value, int valueIndex);
+    RuntimeException syntax(CharSequence text, IdentifierFormat format, Violation.Rule rule, int index,
+                            Optional<String> value, int valueIndex);
 
-    /** The exception for {@code text}, whose value has a length the format declines: as {@link ReadRefusal#constraint}. */
-    RuntimeException constraint(CharSequence text, Constraint constraint, int bound);
+    /** The exception for {@code text}, whose value has a length the format declines: as {@link ReadRefusal#length}. */
+    RuntimeException length(CharSequence text, IdentifierFormat format, Constraint constraint, long count,
+                            long bound);
 
     /** The exception for {@code text}, which passes a limit no option moves: as {@link ReadRefusal#limit}. */
-    RuntimeException limit(CharSequence text, Limit limit, int bound, int index);
+    RuntimeException limit(CharSequence text, IdentifierFormat format, Limit limit, long bound, int index);
 
     /**
      * The refusal a format writes with where it is given none: what {@link ReadRefusal#throwing()} throws for the same

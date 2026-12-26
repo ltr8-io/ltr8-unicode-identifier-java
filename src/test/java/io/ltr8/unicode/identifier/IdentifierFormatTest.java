@@ -62,7 +62,7 @@ class IdentifierFormatTest {
         return IdentifierFormat.builder().profile(profile(form)).build();
     }
 
-    private static IdentifierFormat lengths(int min, int max) {
+    private static IdentifierFormat lengths(long min, long max) {
         return IdentifierFormat.builder().profile(profile(Normalization.NONE)).minLength(min).maxLength(max).build();
     }
 
@@ -94,18 +94,21 @@ class IdentifierFormatTest {
     private static final ReadRefusal REFUSED = new ReadRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index, Optional<String> value,
+        public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
+                Optional<String> value,
                                        int valueIndex) {
             return new Answered(new Refused(rule, index, value, valueIndex));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                       long count, long bound) {
             return new Answered(new Bounded(constraint, bound));
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit, long bound,
+                                      int index) {
             return new Answered(new Limited(limit, bound, index));
         }
     };
@@ -113,25 +116,26 @@ class IdentifierFormatTest {
     private static final WriteRefusal WRITE_REFUSED = new WriteRefusal() {
 
         @Override
-        public RuntimeException syntax(CharSequence text, Rule rule, int index, Optional<String> value, int valueIndex) {
+        public RuntimeException syntax(CharSequence text, IdentifierFormat by, Rule rule, int index,
+                                       Optional<String> value, int valueIndex) {
             return new Answered(new Refused(rule, index, value, valueIndex));
         }
 
         @Override
-        public RuntimeException constraint(CharSequence text, Constraint constraint, int bound) {
+        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
+                                       long bound) {
             return new Answered(new Bounded(constraint, bound));
         }
 
         @Override
-        public RuntimeException limit(CharSequence text, Limit limit, int bound, int index) {
+        public RuntimeException limit(CharSequence text, IdentifierFormat by, Limit limit, long bound, int index) {
             return new Answered(new Limited(limit, bound, index));
         }
     };
 
     /** A format of {@code format}'s options whose refusals answer what they were given. */
     private static IdentifierFormat answering(IdentifierFormat format) {
-        return IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
-                .maxLength(format.maxLength()).readRefusal(REFUSED).writeRefusal(WRITE_REFUSED).build();
+        return Formats.like(format).readRefusal(REFUSED).writeRefusal(WRITE_REFUSED).build();
     }
 
     /** What {@code read} answers, or what the refusal it throws was given. */
@@ -150,7 +154,8 @@ class IdentifierFormatTest {
         } catch (IdentifierSyntaxException e) {
             return new Refused(e.rule(), e.index());
         } catch (IdentifierConstraintException e) {
-            assertEquals(e.constraint() == Constraint.MIN_LENGTH ? format.minLength() : format.maxLength(), e.bound());
+            assertEquals(e.constraint() == Constraint.MIN_LENGTH ? Formats.minLength(format) : Formats.maxLength(format),
+                    e.bound());
             return e.constraint();
         } catch (IdentifierLimitException e) {
             return new Limited(e.limit(), e.bound(), e.index());
@@ -196,19 +201,19 @@ class IdentifierFormatTest {
 
     /** {@code answer}, or the constraint of a {@link Bounded}, whose figure must be the format's. */
     private static Object unbound(IdentifierFormat format, Object answer) {
-        if (answer instanceof Bounded(Constraint constraint, int bound)) {
-            assertEquals(constraint == Constraint.MIN_LENGTH ? format.minLength() : format.maxLength(), bound);
+        if (answer instanceof Bounded(Constraint constraint, long bound)) {
+            assertEquals(constraint == Constraint.MIN_LENGTH ? Formats.minLength(format) : Formats.maxLength(format), bound);
             return constraint;
         }
         return answer;
     }
 
     /** What a refusal of a text past a limit is given. */
-    private record Limited(Limit limit, int bound, int index) {
+    private record Limited(Limit limit, long bound, int index) {
     }
 
     /** What a refusal is given for a length: the constraint, and the figure the format held the length to. */
-    private record Bounded(Constraint constraint, int bound) {
+    private record Bounded(Constraint constraint, long bound) {
     }
 
     private static Object read(IdentifierFormat format, CharSequence text) {
@@ -355,11 +360,15 @@ class IdentifierFormatTest {
     @Test
     void theLengthsAFormatIsMadeWithByDefaultAndAtMost() {
         IdentifierFormat plain = format(Normalization.NONE);
-        assertEquals(List.of(0, 256), List.of(plain.minLength(), plain.maxLength()));
+        assertEquals(List.of(0, 256), List.of(Formats.minLength(plain), Formats.maxLength(plain)));
+        assertEquals(List.of(0L, 256L), List.of(plain.minLength(), plain.maxLength()),
+                "a length not set is answered as the default in force");
         assertEquals(profile(Normalization.NONE), plain.profile());
+        assertEquals(List.of(3L, 2_048L), List.of(lengths(3, 2_048).minLength(), lengths(3, 2_048).maxLength()),
+                "a length set is answered");
         for (String letter : BY_BYTES) {
             for (IdentifierFormat format : List.of(plain, lengths(0, 2_048))) {
-                String longest = letter.repeat(format.maxLength());
+                String longest = letter.repeat(Formats.maxLength(format));
                 assertEquals(longest, read(format, longest));
                 assertEquals(Constraint.MAX_LENGTH, read(format, longest + letter));
             }
@@ -368,8 +377,9 @@ class IdentifierFormatTest {
 
     @Test
     void lengthsThatMakeNoFormatAreRefused() {
-        int[][] refused = {{-1, 256}, {Integer.MIN_VALUE, 256}, {0, 0}, {0, -1}, {0, 2_049}, {0, Integer.MAX_VALUE}, {3, 2}};
-        for (int[] each : refused) {
+        long[][] refused = {{-1, 256}, {Long.MIN_VALUE, 256}, {0, 0}, {0, -1}, {0, 2_049}, {0, Integer.MAX_VALUE + 1L},
+            {0, Long.MAX_VALUE}, {Integer.MAX_VALUE + 1L, 2_048}, {3, 2}};
+        for (long[] each : refused) {
             assertThrows(IllegalArgumentException.class, () -> lengths(each[0], each[1]), each[0] + ", " + each[1]);
         }
         IdentifierFormat.Builder builder = IdentifierFormat.builder().profile(profile(Normalization.NFC)).minLength(257);
@@ -539,6 +549,7 @@ class IdentifierFormatTest {
     @Test
     void theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal() {
         List<Object> given = new ArrayList<>();
+        List<IdentifierFormat> handed = new ArrayList<>();
         IdentifierValue<String> value = (text, from, to, name) -> {
             given.addAll(List.of(text, from, to, name));
             return "value";
@@ -546,21 +557,26 @@ class IdentifierFormatTest {
         ReadRefusal refusal = new ReadRefusal() {
 
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index,
+            public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
                                            Optional<String> name, int nameIndex) {
                 given.addAll(List.of(text, from, to, rule, index, name, nameIndex));
+                handed.add(by);
                 return new Answered("syntax");
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
-                given.addAll(List.of(text, from, to, constraint, bound));
+            public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                           long count, long bound) {
+                given.addAll(List.of(text, from, to, constraint, count, bound));
+                handed.add(by);
                 return new Answered("constraint");
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit,
+                                          long bound, int index) {
                 given.addAll(List.of(text, from, to, limit, bound, index));
+                handed.add(by);
                 return new Answered("limit");
             }
         };
@@ -569,7 +585,7 @@ class IdentifierFormatTest {
         StringBuilder text = new StringBuilder("-a--e\u0301!longer");
         List<Object> expected = List.of(text, 1, 4, Rule.MEDIAL_AFTER_MEDIAL, 3, Optional.empty(), -1,
                 text, 4, 7, Rule.NOT_IDENTIFIER_CHARACTER, 6, Optional.of("\u00E9!"), 1,
-                text, 3, 3, Constraint.MIN_LENGTH, 1, text, 7, 13, Constraint.MAX_LENGTH, 4,
+                text, 3, 3, Constraint.MIN_LENGTH, 0L, 1L, text, 7, 13, Constraint.MAX_LENGTH, 6L, 4L,
                 text, 1, 2, "a", text, 4, 6, "\u00E9");
         assertEquals("syntax", answered(() -> format.readValue(text, 1, 4, value)));
         assertEquals("syntax", answered(() -> format.readValue(text, 4, 7, value)));
@@ -585,7 +601,9 @@ class IdentifierFormatTest {
         assertEquals("limit", answered(() -> format.readString("a".repeat(8_193))));
         assertEquals(List.of("e\u0301", 0, 2, "\u00E9", "1", 0, 1, Rule.NOT_START_CHARACTER, 0, Optional.empty(), -1,
                 "1", 0, 1, Rule.NOT_START_CHARACTER, 0, Optional.empty(), -1), given.subList(0, 18));
-        assertEquals(List.of(Limit.INPUT_LENGTH, 8_192, 8_192), given.subList(21, 24));
+        assertEquals(List.of(Limit.INPUT_LENGTH, 8_192L, 8_192), given.subList(21, 24));
+        assertEquals(7, handed.size());
+        handed.forEach(by -> assertSame(format, by, "a refusal is handed the format that refused"));
         given.clear();
         assertEquals(Optional.of("value"), format.tryReadValue("e\u0301", value));
         assertEquals(Optional.of("value"), format.tryReadValue(text, 1, 2, value));
@@ -624,27 +642,33 @@ class IdentifierFormatTest {
         IdentifierFormat two = names.build();
         names.maxLength(3).minLength(1).profile(profile(Normalization.NONE)).readRefusal(REFUSED);
         IdentifierFormat three = names.build();
-        assertEquals(List.of(2, 256, profile(Normalization.NFC)), List.of(two.minLength(), two.maxLength(), two.profile()));
+        assertEquals(List.of(2, 256, profile(Normalization.NFC)), List.of(Formats.minLength(two), Formats.maxLength(two),
+                Formats.profile(two)));
         assertEquals(List.of(1, 3, profile(Normalization.NONE)),
-                List.of(three.minLength(), three.maxLength(), three.profile()));
+                List.of(Formats.minLength(three), Formats.maxLength(three), Formats.profile(three)));
         assertThrows(IdentifierConstraintException.class, () -> two.readIdentifier("a"));
         assertEquals(new Bounded(Constraint.MAX_LENGTH, 3), answered(() -> three.readIdentifier("abcd")));
         assertEquals("abc", three.readIdentifier("abc"));
     }
 
-    /** A value function that answers null makes a try read empty, as a refusal does, and is the read's own answer. */
+    /** No read answers null: a value function that answers null is a fault of the caller's, and its read throws. */
     @Test
-    void aNullValueIsTriedAsEmpty() {
+    void aValueFunctionMayNotAnswerNull() {
         IdentifierFormat format = format(Normalization.NFC);
         IdentifierValue<String> nothing = (text, from, to, value) -> null;
-        assertEquals(Optional.empty(), format.tryReadValue("a", nothing));
-        assertNull(format.readValue("a", nothing));
-        assertTrue(format.isValid("a"));
+        for (String text : List.of("a", "e\u0301")) {
+            assertEquals("the value function answered null",
+                    assertThrows(NullPointerException.class, () -> format.readValue(text, nothing)).getMessage());
+            assertEquals("the value function answered null",
+                    assertThrows(NullPointerException.class, () -> format.tryReadValue(text, nothing)).getMessage());
+            assertTrue(format.isValid(text));
+        }
         assertThrows(IdentifierSyntaxException.class, () -> format.readValue("1", nothing));
+        assertEquals(Optional.empty(), format.tryReadValue("1", nothing), "a text refused calls no value function");
     }
 
     /**
-     * A null is an answer, and an exception is the caller's: neither is taken for a refusal, or answered again. What a
+     * An exception is the caller's: it is not taken for a refusal, or answered again. What a
      * refusal answers is thrown, and what it throws itself is thrown in its place.
      */
     @Test
@@ -652,25 +676,26 @@ class IdentifierFormatTest {
         ReadRefusal unasked = new ReadRefusal() {
 
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index,
+            public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
                                            Optional<String> value, int valueIndex) {
                 return fail("asked of " + text);
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+            public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                           long count, long bound) {
                 return fail("asked of " + text);
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit,
+                                          long bound, int index) {
                 return fail("asked of " + text);
             }
         };
         IdentifierFormat format = IdentifierFormat.builder().profile(profile(Normalization.NFC)).readRefusal(unasked)
                 .build();
         for (String text : List.of("a", "e\u0301")) {
-            assertNull(format.readValue(text, (t, from, to, value) -> null));
             assertEquals(1, format.<Integer>readValue(text, (t, from, to, value) -> value.length()));
             IllegalStateException thrown = new IllegalStateException("a name of the caller's own rule");
             IdentifierValue<Integer> throwing = (t, from, to, value) -> {
@@ -685,7 +710,7 @@ class IdentifierFormatTest {
         ReadRefusal answering = new ReadRefusal() {
 
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index,
+            public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
                                            Optional<String> value, int valueIndex) {
                 if (index > 0) {
                     throw failing;
@@ -694,12 +719,14 @@ class IdentifierFormatTest {
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+            public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                           long count, long bound) {
                 return fail("a length refused");
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit,
+                                          long bound, int index) {
                 return fail("a limit passed");
             }
         };
@@ -770,21 +797,23 @@ class IdentifierFormatTest {
     @EnumSource(names = {"NFC", "NFKC_CASEFOLD"})
     void aRefusalsDetailIsTheWordsOfTheException(Normalization form) {
         IdentifierFormat format = format(form);
-        IdentifierFormat words = IdentifierFormat.builder().profile(format.profile()).readRefusal(new ReadRefusal() {
+        IdentifierFormat words = IdentifierFormat.builder().profile(Formats.profile(format)).readRefusal(new ReadRefusal() {
 
             @Override
-            public RuntimeException syntax(CharSequence text, int from, int to, Rule rule, int index,
+            public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
                                            Optional<String> value, int valueIndex) {
                 return new Answered(ReadRefusal.detail(rule, index));
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+            public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                           long count, long bound) {
                 return fail("a length refused");
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+            public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit,
+                                          long bound, int index) {
                 return fail("a limit passed");
             }
         }).build();
@@ -950,11 +979,11 @@ class IdentifierFormatTest {
             }
             expected = new Refused(index == 0 ? Rule.NOT_START_CHARACTER : Rule.NOT_IDENTIFIER_CHARACTER, index);
         } else {
-            Normalization form = format.profile().normalization();
+            Normalization form = Formats.profile(format).normalization();
             String value = form.apply(text);
             Object answer = read(format, text);
-            expected = value.codePointCount(0, value.length()) > format.maxLength() ? Constraint.MAX_LENGTH
-                    : format.profile().violation(value).<Object>map(v -> value.equals(text)
+            expected = value.codePointCount(0, value.length()) > Formats.maxLength(format) ? Constraint.MAX_LENGTH
+                    : Formats.profile(format).violation(value).<Object>map(v -> value.equals(text)
                     ? new Refused(v.rule(), Math.max(v.index(), 0))
                     : new Refused(v.rule(), written(form, text, answer, Math.max(v.index(), 0)), value,
                             Math.max(v.index(), 0))).orElse(value);
@@ -989,12 +1018,13 @@ class IdentifierFormatTest {
     @Test
     void theStandardFormatIsTheDefaultIdentifierInNfc() {
         IdentifierFormat standard = IdentifierFormat.STANDARD;
-        assertEquals(Unicode.identifierProfile().build(), standard.profile());
-        assertEquals(Normalization.NFC, standard.profile().normalization());
-        assertEquals(List.of(0, 256), List.of(standard.minLength(), standard.maxLength()));
+        assertEquals(Unicode.identifierProfile().build(), Formats.profile(standard));
+        assertEquals(Normalization.NFC, Formats.profile(standard).normalization());
+        assertEquals(List.of(0, 256), List.of(Formats.minLength(standard), Formats.maxLength(standard)));
         assertEquals("caf\u00E9", standard.readIdentifier("cafe\u0301"));
         assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1), read(standard, "a-b"));
-        assertEquals(IdentifierFormat.builder().build().profile(), standard.profile());
+        assertEquals(Unicode.identifierProfile().build(), standard.profile(), "the profile in force, by default");
+        assertEquals(List.of(0L, 256L), List.of(standard.minLength(), standard.maxLength()));
     }
 
     /**
@@ -1022,6 +1052,7 @@ class IdentifierFormatTest {
     @Test
     void aWriteAppendsTheTextAsGivenOrRefusesItAsTheReadDoes() {
         IdentifierFormat nfc = format(Normalization.NFC);
+        List<IdentifierFormat> formats = new ArrayList<>();
         StringBuilder sink = new StringBuilder("x=");
         nfc.write(sink, "e\u0301");
         nfc.write(sink.append(','), "Total");
@@ -1034,24 +1065,29 @@ class IdentifierFormatTest {
         assertEquals("x=e\u0301,Total", sink.toString());
         List<Object> handed = new ArrayList<>();
         String refused = "a--b";
-        IdentifierFormat handing = IdentifierFormat.builder().profile(nfc.profile()).writeRefusal(new WriteRefusal() {
+        IdentifierFormat handing = IdentifierFormat.builder().profile(Formats.profile(nfc)).writeRefusal(new WriteRefusal() {
 
             @Override
-            public RuntimeException syntax(CharSequence text, Rule rule, int index, Optional<String> value,
+            public RuntimeException syntax(CharSequence text, IdentifierFormat by, Rule rule, int index,
+                    Optional<String> value,
                                            int valueIndex) {
                 handed.addAll(List.of(text, rule, index, value, valueIndex));
+                formats.add(by);
                 return new Answered(null);
             }
 
             @Override
-            public RuntimeException constraint(CharSequence text, Constraint constraint, int bound) {
-                handed.addAll(List.of(text, constraint, bound));
+            public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
+                                           long bound) {
+                handed.addAll(List.of(text, constraint, count, bound));
+                formats.add(by);
                 return new Answered(null);
             }
 
             @Override
-            public RuntimeException limit(CharSequence text, Limit limit, int bound, int index) {
+            public RuntimeException limit(CharSequence text, IdentifierFormat by, Limit limit, long bound, int index) {
                 handed.addAll(List.of(text, limit, bound, index));
+                formats.add(by);
                 return new Answered(null);
             }
         }).build();
@@ -1061,7 +1097,8 @@ class IdentifierFormatTest {
             assertThrows(Answered.class, () -> handing.write(sink, text));
         }
         assertEquals(List.of(refused, Rule.MEDIAL_AFTER_MEDIAL, 2, Optional.empty(), -1, long257, Constraint.MAX_LENGTH,
-                256, run, Limit.MARKS_IN_A_ROW, 30, 1), handed);
+                257L, 256L, run, Limit.MARKS_IN_A_ROW, 30L, 1), handed);
+        assertEquals(List.of(handing, handing, handing), formats, "a write's refusal is handed the format that refused");
         assertSame(refused, handed.get(0));
         assertThrows(NullPointerException.class, () -> nfc.write(null, "a"));
         assertThrows(NullPointerException.class, () -> nfc.write(sink, null));
