@@ -179,14 +179,17 @@ class HubVectorsTest {
             same("tryReadString" + of + ", from, to)", text1, format.tryReadString(around, from, to), differences);
             same("isValid" + of + ")", identifier.isPresent(), format.isValid(whole), differences);
             same("isValid" + of + ", from, to)", identifier.isPresent(), format.isValid(around, from, to), differences);
+            same("isWritable" + of + ")", identifier.isPresent(), format.isWritable(whole), differences);
+            same("isWritable" + of + ", from, to)", identifier.isPresent(), format.isWritable(around, from, to),
+                    differences);
             // The write rule: an identifier the format reads is one its write writes. It holds but where the form made a
             // run of marks longer than the 30 the format reads, which is the hub's to settle: at the pin, 66 pairs of a
             // form and a text, all in choice-marks-in-a-row.json and long-runs.json. Any other is a difference.
             Optional<String> read = format.tryReadIdentifier(text);
-            if (!builder && read.isPresent() && !format.isValid(read.get())) {
+            if (!builder && read.isPresent() && !format.isWritable(read.get())) {
                 try {
-                    format.readIdentifier(read.get());
-                    differences.add("isValid refuses the identifier read, and readIdentifier reads it");
+                    format.write(new StringBuilder(), read.get());
+                    differences.add("isWritable refuses the identifier read, and write writes it");
                 } catch (IdentifierLimitException e) {
                     if (e.limit() != Limit.MARKS_IN_A_ROW || MarksInARow.longRun(text, 0, text.length()) >= 0) {
                         differences.add("the identifier read is refused as " + e.limit());
@@ -208,6 +211,26 @@ class HubVectorsTest {
                     return appended.toString();
                 }), differences);
                 same("what a refused write appends", identifier.isPresent() ? text : "", sink.toString(), differences);
+                // isWritable agrees with the write itself, on every case.
+                boolean wrote;
+                try {
+                    format.write(new StringBuilder(), text);
+                    wrote = true;
+                } catch (IdentifierParserException e) {
+                    wrote = false;
+                }
+                same("isWritable(String) beside write(String)", wrote, format.isWritable(text), differences);
+                if (read.isPresent()) {
+                    boolean identifierWrote;
+                    try {
+                        format.write(new StringBuilder(), read.get());
+                        identifierWrote = true;
+                    } catch (IdentifierParserException e) {
+                        identifierWrote = false;
+                    }
+                    same("isWritable of the identifier beside its write", identifierWrote, format.isWritable(read.get()),
+                            differences);
+                }
             }
         }
     }

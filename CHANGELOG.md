@@ -22,11 +22,13 @@ port; its patch is this port's own.
 - **Changed: the messages of `IdentifierConstraintException` and `IdentifierLimitException`** name the format, "the
   format's maxLength" and "the most a format reads", in place of the parser. A message is no contract.
 - **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options, built by
-  `IdentifierFormat.builder()`, with `IdentifierFormat.STANDARD` the format of none set, UAX #31's default identifier
-  in NFC. `readIdentifier` answers the identifier, `readString` the text as given and `readValue` what a value function
+  `IdentifierFormat.builder()`, with `IdentifierFormat.STANDARD` the format of none set, UAX #31's default identifier in
+  NFC. `readIdentifier` answers the identifier, `readString` the text as given and `readValue` what a value function
   given at the read makes; `tryReadIdentifier`, `tryReadString` and `tryReadValue` answer empty in place of refusing,
   and `isValid` a boolean. `write(StringBuilder, String)` appends a text that `readString` reads, and refuses one it
-  would refuse. Its refusals, `ReadRefusal` and `WriteRefusal`, answer the exception to throw.
+  would refuse, and `isWritable`, of a whole text or a range, answers whether it would: as `isValid` does here, under
+  the name every format of the family gives the check of its write. Its refusals, `ReadRefusal` and `WriteRefusal`,
+  answer the exception to throw.
 
 ## 1.1.0 - 2026-12-17
 

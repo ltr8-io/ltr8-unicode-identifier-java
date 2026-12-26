@@ -37,7 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * {@link IdentifierFormat}'s members, by the family's rule: {@code readIdentifier} for the identifier, the one type the
  * library answers, which is a {@code String} as {@code readString}, the text as given, is too; {@code readValue} for a
- * caller's value function, given at the read; {@code tryRead} of each, {@code isValid}, and {@code write} of a
+ * caller's value function, given at the read; {@code tryRead} of each, {@code isValid}, {@code isWritable}, the check
+ * of a write that every format of the family has, and {@code write} of a
  * {@code String}, the one write, since an identifier has no parts. No read of octets: the library reads none. A builder
  * states the options and the two refusals, and nothing else; a refusal answers the exception to throw, and has no
  * default and no factory of functions.
@@ -71,7 +72,8 @@ class IdentifierFormatSurfaceTest {
     @Test
     void theFormatHasExactlyTheMembersTheRuleNames() {
         Set<String> expected = new TreeSet<>();
-        for (String read : List.of("readIdentifier", "readString", "tryReadIdentifier", "tryReadString", "isValid")) {
+        for (String read : List.of("readIdentifier", "readString", "tryReadIdentifier", "tryReadString", "isValid",
+                "isWritable")) {
             expected.add(read + "(CharSequence)");
             expected.add(read + "(CharSequence,int,int)");
         }
@@ -135,7 +137,7 @@ class IdentifierFormatSurfaceTest {
                 "(3)String", List.of("readIdentifier", "readString"),
                 "(1)Optional", List.of("tryReadIdentifier", "tryReadString"),
                 "(3)Optional", List.of("tryReadIdentifier", "tryReadString"),
-                "(1)boolean", List.of("isValid"), "(3)boolean", List.of("isValid"),
+                "(1)boolean", List.of("isValid", "isWritable"), "(3)boolean", List.of("isValid", "isWritable"),
                 "(StringBuilder,String)void", List.of("write")), shapes);
     }
 

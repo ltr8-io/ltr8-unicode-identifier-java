@@ -62,6 +62,10 @@ class IdentifierFormatTest {
         return IdentifierFormat.builder().profile(profile(form)).build();
     }
 
+    private static IdentifierFormat lengths(Normalization form, long min, long max) {
+        return IdentifierFormat.builder().profile(profile(form)).minLength(min).maxLength(max).build();
+    }
+
     private static IdentifierFormat lengths(long min, long max) {
         return IdentifierFormat.builder().profile(profile(Normalization.NONE)).minLength(min).maxLength(max).build();
     }
@@ -284,6 +288,45 @@ class IdentifierFormatTest {
             assertEquals("\u00E9", read(nfc, text, 7, 9));
             assertEquals("e", read(nfc, text, 7, 8));
         }
+        // A value index of -1 is handed where no value is, the form having left the range as it was, a whole read's too.
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 3), read(nfc, "xya!z", 2, 4));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 1), read(nfc, "a!"));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 4, "\u00E9!", 1), read(nfc, "xye\u0301!z", 2, 5));
+        assertEquals(new Refused(Rule.NOT_IDENTIFIER_CHARACTER, 2, "\u00E9!", 1), read(nfc, "e\u0301!"));
+    }
+
+    /**
+     * A read of a range is handed what a whole read of the range's text is: the rule, the index moved by the range's
+     * start, and the same value and index into it; the index into the value is -1 exactly where no value is handed.
+     */
+    @Test
+    void aRangedReadIsHandedWhatAWholeReadOfItsTextIs() {
+        String alphabet = "abZ1-$e\u0301\u0316\u0344\u1100\u1161\u00E9\uFB01\uFDFA\u200C\u200D\u0628\u0915\u094D"
+                + "\u00AD\u0430\uFF76\uFF9E";
+        Random random = new Random(7);
+        int refused = 0;
+        int valued = 0;
+        for (Normalization form : Normalization.values()) {
+            IdentifierFormat format = answering(lengths(form, 0, 2_048));
+            for (int t = 0; t < 2_000; t++) {
+                StringBuilder built = new StringBuilder();
+                for (int length = 1 + random.nextInt(10); length > 0; length--) {
+                    built.append(alphabet.charAt(random.nextInt(alphabet.length())));
+                }
+                String text = built.toString();
+                if (!(answered(() -> format.readIdentifier(text)) instanceof Refused whole)) {
+                    continue;
+                }
+                refused++;
+                valued += whole.value().isPresent() ? 1 : 0;
+                Refused moved = new Refused(whole.rule(), whole.index() + 2, whole.value(), whole.valueIndex());
+                String larger = "xy" + text + "z";
+                assertEquals(moved, answered(() -> format.readIdentifier(larger, 2, 2 + text.length())), text);
+                assertEquals(moved, answered(() -> format.readIdentifier(new StringBuilder(larger), 2, 2 + text.length())));
+                assertEquals(whole.value().isEmpty(), whole.valueIndex() == -1, text);
+            }
+        }
+        assertTrue(refused > 5_000 && valued > 2_000, refused + " refused, " + valued + " with a value");
     }
 
     @Test

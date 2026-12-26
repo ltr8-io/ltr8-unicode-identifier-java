@@ -394,6 +394,29 @@ public final class IdentifierFormat {
     }
 
     /**
+     * Whether {@link #write} of {@code text} would append it: no refusal is called, no exception made, and nothing is
+     * allocated where {@link #isValid(CharSequence)} allocates nothing. For this format it answers as {@code isValid}
+     * does, since a write judges a text exactly as {@link #readString(CharSequence)} reads it. It is here so that every
+     * format of the family has the check of its write under one name, which a caller over several formats asks of each.
+     *
+     * @throws NullPointerException if {@code text} is null
+     */
+    public boolean isWritable(CharSequence text) {
+        return isValid(text);
+    }
+
+    /**
+     * Whether {@link #write} of the text {@code text[from, to)} holds would append it: as
+     * {@link #isValid(CharSequence, int, int)} answers.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public boolean isWritable(CharSequence text, int from, int to) {
+        return isValid(text, from, to);
+    }
+
+    /**
      * Appends {@code text} to {@code sink} as it is given, where {@link #readString(CharSequence)} reads it, so that a
      * read of what is appended gives back the same text, and the same identifier.
      *

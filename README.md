@@ -133,6 +133,7 @@ profile in NFC, as the one character `é`.
 | `readValue(text, value)`   | what your `IdentifierValue`, given at the read, makes of the text and the identifier |
 | `tryReadIdentifier(text)`, `tryReadString(text)`, `tryReadValue(text, value)` | an `Optional` of each; empty where the text is refused |
 | `isValid(text)`            | whether the text reads; it calls no function of yours                                |
+| `isWritable(text)`         | whether `write` of the text appends it; here it answers as `isValid` does             |
 | `write(sink, string)`      | appends the string as given where `readString` reads it, and otherwise throws, appending nothing |
 
 A `String` has two reads of one shape, `(CharSequence)String`: a caller that binds a field of type `String` by its type
@@ -344,7 +345,7 @@ format in place of a parser.
 | `parse(text)`, `parse(text, from, to)`                          | `readIdentifier(text)`, `readIdentifier(text, from, to)`                  |
 | `parse` of a parser built with `reading`                        | `readValue(text, value)`, `readValue(text, from, to, value)`, of a format built with `readRefusal` |
 | `tryParse(text)`, `tryParse(text, from, to)`                    | `tryReadIdentifier`, or `tryReadValue` with the value function            |
-| `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`                                            |
+| `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`, and `isWritable` beside it                |
 | `profile()`, `minLength()`, `maxLength()`, the last two an `int` | the same on `IdentifierFormat`, the last two a `long`, each the value in force |
 | a value function's `null`, answered by `parse` and empty from `tryParse` | none: `readValue` and `tryReadValue` throw a `NullPointerException` |
 | `IdentifierRefusal<T>`                                          | `ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |

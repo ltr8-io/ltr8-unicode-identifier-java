@@ -129,6 +129,8 @@ class InvalidInputTest {
                 call("IdentifierFormat.tryReadValue over a range, value", () -> FORMAT.tryReadValue("a", 0, 1, null)),
                 call("IdentifierFormat.isValid", () -> FORMAT.isValid(null)),
                 call("IdentifierFormat.isValid over a range", () -> FORMAT.isValid(null, 0, 0)),
+                call("IdentifierFormat.isWritable", () -> FORMAT.isWritable(null)),
+                call("IdentifierFormat.isWritable over a range", () -> FORMAT.isWritable(null, 0, 0)),
                 call("IdentifierFormat.write, sink", () -> FORMAT.write(null, "a")),
                 call("IdentifierFormat.write, text", () -> FORMAT.write(new StringBuilder(), null)),
                 call("IdentifierProfile.Builder.base", () -> Unicode.identifierProfile().base(null)),
@@ -343,7 +345,9 @@ class InvalidInputTest {
                         call("IdentifierFormat.tryReadValue [" + range[0] + ", " + range[1] + ")",
                                 () -> FORMAT.tryReadValue(text, range[0], range[1], AS_IT_IS)),
                         call("IdentifierFormat.isValid [" + range[0] + ", " + range[1] + ")",
-                                () -> FORMAT.isValid(text, range[0], range[1]))),
+                                () -> FORMAT.isValid(text, range[0], range[1])),
+                        call("IdentifierFormat.isWritable [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.isWritable(text, range[0], range[1]))),
                 Arrays.stream(Normalization.values()).map(form -> call(
                         "Normalization." + form + ".isNormalized [" + range[0] + ", " + range[1] + ")",
                         () -> form.isNormalized(text, range[0], range[1])))));

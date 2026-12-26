@@ -98,6 +98,7 @@ class IdentifierFormatParseAllocationTest {
         AllocationProbe.none("readIdentifier(text), a held refusal",
                 () -> AllocationProbe.sink = HOLDING_FORMAT.readIdentifier(NAME));
         AllocationProbe.none("isValid(text)", () -> AllocationProbe.sink = FORMAT.isValid(NAME));
+        AllocationProbe.none("isWritable(text)", () -> AllocationProbe.sink = FORMAT.isWritable(NAME));
         AllocationProbe.noneBeyond("tryReadIdentifier(text)", () -> AllocationProbe.sink = FORMAT.tryReadIdentifier(NAME),
                 () -> AllocationProbe.sink = Optional.of(NAME));
         AllocationProbe.noneBeyond("tryReadString(text)", () -> AllocationProbe.sink = FORMAT.tryReadString(NAME),
@@ -118,6 +119,8 @@ class IdentifierFormatParseAllocationTest {
         AllocationProbe.noneBeyond("readValue(text, from, to, value)",
                 () -> AllocationProbe.sink = FORMAT.readValue(LARGER, FROM, TO, AS_IT_IS), name);
         AllocationProbe.none("isValid(text, from, to)", () -> AllocationProbe.sink = FORMAT.isValid(LARGER, FROM, TO));
+        AllocationProbe.none("isWritable(text, from, to)",
+                () -> AllocationProbe.sink = FORMAT.isWritable(LARGER, FROM, TO));
         Runnable read = () -> AllocationProbe.sink = FORMAT.readIdentifier(BUFFER, FROM, TO);
         AllocationProbe.noneBeyond("readValue(StringBuilder, from, to, value)",
                 () -> AllocationProbe.sink = FORMAT.readValue(BUFFER, FROM, TO, AS_IT_IS), read);
