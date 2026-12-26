@@ -56,7 +56,7 @@ import java.util.stream.IntStream;
  *
  * <p><b>The profile judges text already in its {@link Normalization} form.</b> {@link #violation} refuses text
  * not in the form rather than normalising it, so a caller that holds a value puts it into the form first, the stored
- * name equals the compared name, and duplicate detection is string equality. An {@link IdentifierParser} puts it there
+ * name equals the compared name, and duplicate detection is string equality. An {@link IdentifierFormat} puts it there
  * and answers it.
  *
  * <p><b>Every check reports a violation rather than throwing one</b>, and returns {@link Optional#empty()}
@@ -280,7 +280,7 @@ public final class IdentifierProfile {
 
     /**
      * What {@code text[from, to)} breaks, or null where it is an identifier. The text is in this profile's form, which is
-     * not checked: {@link IdentifierParser} puts it there. No message is worded, so that a caller who needs none copies
+     * not checked: {@link IdentifierFormat} puts it there. No message is worded, so that a caller who needs none copies
      * nothing. An empty text is refused at {@code from}.
      */
     Misplaced misplaced(CharSequence text, int from, int to) {
@@ -342,7 +342,7 @@ public final class IdentifierProfile {
 
     /**
      * What a refusal says of the character refused under {@code rule}, which is the same in every profile: so
-     * {@link IdentifierRefusal#detail}, which has no profile, words a refusal as {@link #explain} does, but for its
+     * {@link ReadRefusal#detail}, which has no profile, words a refusal as {@link #explain} does, but for its
      * reason.
      */
     static String predicate(Violation.Rule rule) {

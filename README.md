@@ -27,7 +27,7 @@ is published at https://ltr8.io.
 ## A first look
 
 `Unicode` is the way in: the library is its methods, the values they return and the enums those take (`Normalization`,
-`RestrictionLevel`, `UnicodeVersion`), and an `IdentifierParser`, made of a profile. Its static methods need no Unicode
+`RestrictionLevel`, `UnicodeVersion`), and an `IdentifierFormat`, made of a profile. Its static methods need no Unicode
 version; `Unicode.runtime()` is the version of the running JDK, for those that read a version's tables.
 
 An identifier profile says which strings are names: the UAX #31 shape `Start Continue* (Medial Continue+)*`, each set
@@ -51,14 +51,15 @@ refused.message();
 // the character at index 0 cannot start an identifier -- its Start characters are XID_Start and '_'
 ```
 
-`violation` judges a name as it stands. An `IdentifierParser` takes the name as it was written, puts it in the
+`violation` judges a name as it stands. An `IdentifierFormat` takes the name as it was written, puts it in the
 profile's form and answers the identifier:
 
 ```java
-IdentifierParser<String> parser = IdentifierParser.builder(names).build();
-parser.parse("Total");       // "total"
-parser.parse("2nd_place");   // IdentifierSyntaxException: the text has a character at index 0 that cannot start an
-                             // identifier
+IdentifierFormat format = IdentifierFormat.builder().profile(names).build();
+format.readIdentifier("Total");   // "total"
+format.readString("Total");       // "Total": the text as given, judged as the identifier is
+format.readIdentifier("2nd");     // IdentifierSyntaxException: the text has a character at index 0 that cannot
+                                  // start an identifier
 ```
 
 Two names that read alike share a skeleton, so a set of names can be checked for look-alikes:
@@ -119,20 +120,31 @@ header.violation("content--type");
 //     message=the character at index 8 follows another medial character]]
 ```
 
-**Which identifier is this text?** `IdentifierParser.builder(profile)` makes a parser, once, which then reads a text in
-one call. It puts the text in the profile's form, judges the length of what that makes and then judges it as
-`violation` does, and answers it. Compare and keep the value answered, never the text: `e` and U+0301 read, under a
+**Which identifier is this text?** `IdentifierFormat.builder()` makes a format, once, of a profile, the lengths it
+admits and its two refusals, and `IdentifierFormat.STANDARD` is the format of none set: UAX #31's default identifier in
+NFC, of up to 256 code points. A read puts the text in the profile's form, judges the length of what that makes and
+then judges it as `violation` does. Compare and keep the identifier, never the text: `e` and U+0301 read, under a
 profile in NFC, as the one character `é`.
 
-| Method           | Answers                                                                             |
-|------------------|-------------------------------------------------------------------------------------|
-| `parse(text)`    | the identifier, or throws; with functions of your own, what they answer             |
-| `tryParse(text)` | an `Optional` of the identifier, or of your value; empty where the text is refused  |
-| `isValid(text)`  | whether the text reads; it calls no function of yours                               |
+| Method                     | Answers                                                                              |
+|----------------------------|--------------------------------------------------------------------------------------|
+| `readIdentifier(text)`     | the identifier, the text in the profile's form, or throws                            |
+| `readString(text)`         | the text as it was given, where `readIdentifier` reads it, or throws as it does       |
+| `readValue(text, value)`   | what your `IdentifierValue`, given at the read, makes of the text and the identifier |
+| `tryReadIdentifier(text)`, `tryReadString(text)`, `tryReadValue(text, value)` | an `Optional` of each; empty where the text is refused |
+| `isValid(text)`            | whether the text reads; it calls no function of yours                                |
+| `write(sink, string)`      | appends the string as given where `readString` reads it, and otherwise throws, appending nothing |
 
-Each takes a range `[from, to)` too, after the text. A refusal is an `IdentifierParserException`, an
-`IllegalArgumentException`, and one of three kinds, none a kind of another. The base is sealed, so a switch over it
-needs no `default`, and a new kind is a change a caller sees: it breaks that switch.
+Each read takes a range `[from, to)` too, after the text. `minLength` and `maxLength` count the identifier and not the
+text, so `readString` of `e` and U+0301 under a profile in NFC and a `maxLength` of 1 answers both characters. An
+identifier has no parts, so a `String` is the one thing a format writes, and the text a read of it gives back is the
+same text and the same identifier. The identifier a read answers is not always a text the same format reads: a form
+can make a run of marks longer than the text holds, and `a` and 30 U+0344 read, under NFC, to an identifier of 59 marks
+in a row, which the format refuses to write.
+
+A refusal is by default an `IdentifierParserException`, an `IllegalArgumentException`, and one of three kinds, none a
+kind of another. The base is sealed, so a switch over it needs no `default`, and a new kind is a change a caller sees:
+it breaks that switch. A read and a write of the same text throw the same exception.
 
 - `IdentifierSyntaxException`: the text is no identifier of the profile. `rule()` is the `Violation.Rule`, one of
   `EMPTY`, `NOT_START_CHARACTER`, `JOINER_OUT_OF_CONTEXT`, `MEDIAL_AFTER_MEDIAL`, `NOT_IDENTIFIER_CHARACTER` and
@@ -141,12 +153,12 @@ needs no `default`, and a new kind is a change a caller sees: it breaks that swi
   is the start of the character you wrote that the form made it of. A lone surrogate is refused before anything else of
   the text, whatever the form would make of it.
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
-- `IdentifierConstraintException`: the parser declines the length of the value, the text in the profile's form, and
-  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`, and `bound()` the parser's
+- `IdentifierConstraintException`: the format declines the length of the value, the text in the profile's form, and
+  has judged nothing else of it. `constraint()` is `MIN_LENGTH` or `MAX_LENGTH`, and `bound()` the format's
   `minLength` or `maxLength` that it names, the figure the length was held to.
   A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 - `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
-  `INPUT_LENGTH` where it is longer than any parser reads, 8,192 code points, with `bound()` 8,192 and `index()` where
+  `INPUT_LENGTH` where it is longer than any format reads, 8,192 code points, with `bound()` 8,192 and `index()` where
   the 8,193rd code point starts; or `MARKS_IN_A_ROW` where it has more than 30 marks in a row, with `bound()` 30 and
   `index()` where the run's first mark starts. Store the text another way, or read it with another reader. A minor
   version may add a limit; a caller that matches every limit keeps a default arm.
@@ -178,79 +190,57 @@ for marks at all, and a longer one costs under 1 ns a character for them, which 
 of reading 2,040 characters of Devanagari or Han. The order is the length limit, a lone surrogate, marks in a row,
 `minLength`, `maxLength`, and then the profile.
 
-**How do I build my own value, or word my own refusal?** Give the builder two functions, once, with `reading`. They are
-the two that the family's other Java parsers take:
+**How do I build my own value, or word my own refusal?** Give a read a value function, an `IdentifierValue`, and give
+the builder a refusal, a `ReadRefusal`, which answers the exception a refused read throws:
 
 ```java
 record Column(String name, int at) {}
 
-IdentifierParser<Column> columns = IdentifierParser.builder(names).maxLength(64).reading(
-        (text, from, to, value) -> new Column(value, from),
-        IdentifierRefusal.of(
-                (text, from, to, rule, index, value, valueIndex) -> {
-                    errors.add("the column " + IdentifierRefusal.detail(rule, index));
-                    return null;
-                },
-                (text, from, to, constraint, bound) -> {
-                    errors.add("the column is longer than " + bound + " characters");
-                    return null;
-                },
-                (text, from, to, limit, bound, index) -> {
-                    errors.add(switch (limit) {
-                        case INPUT_LENGTH -> "the column is longer than " + bound + " characters, the most read";
-                        case MARKS_IN_A_ROW -> "the column has more than " + bound + " marks in a row";
-                        default -> "the column passes a limit of " + bound;
-                    });
-                    return null;
-                })).build();
+IdentifierFormat columns = IdentifierFormat.builder().profile(names).maxLength(64).readRefusal(new ReadRefusal() {
+    public RuntimeException syntax(CharSequence text, int from, int to, Violation.Rule rule, int index,
+                                   Optional<String> value, int valueIndex) {
+        return new BadColumn("the column " + ReadRefusal.detail(rule, index));
+    }
+    public RuntimeException constraint(CharSequence text, int from, int to, Constraint constraint, int bound) {
+        return new BadColumn("the column is longer than " + bound + " characters");
+    }
+    public RuntimeException limit(CharSequence text, int from, int to, Limit limit, int bound, int index) {
+        return new BadColumn(switch (limit) {
+            case INPUT_LENGTH -> "the column is longer than " + bound + " characters, the most read";
+            case MARKS_IN_A_ROW -> "the column has more than " + bound + " marks in a row";
+            default -> "the column passes a limit of " + bound;
+        });
+    }
+}).build();
+IdentifierValue<Column> column = (text, from, to, value) -> new Column(value, from);
 
-columns.parse("total, 2nd", 0, 5);    // Column[name=total, at=0]
-columns.parse("total, 2nd", 7, 10);   // null, and errors holds
-                                      // "the column has a character at index 7 that cannot start an identifier"
-columns.tryParse("2nd");              // Optional.empty, and errors holds nothing more
+columns.readValue("total, 2nd", 0, 5, column);    // Column[name=total, at=0]
+columns.readValue("total, 2nd", 7, 10, column);   // BadColumn: the column has a character at index 7 that cannot
+                                                  // start an identifier
+columns.tryReadValue("2nd", column);              // Optional.empty, and no BadColumn is made
 ```
 
-`reading` answers another builder, of the type your functions make, with the options set so far; the builder you
-asked is left as it was. A parser built without it answers the identifier as it is and throws.
-
-- **The value function**, an `IdentifierValue`, is given the text, its range and the identifier in the profile's form. It
-  is called once for a text that `parse` or `tryParse` reads, and never for one refused, nor by `isValid`. A rule of
-  your own, a pattern or a list of names, is judged there.
-- **The refusal function**, an `IdentifierRefusal`, is given the text, its range and what `IdentifierSyntaxException`
-  would carry, with no exception made: the rule and the index into the text. Where the form changed the text it is given
-  what the form made, `value`, and the index of the character refused in it, `valueIndex`, which a message that shows
-  the character reads it at; elsewhere `value` is empty and `valueIndex` -1. `IdentifierRefusal.detail` words a refusal
-  with neither, as the exception's `detail()` and message do. `IdentifierRefusal.throwing()` throws what `parse` throws.
-  Only `parse` calls it: `tryParse` answers a refusal empty, and `isValid` false.
+- **The value function** is given the text, its range and the identifier in the profile's form. It is called once for a
+  text that `readValue` or `tryReadValue` reads, and never for one refused, nor by `isValid`. A rule of your own, a
+  pattern or a list of names, is judged there. One format serves every value function.
+- **The read refusal** is given the text, its range and what `IdentifierSyntaxException` would carry: the rule and the
+  index into the text. Where the form changed the text it is given what the form made, `value`, and the index of the
+  character refused in it, `valueIndex`, which a message that shows the character reads it at; elsewhere `value` is
+  empty and `valueIndex` -1. `ReadRefusal.detail` words a refusal with neither, as the exception's `detail()` and
+  message do. `ReadRefusal.throwing()` answers the library's exceptions, which a format given none throws. Only a read
+  that throws calls it: a try read answers a refusal empty, and `isValid` false.
+- **The write refusal**, a `WriteRefusal`, given by `writeRefusal`, is given the `String` refused and the same reasons
+  and indexes, each index into it. `WriteRefusal.throwing()` answers what a read of the text throws.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
   none of the text; the code point refused chooses the reason a refused start is given, and is not named.
-- **A refusal answers every kind**, `syntax`, `constraint` and `limit`, since every parser has a bound on a length and a
-  limit whatever you set: `IdentifierRefusal.of(syntax, constraint, limit)` makes one of a function for each.
+- **A refusal answers every kind**, `syntax`, `constraint` and `limit`, since every format has a bound on a length and a
+  limit whatever you set, and none of its methods has a default.
 
-What either returns, `null` included, or throws is the parse's; `tryParse` answers a `null` value empty. A parser is
-immutable, and safe to share between threads where its functions are.
-
-**A format reads and writes an identifier**, beside the parser: `IdentifierFormat.builder()` takes the profile, the
-two lengths and two refusals, and `IdentifierFormat.STANDARD` is the format of none set, UAX #31's default identifier in
-NFC. It reads the same texts as a parser of the same options, and refuses each for the same reason at the same index.
-
-| Method                      | Answers                                                                        |
-|-----------------------------|--------------------------------------------------------------------------------|
-| `readIdentifier(text)`      | the identifier, the text in the profile's form, as `parse` does                |
-| `readString(text)`          | the text as it was given, where `readIdentifier` reads it                      |
-| `readValue(text, value)`    | what your `IdentifierValue`, given at the read, makes of the text and the identifier |
-| `tryRead...(text)`          | an `Optional` of each of the three, empty where the text is refused            |
-| `isValid(text)`             | whether the text reads                                                         |
-| `write(sink, string)`       | appends the string as given, where `readString` reads it, and refuses it otherwise |
-
-Each read takes a range `[from, to)` too. A refused read throws what the format's `ReadRefusal` answers, and a refused
-write what its `WriteRefusal` answers, each by default the exceptions above; a refusal answers the exception to throw,
-and the try reads and `isValid` never call it. `minLength` and `maxLength` count the identifier, so `readString` of `e`
-and U+0301 under a profile in NFC with a `maxLength` of 1 answers both characters. An identifier has no parts, so the
-`String` is the one thing a format writes. A form can make a run of marks longer than the text holds: `a` and 30
-U+0344 read, under NFC, to an identifier of 59 marks in a row, which the same format refuses to write.
+What a value function returns, `null` included, or throws is the read's; `tryReadValue` answers a `null` value empty.
+What a refusal answers is thrown, and what it throws itself is thrown in its place. A format is immutable, and safe to
+share between threads where its refusals are.
 
 **Is this character space, or invisible?** The properties `java.lang.Character` lacks are static methods of `Unicode`.
 `isWhitespace(cp)` is Unicode's White_Space, which `Character.isWhitespace` is not; `isPatternWhitespace(cp)` is the
@@ -326,6 +316,32 @@ unicode.scripts(name);                                                          
 A level judges one string alone and refuses every mixed-script name it does not admit; where the names of a set are
 known, a `ConfusableScope` refuses only a real collision.
 
+## Moving from 1.1
+
+`IdentifierFormat` takes the place of `IdentifierParser`, and `ReadRefusal` and `WriteRefusal` the place of
+`IdentifierRefusal`. The answers are the same: a format reads every text a parser of the same options read, to the
+same identifier, and refuses every other for the same reason at the same index. The words of four messages name a
+format in place of a parser.
+
+| Removed                                                         | In its place                                                              |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------|
+| `IdentifierParser<T>`                                           | `IdentifierFormat`, of no type parameter                                  |
+| `IdentifierParser.builder(profile)`                             | `IdentifierFormat.builder().profile(profile)`                             |
+| `IdentifierParser.Builder<T>`'s `minLength`, `maxLength`, `build` | the same on `IdentifierFormat.Builder`                                  |
+| `IdentifierParser.Builder.reading(value, refusal)`              | the value given at the read, `readValue(text, value)`, and the refusal on the builder, `readRefusal(refusal)` |
+| `parse(text)`, `parse(text, from, to)`                          | `readIdentifier(text)`, `readIdentifier(text, from, to)`                  |
+| `parse` of a parser built with `reading`                        | `readValue(text, value)`, `readValue(text, from, to, value)`, of a format built with `readRefusal` |
+| `tryParse(text)`, `tryParse(text, from, to)`                    | `tryReadIdentifier`, or `tryReadValue` with the value function            |
+| `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`                                            |
+| `profile()`, `minLength()`, `maxLength()`                       | the same on `IdentifierFormat`                                            |
+| `IdentifierRefusal<T>`                                          | `ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
+| `IdentifierRefusal.of(syntax, constraint, limit)`, and `SyntaxFunction`, `ConstraintFunction`, `LimitFunction` | none: a `ReadRefusal` of the caller's own, which implements each method |
+| `IdentifierRefusal.throwing()`                                  | `ReadRefusal.throwing()`, and `WriteRefusal.throwing()` for a write       |
+| `IdentifierRefusal.detail(rule, index)`                         | `ReadRefusal.detail(rule, index)`                                         |
+
+`IdentifierValue` is kept, given at the read. The three exceptions and their sealed base, `IdentifierParserException`,
+keep their names.
+
 ## Rules a newcomer meets
 
 - **A code point is an `int`, text is a `CharSequence`, and an index counts UTF-16 units.** The ranges a method judges,
@@ -340,13 +356,14 @@ known, a `ConfusableScope` refuses only a real collision.
   index alone, and a profile's own characters as `U+XXXX`.
 - **A profile judges text already in its form.** `violation` refuses text that is not in the profile's `Normalization`
   rather than normalising it. Put the text into the form first and store it that way; equal names are then equal
-  strings. An `IdentifierParser` does it for you, and the value it answers is the one to store.
+  strings. An `IdentifierFormat` does it for you, and the identifier it answers is the one to store.
 - **ZWNJ and ZWJ are `XID_Continue`, and a profile admits them only where they shape text.** `violation` admits a joiner
   only in UTS #39 §3.1.1.1's contexts: under an NFC profile, a Persian word that needs ZWNJ passes and `ad`, U+200C,
   `min` does not. `NFKC_CASEFOLD` removes both joiners, so a profile in that form admits neither. The property holds
   the joiners from Unicode 15.1; `isXidContinue` and `isIdContinue` answer the same on Java 21, whose Unicode is 15.0.
-- **Data never throws, but at `parse`; a caller's error does, at once.** `IdentifierParser.parse` throws for a text it
-  refuses, and `tryParse`, `isValid` and the `parse` that takes a refusal are there for a caller who wants no exception.
+- **Data never throws, but at a format's read and write; a caller's error does, at once.** `IdentifierFormat`'s reads
+  and its write throw for a text they refuse, and the try reads and `isValid` are there for a caller who wants no
+  exception.
   Other input that is data has an answer, and where a rule cannot hold on it the answer is the refusing one. An `int`
   outside 0..10FFFF is no code point: every predicate answers false and `Unicode.joiningType` answers `NON_JOINING`.
   Empty text has an answer, and an identifier profile's `violation("")` is an `EMPTY` violation with no place. An index
@@ -356,7 +373,7 @@ known, a `ConfusableScope` refuses only a real collision.
   `Unicode.joinerPermitted`, stays a precondition, since a check on every call would undo the cheap valid path: the
   answer is unspecified, and never an exception. `UnicodeVersion.of` parses configuration, so a version not carried is
   an `IllegalArgumentException`, and so is an incoherent profile to `IdentifierProfile.Builder.build` and a length to
-  `IdentifierParser.Builder.build`.
+  `IdentifierFormat.Builder.build`.
 - **Everything is immutable and thread-safe, save one.** The classes are static functions and immutable values; a
   `ConfusableScope` is a mutable set for one thread.
 - **Text already in a form comes back as itself.** Every form's `apply` returns the same instance when nothing
@@ -367,7 +384,7 @@ known, a `ConfusableScope` refuses only a real collision.
 
 A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
 `CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
-`identifierEnd`, `IdentifierParser.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
+`identifierEnd`, `IdentifierFormat.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
 `restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
 
 ```java
@@ -396,16 +413,17 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   | `NFD`, `NFKC`, `NFKD`            | a character beyond ASCII         |
   | `NFKC_CASEFOLD`                  | a character beyond ASCII, unless an ASCII capital before it settles the answer |
 
-  `IdentifierParser.isValid` copies as `violation` does, and copies a range that is not in the form, to normalize it.
+  `IdentifierFormat.isValid` copies as `violation` does, and copies a range that is not in the form, to normalize it.
   Every other read of a text that passes is without a copy, and allocates nothing but the set `scripts` answers.
 - **In place is not always faster.** In a program that passes several kinds of sequence, copying a short text to a
   `String` first can be: with three kinds in use beside `String`, `violation` of a 21-character name in a
   `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
   keeps most of its speed whatever else is passed.
-- `IdentifierParser.parse` and `tryParse` answer a `String`, and so copy a range they read. A whole `String` in the form
-  already is answered itself, and a text of more than 8,192 code points, or with more than 30 marks in a row, is
-  refused with no copy. A parser of functions that capture nothing and build nothing allocates what one without them
-  does (`./gradlew parseAllocation`).
+- `IdentifierFormat`'s reads answer a `String`, and so copy a range they read. A whole `String` in the form already is
+  answered itself, by `readIdentifier`, and a whole `String` by `readString` whatever its form; a text of more than
+  8,192 code points, or with more than 30 marks in a row, is refused with no copy. A value function that captures
+  nothing and builds nothing, and a refusal that answers an exception it holds, add nothing to what a read allocates,
+  and a write of a `String` in the form into a sink of room enough allocates nothing (`./gradlew parseAllocation`).
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
   `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
   `String`, so `apply` takes no other sequence.
@@ -467,7 +485,7 @@ version carried, 18.0, which is the same tables on every Java and is newer than 
 | `Unicode`, `JoiningType`         | UCD Joining_Type and `Canonical_Combining_Class=9`                 | carried, JDK General_Category   |
 | `Normalization`                  | UAX #15 NFC, NFD, NFKC, NFKD; `toNFKC_Casefold`; ASCII case folding | JDK                             |
 | `IdentifierProfile`              | UAX #31 R1 default identifier syntax, with a profile               | the rows above and below        |
-| `IdentifierParser`               | the profile over a text it normalizes, of a limited length         | the row above                   |
+| `IdentifierFormat`               | the profile over a text it normalizes, of a limited length         | the row above                   |
 | `Unicode`, `UnicodeVersion`      | UTS #39 §3.1 `Identifier_Status=Allowed` and §4 `skeleton()`       | carried, per version            |
 | `Unicode`, `UnicodeVersion`      | UAX #24 Script_Extensions                                          | carried per version, JDK Script |
 | `Unicode` (static)               | UTS #39 §3.1.1.1 limited contexts for ZWNJ and ZWJ                 | carried, JDK General_Category   |

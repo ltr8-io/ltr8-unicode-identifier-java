@@ -15,6 +15,8 @@
  */
 package io.ltr8.unicode.identifier;
 
+import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,16 +83,17 @@ class WrittenIndexTest {
     void aRefusalInTheFormIsAtTheCharacterWrittenThatItCameFrom() {
         Set<Normalization> forms = EnumSet.noneOf(Normalization.class);
         for (Refused refused : REFUSED) {
-            IdentifierParser<String> parser = IdentifierParser.builder(Unicode.identifierProfile()
+            IdentifierFormat format = IdentifierFormat.builder().profile(Unicode.identifierProfile()
                     .normalization(refused.form).build()).build();
             String text = refused.text;
             String larger = "{" + text + "}";
             int to = 1 + text.length();
-            assertEquals(refused, given(parser, text, 0, text.length()));
-            assertEquals(refused.index + 1, given(parser, larger, 1, to).index, text);
-            assertEquals(refused.index, assertThrows(IdentifierSyntaxException.class, () -> parser.parse(text)).index());
+            assertEquals(refused, given(format, text, 0, text.length()));
+            assertEquals(refused.index + 1, given(format, larger, 1, to).index, text);
+            assertEquals(refused.index, assertThrows(IdentifierSyntaxException.class,
+                    () -> format.readIdentifier(text)).index());
             assertEquals(refused.index + 1, assertThrows(IdentifierSyntaxException.class,
-                    () -> parser.parse(larger, 1, to)).index());
+                    () -> format.readIdentifier(larger, 1, to)).index());
             if (refused.rule != Rule.EMPTY) {
                 assertEquals(List.of(), comesBack(refused.form, text, 0, text.length(), refused.index, refused.valueIndex));
                 assertEquals(List.of(), comesBack(refused.form, larger, 1, to, refused.index + 1, refused.valueIndex));
@@ -101,35 +104,35 @@ class WrittenIndexTest {
     }
 
     /**
-     * The longest value a parser reads, refused at its last character, which a scan of every prefix normalizes 2,048
+     * The longest value a format reads, refused at its last character, which a scan of every prefix normalizes 2,048
      * times. Every form changes the text: each composes {@code A} and U+030A, decomposes U+00C5 or folds {@code A}; the
      * forms that decompose are given U+00C5 alone, which each makes two.
      */
     @ParameterizedTest
     @EnumSource(names = "NONE", mode = EnumSource.Mode.EXCLUDE)
     void theLongestValueIsRefusedAtItsLastCharacter(Normalization form) {
-        IdentifierParser<String> parser = IdentifierParser.builder(Unicode.identifierProfile().normalization(form).build())
+        IdentifierFormat format = IdentifierFormat.builder().profile(Unicode.identifierProfile().normalization(form).build())
                 .maxLength(2_048).build();
         String text = form == Normalization.NFD || form == Normalization.NFKD ? "\u00C5".repeat(1_023) + "a!"
                 : "A\u030A\u00C5".repeat(682) + "a!";
-        Refused refused = given(parser, text, 0, text.length());
+        Refused refused = given(format, text, 0, text.length());
         assertEquals(text.length() - 1, refused.index);
         assertEquals(refused.value.length() - 1, refused.valueIndex);
     }
 
     /**
-     * A run the form reorders or composes as one is answered by its start, the longest a parser puts in a form, of 30
+     * A run the form reorders or composes as one is answered by its start, the longest a format puts in a form, of 30
      * marks, included. U+0338 is reordered before every U+0301 and composes {@code =} into U+2260; and a profile that
      * excludes U+0301 refuses the first of them once U+0323, of a lower class, is reordered before them all.
      */
     @Test
     void aLongRunTheFormMakesAsOneIsAnsweredByItsStart() {
-        IdentifierParser<String> nfc = IdentifierParser.builder(Unicode.identifierProfile().build()).maxLength(2_048)
+        IdentifierFormat nfc = IdentifierFormat.builder().profile(Unicode.identifierProfile().build()).maxLength(2_048)
                 .build();
         String composed = "a=" + "\u0301".repeat(29) + "\u0338";
         assertEquals(new Refused(Normalization.NFC, composed, Rule.NOT_IDENTIFIER_CHARACTER, 1,
                 "a\u2260" + "\u0301".repeat(29), 1), given(nfc, composed, 0, composed.length()));
-        IdentifierParser<String> noAcute = IdentifierParser.builder(Unicode.identifierProfile().exclude("\u0301").build())
+        IdentifierFormat noAcute = IdentifierFormat.builder().profile(Unicode.identifierProfile().exclude("\u0301").build())
                 .maxLength(2_048).build();
         String reordered = "q" + "\u0301".repeat(15) + "\u0323".repeat(15);
         assertEquals(new Refused(Normalization.NFC, reordered, Rule.NOT_IDENTIFIER_CHARACTER, 1,
@@ -205,17 +208,17 @@ class WrittenIndexTest {
             String text = randomText(random);
             for (Normalization form : Normalization.values()) {
                 for (IdentifierProfile.Builder profile : profiles) {
-                    IdentifierParser<String> parser = IdentifierParser.builder(profile.normalization(form).build())
+                    IdentifierFormat format = IdentifierFormat.builder().profile(profile.normalization(form).build())
                             .maxLength(2_048).build();
                     String value = form.apply(text);
-                    Optional<Refused> whole = refusal(parser, text, 0, text.length());
+                    Optional<Refused> whole = refusal(format, text, 0, text.length());
                     if (whole.isEmpty()) {
                         read++;
                         continue;
                     }
                     Refused answer = whole.get();
                     String larger = "{" + text + "}";
-                    assertEquals(whole.map(r -> r.index + 1), refusal(parser, larger, 1, 1 + text.length())
+                    assertEquals(whole.map(r -> r.index + 1), refusal(format, larger, 1, 1 + text.length())
                             .map(Refused::index), () -> form + " " + text.codePoints().boxed().toList());
                     refused++;
                     if (answer.rule == Rule.EMPTY) {
@@ -312,29 +315,64 @@ class WrittenIndexTest {
     }
 
     /** What the refusal of {@code text[from, to)} is given, with the value where the form left the text alone. */
-    private static Optional<Refused> refusal(IdentifierParser<String> parser, String text, int from, int to) {
-        return Parsers.<Optional<Refused>>reading(parser, (t, start, end, value) -> Optional.empty(), IdentifierRefusal.of(
-                (t, start, end, rule, index, value, valueIndex) -> Optional.of(new Refused(
-                        parser.profile().normalization(), text.substring(from, to), rule, index,
-                        value.orElse(""), valueIndex)),
-                (t, start, end, constraint, bound) -> {
-                    throw new AssertionError(text + " refused for " + constraint);
-                }, (t, start, end, limit, bound, index) -> {
-                    throw new AssertionError(text + " refused for " + limit);
-                })).parse(text, from, to);
+    private static Optional<Refused> refusal(IdentifierFormat format, String text, int from, int to) {
+        try {
+            giving(format, text, from, to, false).readValue(text, from, to, (t, start, end, value) -> null);
+            return Optional.empty();
+        } catch (Carried carried) {
+            return Optional.of(carried.refused);
+        }
     }
 
     /** What the refusal is given, or a failure where the text reads. */
-    private static Refused given(IdentifierParser<String> parser, String text, int from, int to) {
-        return Parsers.<Refused>reading(parser, (t, start, end, value) -> {
+    private static Refused given(IdentifierFormat format, String text, int from, int to) {
+        try {
+            giving(format, text, from, to, true).readValue(text, from, to, (t, start, end, value) -> {
+                throw new AssertionError(text + " reads");
+            });
             throw new AssertionError(text + " reads");
-        }, IdentifierRefusal.of((t, start, end, rule, index, value, valueIndex) -> new Refused(
-                parser.profile().normalization(), text.substring(from, to), rule, index, value.orElseThrow(), valueIndex),
-                (t, start, end, constraint, bound) -> {
-                    throw new AssertionError(text + " refused for " + constraint);
-                }, (t, start, end, limit, bound, index) -> {
-                    throw new AssertionError(text + " refused for " + limit);
-                })).parse(text, from, to);
+        } catch (Carried carried) {
+            return carried.refused;
+        }
+    }
+
+    /** A format of {@code format}'s options whose refusal carries out what it is given, and fails a length or a limit. */
+    private static IdentifierFormat giving(IdentifierFormat format, String text, int from, int to, boolean valued) {
+        Normalization form = format.profile().normalization();
+        String range = text.substring(from, to);
+        return IdentifierFormat.builder().profile(format.profile()).minLength(format.minLength())
+                .maxLength(format.maxLength()).readRefusal(new ReadRefusal() {
+
+                    @Override
+                    public RuntimeException syntax(CharSequence t, int start, int end, Rule rule, int index,
+                                                   Optional<String> value, int valueIndex) {
+                        return new Carried(new Refused(form, range, rule, index,
+                                valued ? value.orElseThrow() : value.orElse(""), valueIndex));
+                    }
+
+                    @Override
+                    public RuntimeException constraint(CharSequence t, int start, int end, Constraint constraint,
+                                                       int bound) {
+                        throw new AssertionError(text + " refused for " + constraint);
+                    }
+
+                    @Override
+                    public RuntimeException limit(CharSequence t, int start, int end, Limit limit, int bound,
+                                                  int index) {
+                        throw new AssertionError(text + " refused for " + limit);
+                    }
+                }).build();
+    }
+
+    /** What a refusal carries out of a read, with no stack trace. */
+    private static final class Carried extends RuntimeException {
+
+        private final Refused refused;
+
+        private Carried(Refused refused) {
+            super(null, null, false, false);
+            this.refused = refused;
+        }
     }
 
     /**

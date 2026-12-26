@@ -78,6 +78,9 @@ public interface ReadRefusal {
      * of it, {@code "has a character at index 0 that cannot start an identifier"}.
      */
     static String detail(Violation.Rule rule, int index) {
-        return IdentifierRefusal.detail(rule, index);
+        if (rule == Violation.Rule.EMPTY) {
+            return "is empty, or empty once normalized, and an identifier may not be";
+        }
+        return "has a character at index " + index + " that " + IdentifierProfile.predicate(rule);
     }
 }

@@ -16,25 +16,25 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Makes the value of a text a parse reads, so that the caller decides what is built: bound to a parser once, by
- * {@link IdentifierParser.Builder#reading}. A rule of the caller's own, a pattern or a list of names, is judged here,
+ * Makes the value of a text a read admits, so that the caller decides what is built: given at the read, to
+ * {@link IdentifierFormat#readValue(CharSequence, IdentifierValue)}. A rule of the caller's own, a pattern or a list of
+ * names, is judged here,
  * over the normalized value, and broken by throwing or by answering what the caller takes for a refusal.
  *
- * <p>A parse calls it once for a text it reads, after everything else is judged, and never for a text it refuses;
- * {@link IdentifierParser#isValid(CharSequence)} never calls it.
- * Whatever it returns or throws is the parse's. A function that captures nothing and builds nothing adds nothing to what
- * a parse allocates.
+ * <p>A read calls it once for a text it admits, after everything else is judged, and never for a text it refuses;
+ * {@link IdentifierFormat#isValid(CharSequence)} never calls it. Whatever it returns or throws is the read's. A
+ * function that captures nothing and builds nothing adds nothing to what a read allocates.
  *
- * @param <T> the value the parse returns
+ * @param <T> the value the read returns
  */
 @FunctionalInterface
 public interface IdentifierValue<T> {
 
     /**
-     * The value of the identifier that {@code text[from, to)} is. What it returns, null included, is the parse's result.
+     * The value of the identifier that {@code text[from, to)} is. What it returns, null included, is the read's result.
      *
-     * @param text  the sequence the parse was given, which must not be retained past the call
-     * @param value the identifier in the profile's form, as a parser built with no value function answers it
+     * @param text  the sequence the read was given, which must not be retained past the call
+     * @param value the identifier in the profile's form, as {@link IdentifierFormat#readIdentifier(CharSequence)} answers it
      */
     T of(CharSequence text, int from, int to, String value);
 }

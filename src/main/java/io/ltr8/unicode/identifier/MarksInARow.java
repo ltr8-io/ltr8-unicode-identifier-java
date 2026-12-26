@@ -16,7 +16,7 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Where a text first has more than {@link #MOST} marks in a row, which {@link IdentifierParser} refuses before it puts a
+ * Where a text first has more than {@link #MOST} marks in a row, which {@link IdentifierFormat} refuses before it puts a
  * text in a form: the JDK's normalizer sorts a run of marks in time that grows with the square of the run, and a run
  * of at most 30, which a form lengthens to 63 at most, keeps a form linear in the text. It reads each unit once, in
  * place, and allocates nothing.

@@ -823,8 +823,8 @@ class IdentifierFormatTest {
         for (int length : new int[] {1, 5}) {
             String message = assertThrows(IdentifierConstraintException.class,
                     () -> lengths(2, 4).readIdentifier("a".repeat(length))).getMessage();
-            assertTrue(message.endsWith(length == 1 ? "shorter than the parser's minLength, 2 code points"
-                    : "longer than the parser's maxLength, 4 code points"), message);
+            assertTrue(message.endsWith(length == 1 ? "shorter than the format's minLength, 2 code points"
+                    : "longer than the format's maxLength, 4 code points"), message);
         }
     }
 

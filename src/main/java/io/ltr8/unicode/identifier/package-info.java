@@ -33,10 +33,6 @@
  *   <li>{@link io.ltr8.unicode.identifier.Normalization} -- the text forms a string is judged and compared in.</li>
  *   <li>{@link io.ltr8.unicode.identifier.IdentifierProfile} -- a UAX #31 R1 identifier profile: its sets, its form, and
  *       which strings it admits.</li>
- *   <li>{@link io.ltr8.unicode.identifier.IdentifierParser} -- reads a text as an identifier of one profile: puts it in
- *       the profile's form, judges the length of what that makes, and answers it with the two functions it was built
- *       with: an {@link io.ltr8.unicode.identifier.IdentifierValue}, which makes the value, and an {@link
- *       io.ltr8.unicode.identifier.IdentifierRefusal}, which answers a refusal.</li>
  *   <li>{@link io.ltr8.unicode.identifier.IdentifierFormat} -- reads a text as an identifier of one profile, and writes
  *       one: answers the identifier, the text as given, or what an {@link io.ltr8.unicode.identifier.IdentifierValue}
  *       given at the read makes, and refuses through a {@link io.ltr8.unicode.identifier.ReadRefusal} and a {@link
@@ -55,8 +51,8 @@
  * answers unless it forces one ({@link io.ltr8.unicode.identifier.Unicode#ofVersion}). The rules a skeleton and a
  * restriction level apply are their version's, as the tables are.
  *
- * <p><b>Data never throws, but at {@code parse}; a caller's error does, at once.</b> An {@link
- * io.ltr8.unicode.identifier.IdentifierParser} throws for a text it refuses, and has ways in that do not. Other input
+ * <p><b>Data never throws, but at a format's read and write; a caller's error does, at once.</b> An {@link
+ * io.ltr8.unicode.identifier.IdentifierFormat} throws for a text it refuses, and has ways in that do not. Other input
  * that is data has an answer, and where a rule cannot hold on it the answer is the refusing one: an {@code int} that is
  * no code point has no property, and empty text that a rule cannot judge is a {@link
  * io.ltr8.unicode.identifier.Violation}. An index in bounds that is not at the character a rule is about answers false.
