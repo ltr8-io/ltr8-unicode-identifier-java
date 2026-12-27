@@ -39,6 +39,8 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * The hub's stated cases ({@code ltr8-unicode-identifier/conformance/cases/}), every case judged through each way in to
  * an {@link IdentifierFormat} of its options: {@code readIdentifier}; {@code readString}, which answers the text as given
@@ -68,6 +70,14 @@ class HubVectorsTest {
 
     /** What the suite at the pin comes to. It changes with the pin. */
     private static final Counts COUNTS = new Counts(1915, Map.of("octets", 296));
+
+    /**
+     * The accepted pairs of a form and a text whose identifier the same format refuses to write, by the suite's file and
+     * by the form: each one a text of no run past 30 marks that its form lengthens past 30. It changes with the pin.
+     */
+    private static final Map<String, Integer> LENGTHENED_BY_FILE = Map.of("long-runs", 64, "choice-marks-in-a-row", 2);
+    private static final Map<Normalization, Integer> LENGTHENED_BY_FORM = Map.of(Normalization.NFC, 16,
+            Normalization.NFD, 13, Normalization.NFKC, 11, Normalization.NFKD, 13, Normalization.NFKC_CASEFOLD, 13);
 
     // About a range, each a half that would pair with a lone surrogate at the range's edge: what is outside is not read.
     private static final String BEFORE = "a\uD83D";
@@ -120,6 +130,54 @@ class HubVectorsTest {
         return HubSuite.tests(HUB, FORMATS, LACKS, COUNTS, c -> altered(c).filter(a -> judge(a).isEmpty())
                 .map(a -> "holds altered to " + (a.refused() == null ? a.accepted() : HubSuite.expected(a.refused())))
                 .toList());
+    }
+
+    /**
+     * The identifiers read that the same format refuses to write, counted over the suite: {@link #LENGTHENED_BY_FILE}
+     * and {@link #LENGTHENED_BY_FORM} of them, and each for the one cause, a run of marks the form lengthened past the
+     * 30 a format reads. The suite's own tests judge each case; this one counts, and its last test holds the count.
+     */
+    @TestFactory
+    List<DynamicTest> theIdentifiersReadThatAWriteRefusesAreTheRunsAFormLengthens() {
+        List<Case> lengthened = new ArrayList<>();
+        List<String> causes = new ArrayList<>();
+        List<DynamicTest> tests = new ArrayList<>(HubSuite.tests(HUB, FORMATS, LACKS, COUNTS, c -> {
+            lengthened(c, lengthened, causes);
+            return List.of();
+        }));
+        tests.add(DynamicTest.dynamicTest("the identifiers read that a write refuses", () -> {
+            assertEquals(List.of(), causes);
+            assertEquals(LENGTHENED_BY_FILE, lengthened.stream().collect(Collectors.groupingBy(
+                    c -> c.id().substring(0, c.id().indexOf('.')), Collectors.summingInt(c -> 1))));
+            assertEquals(LENGTHENED_BY_FORM, lengthened.stream().collect(Collectors.groupingBy(
+                    c -> Formats.profile(format(c)).normalization(), Collectors.summingInt(c -> 1))));
+        }));
+        return tests;
+    }
+
+    /** Adds {@code c} to {@code lengthened} where its identifier is one its format refuses to write, and why not. */
+    private static void lengthened(Case c, List<Case> lengthened, List<String> causes) {
+        if (c.accepted() == null || c.input() == null) {
+            return;
+        }
+        IdentifierFormat format = format(c);
+        String text = c.input();
+        String identifier = format.readIdentifier(text);
+        try {
+            format.write(new StringBuilder(), identifier);
+            return;
+        } catch (IdentifierLimitException e) {
+            if (e.limit() != Limit.MARKS_IN_A_ROW || e.bound() != MarksInARow.MOST) {
+                causes.add(c.id() + ": the identifier read is refused as " + e.limit() + " of " + e.bound());
+            }
+        } catch (IdentifierParserException e) {
+            causes.add(c.id() + ": the identifier read is refused: " + e.getMessage());
+        }
+        if (MarksInARow.longRun(text, 0, text.length()) >= 0
+                || MarksInARow.longRun(identifier, 0, identifier.length()) < 0) {
+            causes.add(c.id() + ": the identifier read is refused, and no form lengthened a run past 30 marks");
+        }
+        lengthened.add(c);
     }
 
     private static List<String> judge(Case c) {
@@ -186,7 +244,8 @@ class HubVectorsTest {
                     differences);
             // The write rule: an identifier the format reads is one its write writes. It holds but where the form made a
             // run of marks longer than the 30 the format reads, which is the hub's to settle: at the pin, 66 pairs of a
-            // form and a text, all in choice-marks-in-a-row.json and long-runs.json. Any other is a difference.
+            // form and a text, 64 in long-runs.json and 2 in choice-marks-in-a-row.json, which
+            // theIdentifiersReadThatAWriteRefusesAreTheRunsAFormLengthens counts. Any other is a difference.
             Optional<String> read = format.tryReadIdentifier(text);
             if (!builder && read.isPresent() && !format.isWritable(read.get())) {
                 try {

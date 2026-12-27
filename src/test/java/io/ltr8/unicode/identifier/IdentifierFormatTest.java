@@ -1235,8 +1235,24 @@ class IdentifierFormatTest {
     }
 
     /**
+     * Under the two forms that lengthen no run of marks, the identifier of {@code a} and 30 of U+0344 is written, and
+     * read back to itself.
+     */
+    @ParameterizedTest
+    @EnumSource(names = {"NONE", "ASCII_CASEFOLD"})
+    void anIdentifierOfAFormThatLengthensNoRunIsWritten(Normalization form) {
+        IdentifierFormat format = IdentifierFormat.builder().profile(profile(form)).build();
+        String identifier = format.readIdentifier("a" + "\u0344".repeat(30));
+        StringBuilder sink = new StringBuilder();
+        format.write(sink, identifier);
+        assertEquals(identifier, sink.toString());
+        assertEquals(identifier, format.readIdentifier(sink));
+    }
+
+    /**
      * A form can make a run of marks longer than the text holds, so an identifier read can be a text the same format
-     * refuses as a limit: {@code a} and 30 of U+0344 read, under NFC, to {@code ä} and 59 marks in a row.
+     * refuses as a limit: {@code a} and 30 of U+0344 read, under NFC, to {@code ä} and 59 marks in a row, and the other
+     * four forms that decompose U+0344 lengthen it too.
      */
     @ParameterizedTest
     @EnumSource(names = {"NFC", "NFD", "NFKC", "NFKD", "NFKC_CASEFOLD"})

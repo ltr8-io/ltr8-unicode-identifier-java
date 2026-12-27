@@ -88,8 +88,10 @@ import java.util.stream.IntStream;
  * the run. Such a text is refused as {@link Limit#MARKS_IN_A_ROW}, at the run's first mark. The run is counted in the
  * text as written: a mark counts one, and so do U+FF9E and U+FF9F, which NFKC makes marks; a default ignorable that is
  * no mark neither counts nor ends a run; anything else ends it. A form can make a run longer, so the identifier a read
- * answers can itself be a text that the format refuses: {@code a} and 30 of U+0344 read, under NFC, to an identifier of
- * 59 marks in a row, which a write refuses.
+ * answers can itself be a text that the format refuses: {@code a} and 30 of U+0344 read under every form, and under
+ * NFC to an identifier of 59 marks in a row, which a write refuses, as it refuses the identifier of NFD, NFKC, NFKD and
+ * NFKC_CASEFOLD; only under {@link Normalization#NONE} and {@link Normalization#ASCII_CASEFOLD} does it go both
+ * ways.
  *
  * <p>Text is any {@link CharSequence}, whole or as a range {@code [from, to)} of a larger one. It must not change during
  * a call, and nothing retains it after the call returns.
@@ -268,9 +270,12 @@ public final class IdentifierFormat {
          *                   changed the range, it is the start of the character written whose form holds the one
          *                   refused, and of a run that the form composes or reorders as one, the run's first; an empty
          *                   value has none, and is refused at {@code from}
-         * @param value      what the profile's form made of the range, where that is not the text the range holds, and
-         *                   otherwise empty
-         * @param valueIndex the index of the character refused in {@code value}, or -1 where {@code value} is empty
+         * @param value      what the profile's form made of the range, where that is not the text the range holds;
+         *                   otherwise {@code Optional.empty()}, and so wherever the range holds a lone surrogate, which
+         *                   is refused before any form, even where the form would change the range
+         * @param valueIndex the index of the character refused in {@code value}: 0 for an {@code EMPTY} of a range the
+         *                   form emptied, whose {@code value} is {@code Optional.of("")}, and -1 where {@code value} is
+         *                   {@code Optional.empty()}
          */
         RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat format, Violation.Rule rule,
                                 int index, Optional<String> value, int valueIndex);

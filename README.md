@@ -142,11 +142,13 @@ binds `readIdentifier`, the identifier, and names `readString` where it wants th
 `e` and U+0301 under a profile in NFC and a `maxLength` of 1 answers both characters. An identifier has no parts, so a
 `String` is the one thing a format writes, and the text a read of it gives back is the same text and the same
 identifier. The identifier a read answers is not always a text the same format reads: a form can make a run of marks
-longer than the text holds, and `a` and 30 U+0344 read, under NFC, to an identifier of 59 marks in a row, which the
-format refuses to write. 66 pairs of a form and a text among the hub's accepted cases read so. That is the one
-exception: a write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a
-write chooses, never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same
-for the text as given and for the identifier written itself, and `readString` with `write` always goes both ways.
+longer than the text holds. `a` and 30 U+0344 read under every form, and under NFC to an identifier of 59 marks in a
+row, which the format refuses to write, as it refuses the identifier of NFD, NFKC, NFKD and NFKC_CASEFOLD; only under
+NONE and ASCII_CASEFOLD does it go both ways. 66 pairs of a form and a text among the hub's accepted cases read so, 64
+in `long-runs.json` and 2 in `choice-marks-in-a-row.json`, and the hub runner counts them. That is the one exception: a
+write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a write chooses,
+never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same for the text as
+given and for the identifier written itself, and `readString` with `write` always goes both ways.
 
 A refusal is by default an `IdentifierParserException`, an `IllegalArgumentException`, and one of three kinds, none a
 kind of another. The base is sealed, so a switch over it needs no `default`, and a new kind is a change a caller sees:
@@ -239,7 +241,9 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
   and the index into the text, from its start and not from the range's; `length` the constraint, the value's length in
   code points and the bound it breaks; and `limit` the limit, its figure and its index. Every figure is a `long`. Where
   the form changed the text it is given what the form made, `value`, and the index of the character refused in it,
-  `valueIndex`, which a message that shows the character reads it at; elsewhere `value` is empty and `valueIndex` -1.
+  `valueIndex`, which a message that shows the character reads it at. Where the form emptied the text the refusal is
+  `EMPTY`, `value` is `Optional.of("")` and `valueIndex` 0. Elsewhere, and wherever the text holds a lone surrogate,
+  which is refused before any form, `value` is `Optional.empty()` and `valueIndex` -1.
   `ReadRefusal.detail` words a refusal with neither, as the exception's `detail()` and message do.
   `ReadRefusal.throwing()` answers the library's exceptions, which a format given none throws. Only a read that throws
   calls it: a try read answers a refusal empty, and `isValid` false.

@@ -5,37 +5,34 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- **Breaking: `IdentifierParser` and `IdentifierRefusal` are removed**, and `IdentifierFormat` and its nested
-  `IdentifierFormat.ReadRefusal` and `IdentifierFormat.WriteRefusal` take their place (ltr8-io/ltr8-io-standards#99).
-  `README.md`, Moving from 1.1, gives the call that replaces each removed method. A format reads every text a parser of
-  the same options read, to the same identifier, and refuses every other for the same reason at the same index.
-  `IdentifierRefusal.of` has no successor: a refusal answers the exception to throw, and a caller implements its three
-  methods.
-- **Breaking: a refusal's methods are handed the format, a length is refused by `length`, and every figure is a
-  `long`** (the alignment pass of ltr8-io/ltr8-io-standards#99). `ReadRefusal` and `WriteRefusal` each have `syntax`,
-  `length` and `limit`, and each is handed the `IdentifierFormat` that refused, after the text and before the reason.
-  `length` takes the place of `constraint`, and is handed the value's length in code points before the bound.
-  `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()` answer a `long`.
-- **Breaking: the refusals are nested in the format, and a write's `length` is handed no text** (the alignment sweep
-  of ltr8-io/ltr8-io-standards#99). `ReadRefusal` and `WriteRefusal` are `IdentifierFormat.ReadRefusal` and
-  `IdentifierFormat.WriteRefusal`, and no top-level type has either name. `WriteRefusal.length` is
-  `length(format, constraint, count, bound)`; the read's `length` keeps its text and range, and the write's `syntax`
-  and `limit` keep the caller's text.
-- **Breaking: a format's lengths are a `long`.** The builder's `minLength` and `maxLength` take one, and the format's
-  `minLength()` and `maxLength()` answer the length in force, given or by default.
-- **Breaking: a value function may not answer `null`.** `parse` answered it, and `tryParse` answered it empty;
-  `readValue` and `tryReadValue` throw a `NullPointerException` that names the value function.
+- **Breaking: `IdentifierParser` and `IdentifierRefusal` are removed**, and `IdentifierFormat` takes their place
+  (ltr8-io/ltr8-io-standards#99). Gone are `IdentifierParser` with its `Builder`, `builder(profile)`, `reading`,
+  `parse`, `tryParse`, `isValid`, `profile()`, `minLength()` and `maxLength()`; and `IdentifierRefusal` with `syntax`,
+  `constraint`, `limit`, `of`, `throwing`, `detail`, `SyntaxFunction`, `ConstraintFunction` and `LimitFunction`.
+  `README.md`, Moving from 1.1, gives the call that replaces each. A format reads every text a parser of the same
+  options read, to the same identifier, and refuses every other for the same reason at the same index. A refusal
+  answers the exception to throw, in place of a value, so `IdentifierRefusal.of` has no successor: a caller implements
+  the refusal's three methods.
+- **Breaking: `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()` answer a `long`**, in
+  place of an `int`.
+- **Breaking: a value function may not answer `null`.** A parser's `parse` answered it, and `tryParse` answered it
+  empty; a format's `readValue` and `tryReadValue` throw a `NullPointerException` that names the value function.
 - **Changed: the messages of `IdentifierConstraintException` and `IdentifierLimitException`** name the format, "the
   format's maxLength" and "the most a format reads", in place of the parser. A message is no contract.
-- **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options, built by
-  `IdentifierFormat.builder()`, with `IdentifierFormat.STANDARD` the format of none set, UAX #31's default identifier in
-  NFC. `readIdentifier` answers the identifier, `readString` the text as given and `readValue` what a value function
-  given at the read makes; `tryReadIdentifier`, `tryReadString` and `tryReadValue` answer empty in place of refusing,
-  and `isValid` a boolean. `write(StringBuilder, String)` appends a text that `readString` reads, and refuses one it
-  would refuse, and `isWritable`, of a whole text or a range, answers whether it would: as `isValid` does here, under
-  the name every format of the family gives the check of its write. Its refusals, `IdentifierFormat.ReadRefusal` and
-  `IdentifierFormat.WriteRefusal`, answer the exception to throw. A read's refusal is handed the very sequence the read
-  was given, and a write's `syntax` and `limit` the caller's own `String`.
+- **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options.
+  - `IdentifierFormat.builder()` sets `profile`, `minLength(long)`, `maxLength(long)`, `readRefusal` and
+    `writeRefusal`, and `IdentifierFormat.STANDARD` is the format of none set, UAX #31's default identifier in NFC. The
+    accessors `profile()`, `minLength()` and `maxLength()` answer what is in force, given or by default, the two
+    lengths a `long`.
+  - `readIdentifier` answers the identifier, `readString` the text as given and `readValue` what an `IdentifierValue`
+    given at the read makes; `tryReadIdentifier`, `tryReadString` and `tryReadValue` answer empty in place of
+    refusing, and `isValid` a boolean. Each takes a whole text or a range `[from, to)` of one.
+  - `write(StringBuilder, String)` appends a text that `readString` reads, and refuses one it would refuse;
+    `isWritable`, of a whole text or a range, answers whether it would.
+  - `IdentifierFormat.ReadRefusal` has `syntax`, `length` and `limit`, each handed the very sequence the read was
+    given, its range and the format, with `throwing()`, the library's exceptions, and `detail(rule, index)`.
+    `IdentifierFormat.WriteRefusal` has the same three: `syntax` and `limit` are handed the caller's own `String`, and
+    `length` no text; and `throwing()`. Every figure handed is a `long`.
 
 ## 1.1.0 - 2026-12-17
 
