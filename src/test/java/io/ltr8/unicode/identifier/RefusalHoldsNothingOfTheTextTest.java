@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import io.ltr8.unicode.units.CodePoints;

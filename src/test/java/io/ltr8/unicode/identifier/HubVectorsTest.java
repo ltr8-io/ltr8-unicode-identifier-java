@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.IdentifierProfile.Base;
 import io.ltr8.unicode.identifier.Violation.Rule;
@@ -288,9 +290,8 @@ class HubVectorsTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
-                                       long bound) {
-            return length(text, 0, text.length(), by, constraint, count, bound);
+        public RuntimeException length(IdentifierFormat by, Constraint constraint, long count, long bound) {
+            return new Carried(functions.length(by, constraint, count, bound));
         }
 
         @Override
@@ -405,6 +406,12 @@ class HubVectorsTest {
         Given length(CharSequence sequence, int start, int end, IdentifierFormat by, Constraint constraint, long count,
                      long bound) {
             range(start, end, true, by);
+            return length(by, constraint, count, bound);
+        }
+
+        /** A write's length, which is handed no text: the format, the length and its bound. */
+        Given length(IdentifierFormat by, Constraint constraint, long count, long bound) {
+            handed(by);
             if (bound != (constraint == Constraint.MIN_LENGTH ? Formats.minLength(format) : Formats.maxLength(format))) {
                 differences.add("given the bound " + bound + " for " + constraint);
             }
@@ -439,8 +446,15 @@ class HubVectorsTest {
                 throw new IllegalStateException("a function was given [" + start + ", " + end + ") of [" + from + ", " + to
                         + ")");
             }
-            if (handed && (by == null || !(by.profile().equals(format.profile()) && by.minLength() == format.minLength()
-                    && by.maxLength() == format.maxLength()))) {
+            if (handed) {
+                handed(by);
+            }
+        }
+
+        /** That a refusal was given a format of the case's options, the one that refused. */
+        private void handed(IdentifierFormat by) {
+            if (by == null || !(by.profile().equals(format.profile()) && by.minLength() == format.minLength()
+                    && by.maxLength() == format.maxLength())) {
                 differences.add("given a format of other options than the case's");
             }
         }

@@ -16,19 +16,20 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Thrown by a read or a write of {@link IdentifierFormat}, through the {@code length} of {@link ReadRefusal#throwing()}
- * and {@link WriteRefusal#throwing()}, for a text whose value, the text in the profile's form, has a length the format
- * declines. It says nothing of what the value holds, which was not judged, and so is no
- * {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names the option, and {@link #bound()}
- * the figure a length was held to; the message states the two, and nothing of the text.
+ * Thrown by a read or a write of {@link IdentifierFormat}, through the {@code length} of
+ * {@link IdentifierFormat.ReadRefusal#throwing()} and {@link IdentifierFormat.WriteRefusal#throwing()}, for a text whose
+ * value, the text in the profile's form, has a length the format declines. It says nothing of what the value holds,
+ * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names
+ * the option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the
+ * text.
  */
 public final class IdentifierConstraintException extends IdentifierParserException {
 
     /**
-     * The option of the format that refused a text. A minor version may add a constraint; a caller
-     * that matches every constraint keeps a default arm. Both are bounds on the value's length, and reach a caller's
-     * refusal through {@link ReadRefusal#length} and {@link WriteRefusal#length} alone, which are handed the bound broken;
-     * no refusal method takes a constraint of another kind, as there is none.
+     * The option of the format that refused a text. A minor version may add a constraint; a caller that matches every
+     * constraint keeps a default arm. Both are bounds on the value's length, and reach a caller's refusal through
+     * {@link IdentifierFormat.ReadRefusal#length} and {@link IdentifierFormat.WriteRefusal#length} alone, which are
+     * handed the bound broken; no refusal method takes a constraint of another kind, as there is none.
      */
     public enum Constraint {
 

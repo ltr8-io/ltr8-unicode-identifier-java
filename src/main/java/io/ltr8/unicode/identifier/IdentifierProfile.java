@@ -342,8 +342,8 @@ public final class IdentifierProfile {
 
     /**
      * What a refusal says of the character refused under {@code rule}, which is the same in every profile: so
-     * {@link ReadRefusal#detail}, which has no profile, words a refusal as {@link #explain} does, but for its
-     * reason.
+     * {@link IdentifierFormat.ReadRefusal#detail}, which has no profile, words a refusal as {@link #explain} does, but
+     * for its reason.
      */
     static String predicate(Violation.Rule rule) {
         return switch (rule) {

@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import org.junit.jupiter.api.Test;
@@ -126,8 +128,7 @@ class IdentifierFormatTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
-                                       long bound) {
+        public RuntimeException length(IdentifierFormat by, Constraint constraint, long count, long bound) {
             return new Answered(new Bounded(constraint, bound));
         }
 
@@ -276,7 +277,8 @@ class IdentifierFormatTest {
 
     /**
      * A read's refusal is handed the very sequence the read was given, the same reference, with the range, so that a
-     * caller may know its call by it; a write's is handed the caller's own {@code String}. So for each kind of refusal.
+     * caller may know its call by it; a write's {@code syntax} and {@code limit} are handed the caller's own
+     * {@code String}, and its {@code length} no text. So for each kind of refusal.
      */
     @Test
     void aRefusalIsHandedTheVerySequenceItWasGiven() {
@@ -314,9 +316,8 @@ class IdentifierFormatTest {
             }
 
             @Override
-            public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
-                                           long bound) {
-                handed.add(text);
+            public RuntimeException length(IdentifierFormat by, Constraint constraint, long count, long bound) {
+                handed.add(constraint);
                 return new Answered(constraint);
             }
 
@@ -351,8 +352,12 @@ class IdentifierFormatTest {
                 format.write(new StringBuilder(), refused);
                 return null;
             });
-            assertSame(refused, handed.get(0));
             assertEquals(1, handed.size());
+            if (refused.equals("longer")) {
+                assertEquals(Constraint.MAX_LENGTH, handed.get(0), "a write's length is handed no text");
+            } else {
+                assertSame(refused, handed.get(0));
+            }
             assertEquals(answered(() -> format.readIdentifier(refused)), written);
         }
     }
@@ -1203,9 +1208,8 @@ class IdentifierFormatTest {
             }
 
             @Override
-            public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
-                                           long bound) {
-                handed.addAll(List.of(text, constraint, count, bound));
+            public RuntimeException length(IdentifierFormat by, Constraint constraint, long count, long bound) {
+                handed.addAll(List.of(constraint, count, bound));
                 formats.add(by);
                 return new Answered(null);
             }
@@ -1222,8 +1226,8 @@ class IdentifierFormatTest {
         for (String text : List.of(refused, long257, run)) {
             assertThrows(Answered.class, () -> handing.write(sink, text));
         }
-        assertEquals(List.of(refused, Rule.MEDIAL_AFTER_MEDIAL, 2, Optional.empty(), -1, long257, Constraint.MAX_LENGTH,
-                257L, 256L, run, Limit.MARKS_IN_A_ROW, 30L, 1), handed);
+        assertEquals(List.of(refused, Rule.MEDIAL_AFTER_MEDIAL, 2, Optional.empty(), -1, Constraint.MAX_LENGTH, 257L,
+                256L, run, Limit.MARKS_IN_A_ROW, 30L, 1), handed);
         assertEquals(List.of(handing, handing, handing), formats, "a write's refusal is handed the format that refused");
         assertSame(refused, handed.get(0));
         assertThrows(NullPointerException.class, () -> nfc.write(null, "a"));

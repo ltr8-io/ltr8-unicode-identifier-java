@@ -197,9 +197,12 @@ of reading 2,040 characters of Devanagari or Han. The order is the length limit,
 `minLength`, `maxLength`, and then the profile.
 
 **How do I build my own value, or word my own refusal?** Give a read a value function, an `IdentifierValue`, and give
-the builder a refusal, a `ReadRefusal`, which answers the exception a refused read throws:
+the builder a refusal, an `IdentifierFormat.ReadRefusal`, nested in the format, which answers the exception a refused
+read throws:
 
 ```java
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+
 record Column(String name, int at) {}
 
 IdentifierFormat columns = IdentifierFormat.builder().profile(names).maxLength(64).readRefusal(new ReadRefusal() {
@@ -240,10 +243,12 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
   `ReadRefusal.detail` words a refusal with neither, as the exception's `detail()` and message do.
   `ReadRefusal.throwing()` answers the library's exceptions, which a format given none throws. Only a read that throws
   calls it: a try read answers a refusal empty, and `isValid` false.
-- **The write refusal**, a `WriteRefusal`, given by `writeRefusal`, is given the caller's own `String`, the same
-  reference, and the same reasons and indexes, each index into it. Nothing is spelled or copied to hand it over, so a
-  refused write allocates what judging the text does, as a refused read of it does. `WriteRefusal.throwing()` answers
-  what a read of the text throws.
+- **The write refusal**, an `IdentifierFormat.WriteRefusal`, given by `writeRefusal`, is given the same reasons and
+  indexes as the read's. Its `syntax` and `limit` are given the caller's own `String`, the same reference, each index
+  into it, and its `length` is given no text, as in every format of the family: the format, the constraint, the
+  value's length and the bound. Nothing is spelled or copied to hand anything over, so a refused write allocates what
+  judging the text does, as a refused read of it does. `WriteRefusal.throwing()` answers what a read of the text
+  throws.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
@@ -334,10 +339,10 @@ known, a `ConfusableScope` refuses only a real collision.
 
 ## Moving from 1.1
 
-`IdentifierFormat` takes the place of `IdentifierParser`, and `ReadRefusal` and `WriteRefusal` the place of
-`IdentifierRefusal`. The answers are the same: a format reads every text a parser of the same options read, to the
-same identifier, and refuses every other for the same reason at the same index. The words of four messages name a
-format in place of a parser.
+`IdentifierFormat` takes the place of `IdentifierParser`, and its nested `IdentifierFormat.ReadRefusal` and
+`IdentifierFormat.WriteRefusal` the place of `IdentifierRefusal`. The answers are the same: a format reads every text a
+parser of the same options read, to the same identifier, and refuses every other for the same reason at the same index.
+The words of four messages name a format in place of a parser.
 
 | Removed                                                         | In its place                                                              |
 |-----------------------------------------------------------------|---------------------------------------------------------------------------|
@@ -351,7 +356,7 @@ format in place of a parser.
 | `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`, and `isWritable` beside it                |
 | `profile()`, `minLength()`, `maxLength()`, the last two an `int` | the same on `IdentifierFormat`, the last two a `long`, each the value in force |
 | a value function's `null`, answered by `parse` and empty from `tryParse` | none: `readValue` and `tryReadValue` throw a `NullPointerException` |
-| `IdentifierRefusal<T>`                                          | `ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
+| `IdentifierRefusal<T>`                                          | `IdentifierFormat.ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
 | `IdentifierRefusal.syntax(text, from, to, rule, index, value, valueIndex)` | `ReadRefusal.syntax(text, from, to, format, rule, index, value, valueIndex)` |
 | `IdentifierRefusal.constraint(text, from, to, constraint, int bound)` | `ReadRefusal.length(text, from, to, format, constraint, long count, long bound)` |
 | `IdentifierRefusal.limit(text, from, to, limit, int bound, index)` | `ReadRefusal.limit(text, from, to, format, limit, long bound, index)` |

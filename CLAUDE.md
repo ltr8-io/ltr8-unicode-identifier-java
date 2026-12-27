@@ -226,14 +226,15 @@ part; the upload is `curl`.
   the property, the table is carried here. One answer is not the JDK's version's: U+200C and U+200D are
   `ID_Continue` and `XID_Continue` on a JDK of Unicode 15.0 as from 15.1, so that a joiner is judged alike on every
   Java (`UcdTablesTest.xidContinueIsTheProperty`).
-- `Unicode` is the way in: a static method where the JDK answers or the value made holds no version, an instance
-  method where the version's tables are read. No other type takes a `Unicode`, or has a public constructor or
-  factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`),
-  `UnicodeVersion.of`, the version's own parser, and `IdentifierFormat.builder`, whose profile needs no version. An
-  exception's constructor is the package's, and a caller who wants one thrown passes `ReadRefusal.throwing()` or
-  `WriteRefusal.throwing()`. The format's three kinds are all that the sealed `IdentifierParserException` permits
-  (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a kind added is a change a caller sees.
-  No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is kept.
+- `Unicode` is the way in: a static method where the JDK answers or the value made holds no version, an instance method
+  where the version's tables are read. No other type takes a `Unicode`, or has a public constructor or factory, save a
+  value a caller states (the records `Violation` and `ConfusableScope.Collision`), `UnicodeVersion.of`, the version's
+  own parser, and `IdentifierFormat.builder`, whose profile needs no version. An exception's constructor is the
+  package's, and a caller who wants one thrown passes `IdentifierFormat.ReadRefusal.throwing()` or
+  `IdentifierFormat.WriteRefusal.throwing()`. The format's three kinds are all that the sealed
+  `IdentifierParserException` permits (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a
+  kind added is a change a caller sees. No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is
+  kept.
 - An `IdentifierFormat` reads what the hub's `docs/parser.md` says a parser reads, and answers the hub's stated cases as
   they state (`HubVectorsTest`): `readIdentifier` the identifier, `readString` the text as given where the identifier
   reads, and `write` of a `String` appends it where `readString` reads it and refuses it as the read does
@@ -270,20 +271,23 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
-- The format's functions are the family's other Java formats': the refusals, a `ReadRefusal` and a `WriteRefusal`, are
-  bound on the builder and answer the exception to throw, and a value function, an `IdentifierValue`, is given at the
-  read (`readValue`), with names and an order of parameters that are theirs. A value function is called by `readValue`
-  and `tryReadValue` for a text that reads and no other; no try read and no `isValid` calls a refusal, and `isValid`
-  calls no value function; and what a function returns or throws is the read's
-  (`IdentifierFormatTest.theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheReads`).
-  A value function that builds nothing, and a refusal that answers an exception it holds, add nothing to what a read
-  allocates (`IdentifierFormatParseAllocationTest`). `ReadRefusal.detail` is the one wording of a refusal, the
-  exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses is worded once, by
-  `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal take; `detail`
-  has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused start is given
-  (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of names, is judged in its
-  value function, and is no option of the format. No method of either refusal has a default, so that a caller answers
-  each kind itself, the length and the limit included, which every format has whatever is set
+- The format's functions are the family's other Java formats': the refusals, an `IdentifierFormat.ReadRefusal` and an
+  `IdentifierFormat.WriteRefusal`, nested in the format as in every format of the family
+  (`theRefusalsAreNestedInTheFormat`), answer the exception to throw. A read's refusal is handed the very sequence and
+  range read; a write's `syntax` and `limit` the caller's own `String`, and its `length` no text, as in every format of
+  the family (`aRefusalIsHandedTheVerySequenceItWasGiven`). The refusals are bound on the builder, and a value function,
+  an `IdentifierValue`, is given at the read (`readValue`), with names and an order of parameters that are theirs. A
+  value function is called by `readValue` and `tryReadValue` for a text that reads and no other; no try read and no
+  `isValid` calls a refusal, and `isValid` calls no value function; and what a function returns or throws is the read's
+  (`IdentifierFormatTest.theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`,
+  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function that builds nothing, and a refusal that answers an
+  exception it holds, add nothing to what a read allocates (`IdentifierFormatParseAllocationTest`). `ReadRefusal.detail`
+  is the one wording of a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses
+  is worded once, by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal
+  take; `detail` has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused
+  start is given (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of names, is
+  judged in its value function, and is no option of the format. No method of either refusal has a default, so that a
+  caller answers each kind itself, the length and the limit included, which every format has whatever is set
   (`IdentifierFormatSurfaceTest`, `aRefusalAnswersALongText`).
 - A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no
   `Violation`'s message and no message of `UnicodeVersion.of` holds a character of the text or of the value, quoted,

@@ -5,16 +5,22 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- **Breaking: `IdentifierParser` and `IdentifierRefusal` are removed**, and `IdentifierFormat`, `ReadRefusal` and
-  `WriteRefusal` take their place (ltr8-io/ltr8-io-standards#99). `README.md`, Moving from 1.1, gives the call that
-  replaces each removed method. A format reads every text a parser of the same options read, to the same identifier,
-  and refuses every other for the same reason at the same index. `IdentifierRefusal.of` has no successor: a refusal
-  answers the exception to throw, and a caller implements its three methods.
+- **Breaking: `IdentifierParser` and `IdentifierRefusal` are removed**, and `IdentifierFormat` and its nested
+  `IdentifierFormat.ReadRefusal` and `IdentifierFormat.WriteRefusal` take their place (ltr8-io/ltr8-io-standards#99).
+  `README.md`, Moving from 1.1, gives the call that replaces each removed method. A format reads every text a parser of
+  the same options read, to the same identifier, and refuses every other for the same reason at the same index.
+  `IdentifierRefusal.of` has no successor: a refusal answers the exception to throw, and a caller implements its three
+  methods.
 - **Breaking: a refusal's methods are handed the format, a length is refused by `length`, and every figure is a
   `long`** (the alignment pass of ltr8-io/ltr8-io-standards#99). `ReadRefusal` and `WriteRefusal` each have `syntax`,
   `length` and `limit`, and each is handed the `IdentifierFormat` that refused, after the text and before the reason.
   `length` takes the place of `constraint`, and is handed the value's length in code points before the bound.
   `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()` answer a `long`.
+- **Breaking: the refusals are nested in the format, and a write's `length` is handed no text** (the alignment sweep
+  of ltr8-io/ltr8-io-standards#99). `ReadRefusal` and `WriteRefusal` are `IdentifierFormat.ReadRefusal` and
+  `IdentifierFormat.WriteRefusal`, and no top-level type has either name. `WriteRefusal.length` is
+  `length(format, constraint, count, bound)`; the read's `length` keeps its text and range, and the write's `syntax`
+  and `limit` keep the caller's text.
 - **Breaking: a format's lengths are a `long`.** The builder's `minLength` and `maxLength` take one, and the format's
   `minLength()` and `maxLength()` answer the length in force, given or by default.
 - **Breaking: a value function may not answer `null`.** `parse` answered it, and `tryParse` answered it empty;
@@ -27,9 +33,9 @@ port; its patch is this port's own.
   given at the read makes; `tryReadIdentifier`, `tryReadString` and `tryReadValue` answer empty in place of refusing,
   and `isValid` a boolean. `write(StringBuilder, String)` appends a text that `readString` reads, and refuses one it
   would refuse, and `isWritable`, of a whole text or a range, answers whether it would: as `isValid` does here, under
-  the name every format of the family gives the check of its write. Its refusals, `ReadRefusal` and `WriteRefusal`,
-  answer the exception to throw. A read's refusal is handed the very sequence the read was given, and a write's the
-  caller's own `String`.
+  the name every format of the family gives the check of its write. Its refusals, `IdentifierFormat.ReadRefusal` and
+  `IdentifierFormat.WriteRefusal`, answer the exception to throw. A read's refusal is handed the very sequence the read
+  was given, and a write's `syntax` and `limit` the caller's own `String`.
 
 ## 1.1.0 - 2026-12-17
 

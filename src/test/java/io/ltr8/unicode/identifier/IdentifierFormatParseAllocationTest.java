@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -67,8 +69,7 @@ class IdentifierFormatParseAllocationTest {
         }
 
         @Override
-        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
-                                       long bound) {
+        public RuntimeException length(IdentifierFormat by, Constraint constraint, long count, long bound) {
             return HELD;
         }
 

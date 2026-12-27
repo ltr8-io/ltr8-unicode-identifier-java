@@ -16,9 +16,9 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Thrown by a read or a write of {@link IdentifierFormat}, through {@link ReadRefusal#throwing()} and
- * {@link WriteRefusal#throwing()}, for a text past a
- * limit of this library's that no option moves: one too long, or with too long a run of marks, to put in a form at all.
+ * Thrown by a read or a write of {@link IdentifierFormat}, through {@link IdentifierFormat.ReadRefusal#throwing()} and
+ * {@link IdentifierFormat.WriteRefusal#throwing()}, for a text past a limit of this library's that no option moves: one
+ * too long, or with too long a run of marks, to put in a form at all.
  * Its caller stores the text another way, or reads it with another reader; no option of the format admits it. It says
  * nothing else of what the text holds, which was put in no form and judged by no profile.
  */

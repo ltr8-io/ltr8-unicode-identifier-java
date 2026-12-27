@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 
 import java.util.Optional;
@@ -57,8 +59,7 @@ final class ThrowingRefusals implements ReadRefusal, WriteRefusal {
     }
 
     @Override
-    public RuntimeException length(CharSequence text, IdentifierFormat format, Constraint constraint, long count,
-                                   long bound) {
+    public RuntimeException length(IdentifierFormat format, Constraint constraint, long count, long bound) {
         return new IdentifierConstraintException(constraint, bound);
     }
 

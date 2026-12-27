@@ -29,9 +29,11 @@ import java.util.Set;
 import java.util.StringJoiner;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -89,10 +91,10 @@ class IdentifierFormatSurfaceTest {
         assertEquals(Set.of("syntax(CharSequence,int,int,IdentifierFormat,Rule,int,Optional,int)",
                 "length(CharSequence,int,int,IdentifierFormat,Constraint,long,long)",
                 "limit(CharSequence,int,int,IdentifierFormat,Limit,long,int)", "throwing()", "detail(Rule,int)"),
-                publicMembers(ReadRefusal.class));
+                publicMembers(IdentifierFormat.ReadRefusal.class));
         assertEquals(Set.of("syntax(CharSequence,IdentifierFormat,Rule,int,Optional,int)",
-                "length(CharSequence,IdentifierFormat,Constraint,long,long)",
-                "limit(CharSequence,IdentifierFormat,Limit,long,int)", "throwing()"), publicMembers(WriteRefusal.class));
+                "length(IdentifierFormat,Constraint,long,long)", "limit(CharSequence,IdentifierFormat,Limit,long,int)",
+                "throwing()"), publicMembers(IdentifierFormat.WriteRefusal.class));
         assertEquals(Set.of("of(CharSequence,int,int,String)"), publicMembers(IdentifierValue.class));
     }
 
@@ -156,7 +158,7 @@ class IdentifierFormatSurfaceTest {
                 assertTrue(Modifier.isPrivate(constructor.getModifiers()), constructor::toString);
             }
         }
-        for (Class<?> refusal : List.of(ReadRefusal.class, WriteRefusal.class)) {
+        for (Class<?> refusal : List.of(IdentifierFormat.ReadRefusal.class, IdentifierFormat.WriteRefusal.class)) {
             assertTrue(refusal.isInterface() && !refusal.isAnnotationPresent(FunctionalInterface.class));
             assertEquals(0, refusal.getTypeParameters().length, refusal::getName);
             assertEquals(0, refusal.getDeclaredClasses().length, refusal::getName);
@@ -166,6 +168,24 @@ class IdentifierFormatSurfaceTest {
                     assertEquals(RuntimeException.class, method.getReturnType(), method::toString);
                 }
             }
+        }
+    }
+
+    /**
+     * The refusals are the format's own, nested in it as {@code IdentifierFormat.ReadRefusal} and
+     * {@code IdentifierFormat.WriteRefusal}, as in every format of the family, and the package has no top-level type of
+     * either name.
+     */
+    @Test
+    void theRefusalsAreNestedInTheFormat() {
+        assertEquals(Set.of("Builder", "ReadRefusal", "WriteRefusal"), Arrays.stream(IdentifierFormat.class.getClasses())
+                .map(Class::getSimpleName).collect(Collectors.toSet()));
+        for (Class<?> refusal : List.of(IdentifierFormat.ReadRefusal.class, IdentifierFormat.WriteRefusal.class)) {
+            assertEquals(IdentifierFormat.class, refusal.getEnclosingClass(), refusal::getName);
+            assertTrue(Modifier.isPublic(refusal.getModifiers()) && Modifier.isStatic(refusal.getModifiers()));
+        }
+        for (String name : List.of("ReadRefusal", "WriteRefusal")) {
+            assertThrows(ClassNotFoundException.class, () -> Class.forName("io.ltr8.unicode.identifier." + name));
         }
     }
 }
