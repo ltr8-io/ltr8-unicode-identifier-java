@@ -16,6 +16,8 @@
 package io.ltr8.unicode.identifier;
 
 import io.ltr8.unicode.identifier.IdentifierConstraintException.Constraint;
+import io.ltr8.unicode.identifier.IdentifierFormat.ReadRefusal;
+import io.ltr8.unicode.identifier.IdentifierFormat.WriteRefusal;
 import io.ltr8.unicode.identifier.IdentifierLimitException.Limit;
 import io.ltr8.unicode.identifier.Violation.Rule;
 import io.ltr8.unicode.units.CodePoints;
@@ -42,7 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * A refusal holds nothing of the text, and is safe to log: a name is often a user's own. Its message states the rule and
  * the index, and no character of the text or of the text its form made, quoted, named by its code point or otherwise,
- * by every path: a parse's exception, whole and ranged, of each kind of sequence, a violation and a version.
+ * by every path: a format's read's exception and its write's, whole and ranged, of each kind of sequence, a violation
+ * and a version.
  */
 class RefusalHoldsNothingOfTheTextTest {
 
@@ -57,25 +60,25 @@ class RefusalHoldsNothingOfTheTextTest {
             "QZXW".repeat(2_100), "QZX" + "\u0301".repeat(31));
 
     @Test
-    void noRefusalOfAParseHoldsAPieceOfTheTextOrACause() {
+    void noRefusalOfAReadOrAWriteHoldsAPieceOfTheTextOrACause() {
         Set<Rule> rules = EnumSet.noneOf(Rule.class);
         Set<Constraint> constraints = EnumSet.noneOf(Constraint.class);
         Set<Limit> limits = EnumSet.noneOf(Limit.class);
         int refusals = 0;
-        IdentifierParser<String> parser = IdentifierParser.builder(PROFILE).build();
-        IdentifierParser<String> folding = IdentifierParser.builder(Unicode.identifierProfile().medial("-")
+        IdentifierFormat format = IdentifierFormat.builder().profile(PROFILE).build();
+        IdentifierFormat folding = IdentifierFormat.builder().profile(Unicode.identifierProfile().medial("-")
                 .normalization(Normalization.NFKC_CASEFOLD).build()).build();
-        IdentifierParser<String> fewest = IdentifierParser.builder(PROFILE).minLength(30).maxLength(60).build();
+        IdentifierFormat fewest = IdentifierFormat.builder().profile(PROFILE).minLength(30).maxLength(60).build();
         for (String text : REFUSED) {
             // The folding form removes U+200C, and with it the only refusal of a text.
-            for (IdentifierParser<String> each : List.of(parser, folding, fewest).stream().filter(p -> !p.isValid(text))
+            for (IdentifierFormat each : List.of(format, folding, fewest).stream().filter(p -> !p.isValid(text))
                     .toList()) {
                 for (RuntimeException refused : refusals(each, text)) {
-                    holdsNothing(text, each.profile().normalization().apply(text), refused.getMessage());
+                    holdsNothing(text, Formats.profile(each).normalization().apply(text), refused.getMessage());
                     assertNull(refused.getCause(), refused::getMessage);
                     assertEquals(0, refused.getSuppressed().length, refused::getMessage);
                     if (refused instanceof IdentifierSyntaxException syntax) {
-                        holdsNothing(text, each.profile().normalization().apply(text), syntax.detail());
+                        holdsNothing(text, Formats.profile(each).normalization().apply(text), syntax.detail());
                         rules.add(syntax.rule());
                     } else if (refused instanceof IdentifierLimitException limit) {
                         limits.add(limit.limit());
@@ -90,7 +93,7 @@ class RefusalHoldsNothingOfTheTextTest {
                 Rule.NOT_IDENTIFIER_CHARACTER, Rule.MEDIAL_AT_END), rules);
         assertEquals(EnumSet.allOf(Constraint.class), constraints);
         assertEquals(EnumSet.allOf(Limit.class), limits);
-        assertEquals(266, refusals);
+        assertEquals(418, refusals);
     }
 
     @Test
@@ -126,26 +129,26 @@ class RefusalHoldsNothingOfTheTextTest {
 
     @Test
     void aMessageStatesTheRuleAndTheIndexAlone() {
-        IdentifierParser<String> parser = IdentifierParser.builder(PROFILE).build();
-        assertEquals("the text has a character at index 0 that cannot start an identifier", message(() -> parser.parse(
-                "9QZXW")));
+        IdentifierFormat format = IdentifierFormat.builder().profile(PROFILE).build();
+        assertEquals("the text has a character at index 0 that cannot start an identifier",
+                message(() -> format.readIdentifier("9QZXW")));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
-                message(() -> parser.parse("xyQZX!Wz", 2, 7)));
+                message(() -> format.readIdentifier("xyQZX!Wz", 2, 7)));
         assertEquals("the text has a character at index 5 that cannot appear in an identifier",
-                message(() -> parser.parse("QZXe\u0301!W")));
-        assertEquals("the text, in the profile's form, is longer than the parser's maxLength, 256 code points",
-                message(() -> parser.parse("QZXW".repeat(70))));
-        assertEquals("the text is longer than 8192 code points, the most a parser reads, from index 8192",
-                message(() -> parser.parse("QZXW".repeat(2_100))));
-        assertEquals("the text has more than 30 marks in a row, the most a parser puts in a form, from index 1",
-                message(() -> parser.parse("Q" + "\u0301".repeat(31))));
+                message(() -> format.readIdentifier("QZXe\u0301!W")));
+        assertEquals("the text, in the profile's form, is longer than the format's maxLength, 256 code points",
+                message(() -> format.readIdentifier("QZXW".repeat(70))));
+        assertEquals("the text is longer than 8192 code points, the most a format reads, from index 8192",
+                message(() -> format.readIdentifier("QZXW".repeat(2_100))));
+        assertEquals("the text has more than 30 marks in a row, the most a format puts in a form, from index 1",
+                message(() -> format.readIdentifier("Q" + "\u0301".repeat(31))));
         assertEquals("the character at index 2 cannot appear in an identifier",
                 PROFILE.violation("QZ!XW").orElseThrow().message());
         assertEquals("the text is not in NFC form", PROFILE.violation("QZXe\u0301W").orElseThrow().message());
     }
 
-    private static String message(Executable parse) {
-        return assertThrows(RuntimeException.class, parse).getMessage();
+    private static String message(Executable read) {
+        return assertThrows(RuntimeException.class, read).getMessage();
     }
 
     /** No three characters of {@code text} or of {@code form} in a row, and no code point of either by its name. */
@@ -166,22 +169,30 @@ class RefusalHoldsNothingOfTheTextTest {
                 .map(Method::getName).collect(Collectors.toCollection(TreeSet::new));
     }
 
-    /** {@code text} refused by every way in: whole and ranged, of three kinds of sequence, raised and by a refusal. */
-    private static List<RuntimeException> refusals(IdentifierParser<String> parser, String text) {
+    /**
+     * {@code text} refused by every way in: whole and ranged, of three kinds of sequence, each read and the write, the
+     * library's refusals given and by default.
+     */
+    private static List<RuntimeException> refusals(IdentifierFormat format, String text) {
         String larger = "xy" + text + "z";
         int to = 2 + text.length();
         IdentifierValue<String> asItIs = (t, from, end, value) -> value;
-        IdentifierParser<String> reader = Parsers.reading(parser, asItIs, IdentifierRefusal.throwing());
+        IdentifierFormat given = Formats.like(format).readRefusal(ReadRefusal.throwing())
+                .writeRefusal(WriteRefusal.throwing()).build();
         List<RuntimeException> refused = new ArrayList<>();
-        for (Executable parse : List.<Executable>of(
-                () -> parser.parse(text),
-                () -> parser.parse(new StringBuilder(text)),
-                () -> parser.parse(CharBuffer.wrap(text)),
-                () -> parser.parse(larger, 2, to),
-                () -> parser.parse(new StringBuilder(larger), 2, to),
-                () -> reader.parse(text),
-                () -> reader.parse(new StringBuilder(larger), 2, to))) {
-            refused.add(assertThrows(RuntimeException.class, parse, () -> text + " was not refused"));
+        for (Executable read : List.<Executable>of(
+                () -> format.readIdentifier(text),
+                () -> format.readIdentifier(new StringBuilder(text)),
+                () -> format.readIdentifier(CharBuffer.wrap(text)),
+                () -> format.readIdentifier(larger, 2, to),
+                () -> format.readIdentifier(new StringBuilder(larger), 2, to),
+                () -> format.readString(new StringBuilder(text)),
+                () -> format.readString(larger, 2, to),
+                () -> format.readValue(new StringBuilder(larger), 2, to, asItIs),
+                () -> format.write(new StringBuilder(), text),
+                () -> given.readValue(text, asItIs),
+                () -> given.write(new StringBuilder(), text))) {
+            refused.add(assertThrows(RuntimeException.class, read, () -> text + " was not refused"));
         }
         return refused;
     }

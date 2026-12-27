@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * {@link MarksInARow}, the scan behind {@link IdentifierLimitException.Limit#MARKS_IN_A_ROW}: the rule of each kind of
- * character, an index into the text passed, and what it reads. The hub's cases state the rule through the parser
- * ({@link HubVectorsTest}); this holds what no case can, the reads, and the rule where no parser would reach it.
+ * character, an index into the text passed, and what it reads. The hub's cases state the rule through the format
+ * ({@link HubVectorsTest}); this holds what no case can, the reads, and the rule where no format would reach it.
  * Characters beyond ASCII are escapes.
  */
 class MarksInARowTest {

@@ -16,11 +16,12 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text that is
- * no identifier of the parser's profile. {@link #rule()} and {@link #index()} are the contract a caller routes on, and are
- * the same in every port of this library; the message is English for a person, and may change. It holds nothing of the
- * text, and is safe to log: a caller that shows the text, or what the profile's form made of it, passes a refusal of its
- * own, which is given both.
+ * Thrown by a read or a write of {@link IdentifierFormat}, through {@link IdentifierFormat.ReadRefusal#throwing()} and
+ * {@link IdentifierFormat.WriteRefusal#throwing()}, for a text that is no identifier of the format's profile.
+ * {@link #rule()} and {@link #index()} are the contract a caller routes on, and are the same in every port of this
+ * library; the message is English for a person, and may change. It holds nothing of the text, and is safe to log: a
+ * caller that shows the text, or what the profile's form made of it, passes a refusal of its own, which is given
+ * both.
  */
 public final class IdentifierSyntaxException extends IdentifierParserException {
 
@@ -29,7 +30,7 @@ public final class IdentifierSyntaxException extends IdentifierParserException {
     private final String detail;
 
     IdentifierSyntaxException(Violation.Rule rule, int index) {
-        this(rule, index, IdentifierRefusal.detail(rule, index));
+        this(rule, index, IdentifierFormat.ReadRefusal.detail(rule, index));
     }
 
     private IdentifierSyntaxException(Violation.Rule rule, int index, String detail) {
@@ -54,8 +55,8 @@ public final class IdentifierSyntaxException extends IdentifierParserException {
 
     /**
      * Where the character refused starts, in UTF-16 units, in the sequence passed, which where a range of it was read is
-     * the larger text: as {@link IdentifierRefusal#syntax}'s {@code index}, where the form changed the text. An empty text
-     * is refused at its start, where a {@link Violation} has no index.
+     * the larger text: as {@link IdentifierFormat.ReadRefusal#syntax}'s {@code index}, where the form changed the
+     * text. An empty text is refused at its start, where a {@link Violation} has no index.
      */
     public int index() {
         return index;

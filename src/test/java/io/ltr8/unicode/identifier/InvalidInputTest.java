@@ -42,8 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The one rule for invalid input, over every public method of the package: input that is data never throws, but for a
- * {@code parse}, whose exception is its refusal, and where a rule cannot hold, the answer is the refusing one; a
- * caller's error throws at once. Characters beyond ASCII are escapes.
+ * format's read or write, whose exception is its refusal, and where a rule cannot hold, the answer is the refusing one;
+ * a caller's error throws at once. Characters beyond ASCII are escapes.
  */
 class InvalidInputTest {
 
@@ -51,12 +51,9 @@ class InvalidInputTest {
 
     private static final IdentifierProfile PROFILE = Unicode.identifierProfile().build();
 
-    private static final IdentifierParser<String> PARSER = IdentifierParser.builder(PROFILE).build();
-
     private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
 
-    private static final IdentifierParser<String> READER = IdentifierParser.builder(PROFILE)
-            .reading(AS_IT_IS, IdentifierRefusal.throwing()).build();
+    private static final IdentifierFormat FORMAT = IdentifierFormat.builder().profile(PROFILE).build();
 
     /** One profile on each base, so that every branch of membership meets an {@code int} that is no code point. */
     private static final List<IdentifierProfile> PROFILES = List.of(PROFILE,
@@ -111,19 +108,31 @@ class InvalidInputTest {
                 call("IdentifierProfile.violation over a range", () -> PROFILE.violation(null, 0, 0)),
                 call("IdentifierProfile.identifierEnd", () -> PROFILE.identifierEnd(null, 0)),
                 call("IdentifierProfile.identifierEnd over a range", () -> PROFILE.identifierEnd(null, 0, 0)),
-                call("IdentifierParser.builder", () -> IdentifierParser.builder(null)),
-                call("IdentifierParser.parse", () -> PARSER.parse(null)),
-                call("IdentifierParser.parse over a range", () -> PARSER.parse(null, 0, 0)),
-                call("IdentifierParser.Builder.reading, value",
-                        () -> IdentifierParser.builder(PROFILE).reading(null, IdentifierRefusal.throwing())),
-                call("IdentifierParser.Builder.reading, refusal",
-                        () -> IdentifierParser.builder(PROFILE).reading(AS_IT_IS, null)),
-                call("IdentifierParser.parse with functions", () -> READER.parse(null)),
-                call("IdentifierParser.parse with functions over a range", () -> READER.parse(null, 0, 0)),
-                call("IdentifierParser.tryParse", () -> PARSER.tryParse(null)),
-                call("IdentifierParser.tryParse over a range", () -> PARSER.tryParse(null, 0, 0)),
-                call("IdentifierParser.isValid", () -> PARSER.isValid(null)),
-                call("IdentifierParser.isValid over a range", () -> PARSER.isValid(null, 0, 0)),
+                call("IdentifierFormat.Builder.profile", () -> IdentifierFormat.builder().profile(null)),
+                call("IdentifierFormat.Builder.readRefusal", () -> IdentifierFormat.builder().readRefusal(null)),
+                call("IdentifierFormat.Builder.writeRefusal", () -> IdentifierFormat.builder().writeRefusal(null)),
+                call("IdentifierFormat.readIdentifier", () -> FORMAT.readIdentifier(null)),
+                call("IdentifierFormat.readIdentifier over a range", () -> FORMAT.readIdentifier(null, 0, 0)),
+                call("IdentifierFormat.readString", () -> FORMAT.readString(null)),
+                call("IdentifierFormat.readString over a range", () -> FORMAT.readString(null, 0, 0)),
+                call("IdentifierFormat.readValue, text", () -> FORMAT.readValue(null, AS_IT_IS)),
+                call("IdentifierFormat.readValue, value", () -> FORMAT.readValue("a", null)),
+                call("IdentifierFormat.readValue over a range, text", () -> FORMAT.readValue(null, 0, 0, AS_IT_IS)),
+                call("IdentifierFormat.readValue over a range, value", () -> FORMAT.readValue("a", 0, 1, null)),
+                call("IdentifierFormat.tryReadIdentifier", () -> FORMAT.tryReadIdentifier(null)),
+                call("IdentifierFormat.tryReadIdentifier over a range", () -> FORMAT.tryReadIdentifier(null, 0, 0)),
+                call("IdentifierFormat.tryReadString", () -> FORMAT.tryReadString(null)),
+                call("IdentifierFormat.tryReadString over a range", () -> FORMAT.tryReadString(null, 0, 0)),
+                call("IdentifierFormat.tryReadValue, text", () -> FORMAT.tryReadValue(null, AS_IT_IS)),
+                call("IdentifierFormat.tryReadValue, value", () -> FORMAT.tryReadValue("a", null)),
+                call("IdentifierFormat.tryReadValue over a range, text", () -> FORMAT.tryReadValue(null, 0, 0, AS_IT_IS)),
+                call("IdentifierFormat.tryReadValue over a range, value", () -> FORMAT.tryReadValue("a", 0, 1, null)),
+                call("IdentifierFormat.isValid", () -> FORMAT.isValid(null)),
+                call("IdentifierFormat.isValid over a range", () -> FORMAT.isValid(null, 0, 0)),
+                call("IdentifierFormat.isWritable", () -> FORMAT.isWritable(null)),
+                call("IdentifierFormat.isWritable over a range", () -> FORMAT.isWritable(null, 0, 0)),
+                call("IdentifierFormat.write, sink", () -> FORMAT.write(null, "a")),
+                call("IdentifierFormat.write, text", () -> FORMAT.write(new StringBuilder(), null)),
                 call("IdentifierProfile.Builder.base", () -> Unicode.identifierProfile().base(null)),
                 call("IdentifierProfile.Builder.startBase", () -> Unicode.identifierProfile().startBase(null)),
                 call("IdentifierProfile.Builder.continueBase", () -> Unicode.identifierProfile().continueBase(null)),
@@ -290,13 +299,13 @@ class InvalidInputTest {
         assertEquals(List.of(Rule.EMPTY, -1, -1), List.of(violation.rule(), violation.index(), violation.codePoint()));
     }
 
-    /** A parser's refusal always has a place, and this one's is where a Start character is wanted. */
+    /** A format's refusal always has a place, and this one's is where a Start character is wanted. */
     @Test
-    void aParserRefusesAnEmptyTextWhereItStands() {
-        assertEquals(0, assertThrows(IdentifierSyntaxException.class, () -> PARSER.parse("")).index());
-        assertEquals(1, assertThrows(IdentifierSyntaxException.class, () -> PARSER.parse("abc", 1, 1)).index());
-        assertEquals(Optional.empty(), PARSER.tryParse(""));
-        assertFalse(PARSER.isValid("abc", 1, 1));
+    void aFormatRefusesAnEmptyTextWhereItStands() {
+        assertEquals(0, assertThrows(IdentifierSyntaxException.class, () -> FORMAT.readIdentifier("")).index());
+        assertEquals(1, assertThrows(IdentifierSyntaxException.class, () -> FORMAT.readString("abc", 1, 1)).index());
+        assertEquals(Optional.empty(), FORMAT.tryReadIdentifier(""));
+        assertFalse(FORMAT.isValid("abc", 1, 1));
     }
 
     static Stream<Arguments> indicesOutOfBounds() {
@@ -323,14 +332,22 @@ class InvalidInputTest {
                                 () -> PROFILE.violation(text, range[0], range[1])),
                         call("IdentifierProfile.identifierEnd [" + range[0] + ", " + range[1] + ")",
                                 () -> PROFILE.identifierEnd(text, range[0], range[1])),
-                        call("IdentifierParser.parse [" + range[0] + ", " + range[1] + ")",
-                                () -> PARSER.parse(text, range[0], range[1])),
-                        call("IdentifierParser.tryParse [" + range[0] + ", " + range[1] + ")",
-                                () -> PARSER.tryParse(text, range[0], range[1])),
-                        call("IdentifierParser.parse with functions [" + range[0] + ", " + range[1] + ")",
-                                () -> READER.parse(text, range[0], range[1])),
-                        call("IdentifierParser.isValid [" + range[0] + ", " + range[1] + ")",
-                                () -> PARSER.isValid(text, range[0], range[1]))),
+                        call("IdentifierFormat.readIdentifier [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.readIdentifier(text, range[0], range[1])),
+                        call("IdentifierFormat.readString [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.readString(text, range[0], range[1])),
+                        call("IdentifierFormat.readValue [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.readValue(text, range[0], range[1], AS_IT_IS)),
+                        call("IdentifierFormat.tryReadIdentifier [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.tryReadIdentifier(text, range[0], range[1])),
+                        call("IdentifierFormat.tryReadString [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.tryReadString(text, range[0], range[1])),
+                        call("IdentifierFormat.tryReadValue [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.tryReadValue(text, range[0], range[1], AS_IT_IS)),
+                        call("IdentifierFormat.isValid [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.isValid(text, range[0], range[1])),
+                        call("IdentifierFormat.isWritable [" + range[0] + ", " + range[1] + ")",
+                                () -> FORMAT.isWritable(text, range[0], range[1]))),
                 Arrays.stream(Normalization.values()).map(form -> call(
                         "Normalization." + form + ".isNormalized [" + range[0] + ", " + range[1] + ")",
                         () -> form.isNormalized(text, range[0], range[1])))));

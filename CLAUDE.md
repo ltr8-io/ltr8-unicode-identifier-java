@@ -46,7 +46,7 @@ scripts/fetch-references.sh      # the Unicode data files and the stated cases, 
 ./gradlew build                  # compiles, generates the Javadoc (doclint) and runs the tests
 ./gradlew test --tests "io.ltr8.unicode.identifier.RestrictionLevelTest"
 ./gradlew generateUnicodeTables  # rewrites io.ltr8.unicode.identifier.data from the fetched data files
-./gradlew parseAllocation        # what each parse of an identifier allocates, in the interpreter; `test` runs it too
+./gradlew parseAllocation        # what each read and write of an identifier allocates, in the interpreter; `test` runs it
 ./gradlew publishToMavenLocal    # unsigned, and needs no key
 scripts/check-line-length.sh     # lines this working tree adds over 125 characters
 ```
@@ -65,8 +65,8 @@ version, and a data file is added there and never here. `scripts/fetch-reference
 script states and nothing else does, so the files a table is generated from, and the cases this library is held to,
 change with that line. It fetches nothing where the commit is already checked out, and `--force` fetches from scratch.
 
-`conformance/cases/` states texts and the answer an `IdentifierParser` gives each, worked out from the standards
-and never taken from a port. `HubVectorsTest` asks every case of each of the parser's ways in, through
+`conformance/cases/` states texts and the answer a parser of identifiers gives each, worked out from the standards
+and never taken from a port. `HubVectorsTest` asks every case of each of an `IdentifierFormat`'s ways in, through
 `io.ltr8.vectors.HubSuite`, this port's copy, with changes of its own, of the reader that the ltr8 libraries with
 cases of this format share. It is written to the contract in the `README.md` there. It skips the cases of octets
 alone, which no `CharSequence` holds and the hub's `docs/differences.md` declares, and asserts how many it ran and
@@ -196,7 +196,7 @@ part; the upload is `curl`.
   (`Unicode.skeleton`, which removes the default ignorables from 15.1, and `ScriptResolution`). Script and
   normalization stay the JDK's, so a forced version is that version's answer only for text both assign.
 - Text to judge is a `CharSequence`, read by `charAt` within `[from, to)`, and never by `toString()`, `subSequence()` or
-  a copy but for `java.text.Normalizer`, which takes a whole `String`, and for the `String` an `IdentifierParser`
+  a copy but for `java.text.Normalizer`, which takes a whole `String`, and for the `String` an `IdentifierFormat`
   answers (`TextRange.string`). The unranged form is the ranged one over `[0, length)`, and no
   `String` overload stands beside either. What is kept or is configuration is a `String`. `CharSequenceInputTest` holds
   it with a sequence that throws on a copy or an out-of-range read, and a new method that judges text joins its
@@ -226,20 +226,23 @@ part; the upload is `curl`.
   the property, the table is carried here. One answer is not the JDK's version's: U+200C and U+200D are
   `ID_Continue` and `XID_Continue` on a JDK of Unicode 15.0 as from 15.1, so that a joiner is judged alike on every
   Java (`UcdTablesTest.xidContinueIsTheProperty`).
-- `Unicode` is the way in: a static method where the JDK answers or the value made holds no version, an instance
-  method where the version's tables are read. No other type takes a `Unicode`, or has a public constructor or
-  factory, save a value a caller states (the records `Violation` and `ConfusableScope.Collision`),
-  `UnicodeVersion.of`, the version's own parser, and `IdentifierParser.builder`, which takes a profile and needs no
-  version. An exception's constructor is the package's, and a caller who wants one thrown passes
-  `IdentifierRefusal.throwing()`. The parser's three kinds are all that the sealed `IdentifierParserException` permits
-  (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a kind added is a change a caller sees.
-  No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is kept.
-- An `IdentifierParser` is what the hub's `docs/parser.md` says it is, and answers the hub's stated cases as they state
-  (`HubVectorsTest`). The other methods do not normalize a text or bound its length.
+- `Unicode` is the way in: a static method where the JDK answers or the value made holds no version, an instance method
+  where the version's tables are read. No other type takes a `Unicode`, or has a public constructor or factory, save a
+  value a caller states (the records `Violation` and `ConfusableScope.Collision`), `UnicodeVersion.of`, the version's
+  own parser, and `IdentifierFormat.builder`, whose profile needs no version. An exception's constructor is the
+  package's, and a caller who wants one thrown passes `IdentifierFormat.ReadRefusal.throwing()` or
+  `IdentifierFormat.WriteRefusal.throwing()`. The format's three kinds are all that the sealed
+  `IdentifierParserException` permits (`everyRefusalIsOneOfTheKindsTheBasePermits`), and the base has no accessor: a
+  kind added is a change a caller sees. No class declares a `serialVersionUID` (`-Xlint:-serial`); no serialized form is
+  kept.
+- An `IdentifierFormat` reads what the hub's `docs/parser.md` says a parser reads, and answers the hub's stated cases as
+  they state (`HubVectorsTest`): `readIdentifier` the identifier, `readString` the text as given where the identifier
+  reads, and `write` of a `String` appends it where `readString` reads it and refuses it as the read does
+  (`aWriteIsReadBackAndAnIdentifierIsItsOwn`). The other methods do not normalize a text or bound its length.
   It judges the text's length first, against the limit of 8,192 code points that no option moves, before it
   normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
   `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only
-  to the 8,193rd code point, the limit's index (`IdentifierParserTest.aLongTextIsPutInNoForm`,
+  to the 8,193rd code point, the limit's index (`IdentifierFormatTest.aLongTextIsPutInNoForm`,
   `theLimitIsOfTheTextAndNotTheValue`). `minLength` and `maxLength` are the value's, counted once the form is applied,
   as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
   leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Between the two, before the form, it refuses
@@ -249,7 +252,7 @@ part; the upload is `curl`.
   linear in the text. The largest costs left are expansion, NFKC_CASEFOLD's of U+FDFA, about 11 ms over 8,192, and
   the refusal through `WrittenIndex` below (`aTextWithMoreThanThirtyMarksInARowIsPutInNoForm`,
   `marksInARowAreJudgedAfterALoneSurrogateAndBeforeTheValue`, `MarksInARowTest`). The scan is no public method: the
-  parser's refusal is the answer the hub's cases ask for. Its ways in agree with each other and with
+  format's refusal is the answer the hub's cases ask for. Its ways in agree with each other and with
   `violation` of the normalized text (`everyWayInAgreesWithTheViolationOfTheNormalizedText`), but for a lone surrogate,
   which it refuses before the form is applied, whatever the form and the profile
   (`aLoneSurrogateIsRefusedBeforeAnythingElseOfTheText`).
@@ -268,20 +271,24 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
-- The parser's functions are the family's other Java parsers': bound on the builder by
-  `reading(value, refusal)`, which answers a new `Builder<U>` and leaves the one asked as it was
-  (`readingLeavesTheBuilderAsItWas`), with names and an order of parameters that are theirs. A value function is called
-  by `parse` and `tryParse` for a text that reads and no other; `tryParse` never calls the refusal, and `isValid` neither
-  function; and what a function returns or throws is the parse's
-  (`theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`, `whatAFunctionReturnsOrThrowsIsTheParses`). Functions add
-  nothing to what a parse allocates (`IdentifierParseAllocationTest`). `IdentifierRefusal.detail` is the one wording of
-  a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses is worded once,
-  by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal take; `detail`
-  has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused start is given
-  (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of
-  names, is judged in its value function, and is no option of the parser. No method of `IdentifierRefusal` has a
-  default: one that threw would make a lambda throw for a length the caller never set, so `of` takes a function for
-  each (`aRefusalOfThreeFunctionsNeverThrowsForALongText`).
+- The format's functions are the family's other Java formats': the refusals, an `IdentifierFormat.ReadRefusal` and an
+  `IdentifierFormat.WriteRefusal`, nested in the format as in every format of the family
+  (`theRefusalsAreNestedInTheFormat`), answer the exception to throw. A read's refusal is handed the very sequence and
+  range read; a write's `syntax` and `limit` the caller's own `String`, and its `length` no text, as in every format of
+  the family (`aRefusalIsHandedTheVerySequenceItWasGiven`). The refusals are bound on the builder, and a value function,
+  an `IdentifierValue`, is given at the read (`readValue`), with names and an order of parameters that are theirs. A
+  value function is called by `readValue` and `tryReadValue` for a text that reads and no other; no try read and no
+  `isValid` calls a refusal, and `isValid` calls no value function; and what a function returns or throws is the read's
+  (`IdentifierFormatTest.theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`,
+  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function that builds nothing, and a refusal that answers an
+  exception it holds, add nothing to what a read allocates (`IdentifierFormatParseAllocationTest`). `ReadRefusal.detail`
+  is the one wording of a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses
+  is worded once, by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal
+  take; `detail` has no profile, and takes the part that is every profile's, `predicate`, without the reason a refused
+  start is given (`aRefusalIsExplainedInTheProfilesOwnTerms`). A caller's own rule, a pattern or a list of names, is
+  judged in its value function, and is no option of the format. No method of either refusal has a default, so that a
+  caller answers each kind itself, the length and the limit included, which every format has whatever is set
+  (`IdentifierFormatSurfaceTest`, `aRefusalAnswersALongText`).
 - A refusal holds nothing of the text, and is safe to log: no message, accessor or cause of an exception, no
   `Violation`'s message and no message of `UnicodeVersion.of` holds a character of the text or of the value, quoted,
   named or otherwise; a `Violation` carries its code point as a field alone (`RefusalHoldsNothingOfTheTextTest`). A
@@ -290,7 +297,7 @@ part; the upload is `curl`.
 - No policy: the caller chooses the profile, the level and the form; this module answers what that choice admits.
 - A check is written for the text that passes: the valid path allocates nothing and does the least work, over a range of
   any sequence too (`CharSequenceInputTest.aRangeThatPassesAllocatesNothing`), and a refusal may allocate and be slow.
-- Input that is data never throws, save in `IdentifierParser.parse`, whose exception is its refusal, and where a rule
+- Input that is data never throws, save in a format's read and write, whose exception is its refusal, and where a rule
   cannot hold the answer is the refusing one; a caller's error (`null`, an index out of bounds) throws at entry, before
   any other effect. Text not in a form a method requires is a stated precondition, unchecked, whose answer is
   unspecified and never an exception. `InvalidInputTest` holds it over every public method.

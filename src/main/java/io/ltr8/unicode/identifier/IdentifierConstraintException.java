@@ -16,34 +16,38 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * Thrown by a {@code parse} of {@link IdentifierParser}, and by {@link IdentifierRefusal#throwing()}, for a text whose
- * value, the text in the profile's form, has a length the parser declines. It says nothing of what the value holds,
- * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names the
- * option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the text.
+ * Thrown by a read or a write of {@link IdentifierFormat}, through the {@code length} of
+ * {@link IdentifierFormat.ReadRefusal#throwing()} and {@link IdentifierFormat.WriteRefusal#throwing()}, for a text whose
+ * value, the text in the profile's form, has a length the format declines. It says nothing of what the value holds,
+ * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names
+ * the option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the
+ * text.
  */
 public final class IdentifierConstraintException extends IdentifierParserException {
 
     /**
-     * The option of the parser that refused a text. A minor version may add a constraint; a caller
-     * that matches every constraint keeps a default arm.
+     * The option of the format that refused a text. A minor version may add a constraint; a caller that matches every
+     * constraint keeps a default arm. Both are bounds on the value's length, and reach a caller's refusal through
+     * {@link IdentifierFormat.ReadRefusal#length} and {@link IdentifierFormat.WriteRefusal#length} alone, which are
+     * handed the bound broken; no refusal method takes a constraint of another kind, as there is none.
      */
     public enum Constraint {
 
-        /** The value holds fewer code points than {@link IdentifierParser#minLength()}. */
+        /** The value holds fewer code points than {@link IdentifierFormat#minLength()}. */
         MIN_LENGTH,
 
-        /** The value holds more code points than {@link IdentifierParser#maxLength()}. */
+        /** The value holds more code points than {@link IdentifierFormat#maxLength()}. */
         MAX_LENGTH
     }
 
     private final Constraint constraint;
-    private final int bound;
+    private final long bound;
 
-    IdentifierConstraintException(Constraint constraint, int bound) {
+    IdentifierConstraintException(Constraint constraint, long bound) {
         super(switch (constraint) {
-            case MIN_LENGTH -> "the text, in the profile's form, is shorter than the parser's minLength, " + bound
+            case MIN_LENGTH -> "the text, in the profile's form, is shorter than the format's minLength, " + bound
                     + " code points";
-            case MAX_LENGTH -> "the text, in the profile's form, is longer than the parser's maxLength, " + bound
+            case MAX_LENGTH -> "the text, in the profile's form, is longer than the format's maxLength, " + bound
                     + " code points";
         });
         this.constraint = constraint;
@@ -56,10 +60,10 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
     }
 
     /**
-     * The parser's {@code minLength} or {@code maxLength} in code points, the one {@link #constraint()} names; -1 for a
-     * constraint that is not on a length, of which there is none yet. It is the option's figure and nothing of the text.
+     * The format's {@code minLength} or {@code maxLength} in code points, the one {@link #constraint()} names. It is the
+     * option's figure and nothing of the text.
      */
-    public int bound() {
+    public long bound() {
         return bound;
     }
 }

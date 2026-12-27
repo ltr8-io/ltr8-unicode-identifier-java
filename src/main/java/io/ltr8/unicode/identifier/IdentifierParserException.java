@@ -16,14 +16,16 @@
 package io.ltr8.unicode.identifier;
 
 /**
- * A refusal of a text by a parse of {@link IdentifierParser}: an {@link IdentifierSyntaxException} where the text is no
- * identifier of the profile, an {@link IdentifierConstraintException} where the parser declines its value's length, or
- * an {@link IdentifierLimitException} where it is longer than any parser reads. A caller catches this one type and
+ * A refusal of a text by a read or a write of {@link IdentifierFormat}, with the library's refusals: an
+ * {@link IdentifierSyntaxException} where the text is no identifier of the profile, an
+ * {@link IdentifierConstraintException} where the format declines its value's length, or an
+ * {@link IdentifierLimitException} where it is longer than any format reads. Its name is the one released, before
+ * formats. A caller catches this one type and
  * switches over it, and the switch needs no {@code default}, as the permitted kinds are all there are:
  *
  * <pre>{@code
  * try {
- *     return names.parse(text);
+ *     return names.readIdentifier(text);
  * } catch (IdentifierParserException e) {
  *     throw switch (e) {
  *         case IdentifierSyntaxException s -> new BadRequest("not a name: " + s.detail());
