@@ -27,6 +27,13 @@ import java.util.Optional;
  * whose every index is into it from its start, and the format that refused it. Each answers the exception to throw,
  * which must not be null; it is called only where a write refuses, and the sink is then as it was. No method has a
  * default.
+ *
+ * <p>A write of an identifier is of text already, so each method is handed the caller's own {@code String}, the same
+ * reference, and nothing is spelled or copied to hand it over: a refused write allocates what judging the text does,
+ * as a refused read of it does. A text a write is asked for is at most 8,192 code points where it reaches
+ * {@link #syntax} or {@link #length}, since a longer one is refused as {@link #limit} before anything else. The three
+ * methods are the read's three kinds, for the same uses: a write refuses what a read refuses, for the same reason at
+ * the same index, so that one caller's words serve both.
  */
 public interface WriteRefusal {
 

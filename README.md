@@ -231,16 +231,19 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
 - **The value function** is given the text, its range and the identifier in the profile's form. It is called once for a
   text that `readValue` or `tryReadValue` reads, and never for one refused, nor by `isValid`. A rule of your own, a
   pattern or a list of names, is judged there. One format serves every value function.
-- **The read refusal** is given the text, its range, the format that refused, whose options it can read back, and what
-  the exception would carry. `syntax` is given the rule and the index into the text, from its start and not from the
-  range's; `length` the constraint, the value's length in code points and the bound it breaks; and `limit` the limit,
-  its figure and its index. Every figure is a `long`. Where the form changed the text it is given what the form made,
-  `value`, and the index of the character refused in it, `valueIndex`, which a message that shows the character reads it
-  at; elsewhere `value` is empty and `valueIndex` -1. `ReadRefusal.detail` words a refusal with neither, as the
-  exception's `detail()` and message do. `ReadRefusal.throwing()` answers the library's exceptions, which a format given
-  none throws. Only a read that throws calls it: a try read answers a refusal empty, and `isValid` false.
-- **The write refusal**, a `WriteRefusal`, given by `writeRefusal`, is given the `String` refused and the same reasons
-  and indexes, each index into it. `WriteRefusal.throwing()` answers what a read of the text throws.
+- **The read refusal** is given the very sequence the read was given, the same reference and not a copy, its range, the
+  format that refused, whose options it can read back, and what the exception would carry. `syntax` is given the rule
+  and the index into the text, from its start and not from the range's; `length` the constraint, the value's length in
+  code points and the bound it breaks; and `limit` the limit, its figure and its index. Every figure is a `long`. Where
+  the form changed the text it is given what the form made, `value`, and the index of the character refused in it,
+  `valueIndex`, which a message that shows the character reads it at; elsewhere `value` is empty and `valueIndex` -1.
+  `ReadRefusal.detail` words a refusal with neither, as the exception's `detail()` and message do.
+  `ReadRefusal.throwing()` answers the library's exceptions, which a format given none throws. Only a read that throws
+  calls it: a try read answers a refusal empty, and `isValid` false.
+- **The write refusal**, a `WriteRefusal`, given by `writeRefusal`, is given the caller's own `String`, the same
+  reference, and the same reasons and indexes, each index into it. Nothing is spelled or copied to hand it over, so a
+  refused write allocates what judging the text does, as a refused read of it does. `WriteRefusal.throwing()` answers
+  what a read of the text throws.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and

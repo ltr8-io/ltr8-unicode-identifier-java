@@ -28,6 +28,18 @@ import java.util.Optional;
  * not be null. It is called only where a read refuses, and never by a
  * {@code tryRead} or by {@link IdentifierFormat#isValid(CharSequence)}. The sequence must not be retained past the call.
  *
+ * <p><b>A refusal is handed the very sequence the read was given</b>, the same reference and not a copy, with the range
+ * read, so that a caller may know its call by it. Nothing is copied or spelled to hand it over.
+ *
+ * <p>There are three methods, one for each kind of refusal a read can reach. {@link #syntax} is reached by a text that
+ * is no identifier of the profile, and is handed what the form made of the text where it changed it, since the index
+ * into the text can be of a character the text does not hold, a space of U+FDFA in NFKC, and only the index into that
+ * value shows the character refused; the read has made it already, so it costs nothing to hand. {@link #length} is
+ * reached by a value shorter than {@code minLength} or longer than {@code maxLength}, and is handed the value's length
+ * and the bound it broke, for a message that states both. {@link #limit} is reached by a text past 8,192 code points
+ * or with more than 30 marks in a row, and is handed the limit's figure and where it was passed, for a message that
+ * says to store the text another way.
+ *
  * <p>Each method is required, and none has a default, since every format has a bound on a value's length and a limit
  * on what it reads, whatever its options. Every figure is a {@code long}, and every index an {@code int} into
  * {@code text} from its start, not from {@code from}.

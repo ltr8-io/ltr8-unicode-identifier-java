@@ -28,7 +28,8 @@ port; its patch is this port's own.
   and `isValid` a boolean. `write(StringBuilder, String)` appends a text that `readString` reads, and refuses one it
   would refuse, and `isWritable`, of a whole text or a range, answers whether it would: as `isValid` does here, under
   the name every format of the family gives the check of its write. Its refusals, `ReadRefusal` and `WriteRefusal`,
-  answer the exception to throw.
+  answer the exception to throw. A read's refusal is handed the very sequence the read was given, and a write's the
+  caller's own `String`.
 
 ## 1.1.0 - 2026-12-17
 

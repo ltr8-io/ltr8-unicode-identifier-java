@@ -115,7 +115,8 @@ class IdentifierFormatSurfaceTest {
      * One read and one write of each type in the plain shapes, {@code (CharSequence)T}, {@code (CharSequence,int,int)T}
      * and {@code (StringBuilder,T)void}, which a tie finds by signature: but for a {@code String}, of which there are two
      * reads of each shape, {@code readIdentifier}, the value a {@code String} field binds to, and {@code readString}, the
-     * text as given, which a caller names.
+     * text as given, which a caller names. The rule is of the reads and the writes: a check, {@code isValid} or
+     * {@code isWritable}, and a {@code tryRead}, are told apart by name, and are no shape a tie binds.
      */
     @Test
     void eachTypeHasOneReadAndOneWriteOfEachPlainShape() {
@@ -126,7 +127,8 @@ class IdentifierFormatSurfaceTest {
                     || Arrays.equals(parameters, new Class<?>[] {CharSequence.class, int.class, int.class});
             boolean write = parameters.length == 2 && parameters[0] == StringBuilder.class
                     && method.getReturnType() == void.class;
-            if (!Modifier.isStatic(method.getModifiers()) && (read || write)) {
+            boolean bound = method.getName().startsWith("read") || method.getName().equals("write");
+            if (!Modifier.isStatic(method.getModifiers()) && bound && (read || write)) {
                 String shape = write ? "(StringBuilder," + parameters[1].getSimpleName() + ")void"
                         : "(" + parameters.length + ")" + method.getReturnType().getSimpleName();
                 shapes.computeIfAbsent(shape, k -> new ArrayList<>()).add(method.getName());
@@ -135,9 +137,6 @@ class IdentifierFormatSurfaceTest {
         shapes.values().forEach(names -> names.sort(null));
         assertEquals(Map.of("(1)String", List.of("readIdentifier", "readString"),
                 "(3)String", List.of("readIdentifier", "readString"),
-                "(1)Optional", List.of("tryReadIdentifier", "tryReadString"),
-                "(3)Optional", List.of("tryReadIdentifier", "tryReadString"),
-                "(1)boolean", List.of("isValid", "isWritable"), "(3)boolean", List.of("isValid", "isWritable"),
                 "(StringBuilder,String)void", List.of("write")), shapes);
     }
 

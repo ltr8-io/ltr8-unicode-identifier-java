@@ -41,8 +41,7 @@ class IdentifierFormatParseAllocationTest {
 
         @Override
         public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Violation.Rule rule,
-                int index,
-                                       Optional<String> value, int valueIndex) {
+                                       int index, Optional<String> value, int valueIndex) {
             return HELD;
         }
 
@@ -59,8 +58,29 @@ class IdentifierFormatParseAllocationTest {
         }
     };
 
+    private static final WriteRefusal WRITE_HOLDING = new WriteRefusal() {
+
+        @Override
+        public RuntimeException syntax(CharSequence text, IdentifierFormat by, Violation.Rule rule, int index,
+                                       Optional<String> value, int valueIndex) {
+            return HELD;
+        }
+
+        @Override
+        public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
+                                       long bound) {
+            return HELD;
+        }
+
+        @Override
+        public RuntimeException limit(CharSequence text, IdentifierFormat by, Limit limit, long bound, int index) {
+            return HELD;
+        }
+    };
+
     private static final IdentifierFormat FORMAT = IdentifierFormat.STANDARD;
-    private static final IdentifierFormat HOLDING_FORMAT = IdentifierFormat.builder().readRefusal(HOLDING).build();
+    private static final IdentifierFormat HOLDING_FORMAT = IdentifierFormat.builder().readRefusal(HOLDING)
+            .writeRefusal(WRITE_HOLDING).build();
     private static final IdentifierValue<String> AS_IT_IS = (text, from, to, value) -> value;
 
     private static final String NAME = "caf\u00E9_total";
@@ -152,5 +172,10 @@ class IdentifierFormatParseAllocationTest {
                 refused(() -> AllocationProbe.sink = HOLDING_FORMAT.readString(REFUSED)), tried);
         AllocationProbe.noneBeyond("tryReadValue(text, value) refused",
                 () -> AllocationProbe.sink = FORMAT.tryReadValue(REFUSED, AS_IT_IS), tried);
+        // A refused write is handed the caller's own text, and spells and copies nothing more than the read does.
+        AllocationProbe.noneBeyond("write(sink, text) refused, a held refusal",
+                refused(() -> HOLDING_FORMAT.write(SINK, REFUSED)), tried);
+        AllocationProbe.noneBeyond("isWritable(text) refused", () -> AllocationProbe.sink = FORMAT.isWritable(REFUSED),
+                () -> AllocationProbe.sink = FORMAT.isValid(REFUSED));
     }
 }

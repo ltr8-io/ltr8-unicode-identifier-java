@@ -26,7 +26,9 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
 
     /**
      * The option of the format that refused a text. A minor version may add a constraint; a caller
-     * that matches every constraint keeps a default arm.
+     * that matches every constraint keeps a default arm. Both are bounds on the value's length, and reach a caller's
+     * refusal through {@link ReadRefusal#length} and {@link WriteRefusal#length} alone, which are handed the bound broken;
+     * no refusal method takes a constraint of another kind, as there is none.
      */
     public enum Constraint {
 

@@ -274,6 +274,89 @@ class IdentifierFormatTest {
         assertEquals(' ', value.charAt(4));
     }
 
+    /**
+     * A read's refusal is handed the very sequence the read was given, the same reference, with the range, so that a
+     * caller may know its call by it; a write's is handed the caller's own {@code String}. So for each kind of refusal.
+     */
+    @Test
+    void aRefusalIsHandedTheVerySequenceItWasGiven() {
+        List<Object> handed = new ArrayList<>();
+        ReadRefusal read = new ReadRefusal() {
+
+            @Override
+            public RuntimeException syntax(CharSequence text, int from, int to, IdentifierFormat by, Rule rule, int index,
+                                           Optional<String> value, int valueIndex) {
+                handed.addAll(List.of(text, from, to));
+                return new Answered(rule);
+            }
+
+            @Override
+            public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat by, Constraint constraint,
+                                           long count, long bound) {
+                handed.addAll(List.of(text, from, to));
+                return new Answered(constraint);
+            }
+
+            @Override
+            public RuntimeException limit(CharSequence text, int from, int to, IdentifierFormat by, Limit limit,
+                                          long bound, int index) {
+                handed.addAll(List.of(text, from, to));
+                return new Answered(limit);
+            }
+        };
+        WriteRefusal write = new WriteRefusal() {
+
+            @Override
+            public RuntimeException syntax(CharSequence text, IdentifierFormat by, Rule rule, int index,
+                                           Optional<String> value, int valueIndex) {
+                handed.add(text);
+                return new Answered(rule);
+            }
+
+            @Override
+            public RuntimeException length(CharSequence text, IdentifierFormat by, Constraint constraint, long count,
+                                           long bound) {
+                handed.add(text);
+                return new Answered(constraint);
+            }
+
+            @Override
+            public RuntimeException limit(CharSequence text, IdentifierFormat by, Limit limit, long bound, int index) {
+                handed.add(text);
+                return new Answered(limit);
+            }
+        };
+        IdentifierFormat format = IdentifierFormat.builder().profile(profile(Normalization.NFC)).maxLength(4)
+                .readRefusal(read).writeRefusal(write).build();
+        for (String refused : List.of("a--b", "longer", "a".repeat(8_193), "a" + "\u0301".repeat(31))) {
+            String larger = "{" + refused + "}";
+            for (CharSequence sequence : List.<CharSequence>of(refused, new StringBuilder(refused),
+                    java.nio.CharBuffer.wrap(refused))) {
+                handed.clear();
+                Object whole = answered(() -> format.readIdentifier(sequence));
+                assertSame(sequence, handed.get(0));
+                assertEquals(List.of(0, refused.length()), handed.subList(1, 3));
+                handed.clear();
+                assertEquals(whole, answered(() -> format.readString(sequence)));
+                assertSame(sequence, handed.get(0));
+            }
+            for (CharSequence sequence : List.<CharSequence>of(larger, new StringBuilder(larger))) {
+                handed.clear();
+                answered(() -> format.readValue(sequence, 1, 1 + refused.length(), (t, from, to, v) -> v));
+                assertSame(sequence, handed.get(0));
+                assertEquals(List.of(1, 1 + refused.length()), handed.subList(1, 3));
+            }
+            handed.clear();
+            Object written = answered(() -> {
+                format.write(new StringBuilder(), refused);
+                return null;
+            });
+            assertSame(refused, handed.get(0));
+            assertEquals(1, handed.size());
+            assertEquals(answered(() -> format.readIdentifier(refused)), written);
+        }
+    }
+
     @Test
     void inARangeAnIndexIsIntoTheLargerText() {
         IdentifierFormat nfc = format(Normalization.NFC);
