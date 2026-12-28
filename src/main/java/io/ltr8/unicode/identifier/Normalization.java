@@ -78,10 +78,11 @@ public enum Normalization implements UnaryOperator<String> {
      *
      * <p>The range is copied once where the form is told without the JDK's normalizer, as
      * {@link #isNormalized(CharSequence, int, int)} tells it, and that copy is the answer: always for {@link #NONE}; for
-     * {@link #ASCII_CASEFOLD}, lowered as it is copied; for {@link #NFC} where no character is at or above U+0300; and
-     * for the other forms where every character is ASCII. Otherwise the range is copied into a {@code String} and put in
-     * the form as {@code apply(String)} puts it: the JDK's normalizer takes the {@code toString()} of what it is given,
-     * so no view of the range would spare that copy.
+     * {@link #ASCII_CASEFOLD}, lowered as it is copied; for {@link #NFC} where no character is at or above U+0300; for
+     * {@link #NFKC_CASEFOLD} where every character is ASCII, lowered as it is copied; and for {@link #NFD},
+     * {@link #NFKC} and {@link #NFKD} where every character is ASCII. Otherwise the range is copied into a
+     * {@code String} and put in the form as {@code apply(String)} puts it: the JDK's normalizer takes the
+     * {@code toString()} of what it is given, so no view of the range would spare that copy.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
      * @throws NullPointerException      if {@code text} is null

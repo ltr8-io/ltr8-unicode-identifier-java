@@ -17,6 +17,7 @@ package io.ltr8.unicode.identifier;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
@@ -43,9 +44,9 @@ import java.util.stream.Stream;
  * <p>A test may plant one entry point wrong ({@link #plant}), by its signature and the class of its text: its value,
  * by a character more, a copy of it in place of the same instance, or a check turned over; its refusal, by an index or
  * a count one more, or a quiet read's refusal turned into an answer; a quiet read that calls the format's refusal and
- * catches what it throws; a refused write that appends to its sink, or a write that clears its sink first; or the range
- * it reads, from 0, to the end of its text, or, of a {@link HubVectorsTest.Recording}, one character past each end as
- * well. The reader must see each.
+ * catches what it throws; a refused write that appends to its sink, or a write that clears its sink first; the handle
+ * of another method of the same parameters called in its place; or the range it reads, from 0, to the end of its text,
+ * or, of a {@link HubVectorsTest.Recording}, one character past each end as well. The reader must see each.
  */
 final class Entries {
 
@@ -68,7 +69,7 @@ final class Entries {
 
     /** What a plant makes wrong. */
     enum Kind {
-        VALUE, COPY, REFUSAL, CALLS, SINK, CLEAR, FROM_ZERO, TO_END, PEEK
+        VALUE, COPY, REFUSAL, CALLS, SINK, CLEAR, SWAP, FROM_ZERO, TO_END, PEEK
     }
 
     /** Which entry point a test plants wrong, by its signature and the class of its text, and what of it. */
@@ -157,15 +158,19 @@ final class Entries {
      */
     @SuppressWarnings("unchecked")
     private static <T> T call(String name, Object called, Object... args) {
-        MethodHandle handle = HANDLES.get(name);
+        String host = host(name, args);
+        Plant p = plant;
+        boolean swap = p != null && p.kind() == Kind.SWAP && p.name().equals(name + host);
+        MethodHandle handle = HANDLES.get(swap ? sibling(name) : name);
         if (handle == null) {
             throw new IllegalStateException("fault of the reader: no method " + name);
         }
-        String host = host(name, args);
+        // The name counted is that of the method the handle calls, as reflection gives it, and not the name asked:
+        // a handle taken under another name counts that other name.
+        String made = MADE.get(handle);
         Object[] all = new Object[args.length + 1];
         all[0] = called;
         System.arraycopy(args, 0, all, 1, args.length);
-        Plant p = plant;
         if (RANGED.contains(name) && p != null && p.name().equals(name + host)) {
             CharSequence text = (CharSequence) args[0];
             int from = (int) args[1];
@@ -188,7 +193,7 @@ final class Entries {
                 }
             }
         }
-        told(name + host + "@" + site(called));
+        told(made + host + "@" + site(called));
         if (p != null && p.kind() == Kind.CALLS && p.name().equals(name + host) && SIBLINGS.containsKey(name)) {
             return (T) refusing(name, all);
         }
@@ -201,6 +206,16 @@ final class Entries {
         } catch (Throwable e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Another method of the same type as the one of {@code name}, its class, parameters and answer, whose handle a planted
+     * swap calls in its place: the first such in the order of signatures, or the method itself where it has none.
+     */
+    static String sibling(String name) {
+        MethodType type = HANDLES.get(name).type();
+        return HANDLES.entrySet().stream().filter(e -> !e.getKey().equals(name) && e.getValue().type().equals(type))
+                .map(Map.Entry::getKey).findFirst().orElse(name);
     }
 
     /** The raising read each quiet read and check answers as, by its signature. */
@@ -243,6 +258,9 @@ final class Entries {
     /** The handle of each public method of a format and of a form that takes something, by its signature. */
     private static final Map<String, MethodHandle> HANDLES = new TreeMap<>();
 
+    /** The signature of the method each handle calls, by reflection of the handle itself. */
+    private static final Map<MethodHandle, String> MADE = new IdentityHashMap<>();
+
     /** The signatures of the methods that take a {@code CharSequence} first, and of those that read a range. */
     private static final Set<String> TEXTS = new TreeSet<>();
     private static final Set<String> RANGED = new TreeSet<>();
@@ -253,7 +271,11 @@ final class Entries {
             for (Method m : methods(type)) {
                 String signature = (type == Normalization.class ? "Normalization." : "") + signature(m);
                 try {
-                    HANDLES.put(signature, lookup.unreflect(m));
+                    MethodHandle handle = lookup.unreflect(m);
+                    HANDLES.put(signature, handle);
+                    Method of = MethodHandles.reflectAs(Method.class, handle);
+                    MADE.put(handle, (of.getDeclaringClass() == Normalization.class ? "Normalization." : "")
+                            + signature(of));
                 } catch (IllegalAccessException e) {
                     throw new IllegalStateException(e);
                 }

@@ -300,7 +300,7 @@ Normalization.NFKC.apply("\uFB01le");                // "file", from the fi liga
 Normalization.NFKC_CASEFOLD.apply("Stra\u00DFe");    // "strasse"
 Normalization.ASCII_CASEFOLD.apply("Content-Type");  // "content-type"
 Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining acute
-Normalization.NFKC.apply("x = \uFB01le;", 4, 8);     // "file", of the range [4, 8) alone
+Normalization.NFKC.apply("x = \uFB01le;", 4, 7);     // "file", of the range [4, 7) alone
 ```
 
 `apply(text, from, to)` puts a range of any `CharSequence` into the form, and answers what `apply` answers of the

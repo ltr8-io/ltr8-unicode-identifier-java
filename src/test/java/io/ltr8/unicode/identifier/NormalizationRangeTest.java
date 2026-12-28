@@ -154,6 +154,16 @@ class NormalizationRangeTest {
         assertSame(upper, Normalization.NONE.apply(upper, 0, upper.length()));
     }
 
+    /** The README's examples of the forms answer as the README says. */
+    @Test
+    void theReadmesExamplesAnswerAsItSays() {
+        assertEquals("file", Normalization.NFKC.apply("\uFB01le"));
+        assertEquals("strasse", Normalization.NFKC_CASEFOLD.apply("Stra\u00DFe"));
+        assertEquals("content-type", Normalization.ASCII_CASEFOLD.apply("Content-Type"));
+        assertEquals(false, Normalization.NFC.isNormalized("cafe\u0301"));
+        assertEquals("file", Normalization.NFKC.apply("x = \uFB01le;", 4, 7));
+    }
+
     /**
      * Equal to {@code apply(String)} of the slice over random texts of the characters that move a form, and random
      * ranges of them, of every form: on whichever JDK runs it, so of its Unicode.

@@ -186,6 +186,42 @@ class HubRunnerTest {
     }
 
     /**
+     * The name counted is that of the method called, taken from its handle: a call that takes the handle of another
+     * method of the same type fails, even where the two answer alike, as {@code isWritable} and {@code isValid}
+     * do, since the case's count of each name moves. Each entry point swapped so alone fails a case of some shape.
+     */
+    @Test
+    void aHandleTakenUnderAnotherNameIsCountedAsTheMethodItCalls() {
+        assertEquals("isValid(CharSequence, int, int)", Entries.sibling("isWritable(CharSequence, int, int)"));
+        assertEquals("isValid(CharSequence)", Entries.sibling("isWritable(CharSequence)"));
+        assertEquals(List.of(), judgedShapes());
+        try {
+            for (String name : List.of("isWritable(CharSequence, int, int)[String]",
+                    "isWritable(CharSequence, int, int)[Recording]", "isWritable(CharSequence)[String]",
+                    "isWritable(CharSequence)[Recording]")) {
+                Entries.plant(new Plant(name, Kind.SWAP));
+                List<String> differences = judgedShapes();
+                String base = name.substring(0, name.indexOf('['));
+                String host = name.substring(name.indexOf('['));
+                assertTrue(differences.stream().anyMatch(d -> d.startsWith("fault of the reader: it asked "
+                        + Entries.sibling(base) + host + "@")), () -> name + ": " + differences);
+            }
+            for (String name : planted()) {
+                String base = name.replaceFirst("\\[\\w+]$", "");
+                if (Entries.sibling(base).equals(base)) {
+                    continue;
+                }
+                Entries.plant(new Plant(name, Kind.SWAP));
+                assertFalse(judgedShapes().isEmpty(), () -> name + " called through the handle of "
+                        + Entries.sibling(base));
+            }
+        } finally {
+            Entries.plant(null);
+        }
+        assertEquals(List.of(), judgedShapes());
+    }
+
+    /**
      * Each ranged entry point read from 0, or to the end of the text it is given, alone, fails a case of some shape,
      * of each host; and one that looks one past each end of its range fails of a recording. The text before and after
      * each range is not empty, and every ranged answer is compared.
@@ -527,8 +563,8 @@ class HubRunnerTest {
      * The walk from the index a caller's refusal is handed, back to the value, is the one loop of the reader that
      * starts from an answer of the library. It ends whatever that answer is, and fails by name: an index before the
      * range, at or past its end, past the text, or inside a character, and a form that never gives a start of the
-     * value, each end the walk with a fault, within a bound of time. The walk steps by a character of its own, so no
-     * answer moves its end backwards or leaves it where it was.
+     * value, each end the walk with a fault, within a bound of time, and none reads past the range's end. The walk
+     * steps by a character of its own, so no answer moves its end backwards or leaves it where it was.
      */
     @Test
     void theWalkFromTheLibrarysIndexEndsWhateverItIs() {
@@ -543,6 +579,33 @@ class HubRunnerTest {
             int[] calls = {0};
             List<String> never = WrittenIndexTest.comesBack(s -> s + calls[0]++, text, 1, 6, 2, 1);
             assertTrue(never.stream().anyMatch(w -> w.contains("ended at the range's end")), never::toString);
+            // Nor does the walk read past the range's end, whatever the form answers: a sequence that fails on any
+            // read at or past it is walked to its range's end and no further.
+            CharSequence bounded = new CharSequence() {
+                @Override
+                public int length() {
+                    return text.length();
+                }
+
+                @Override
+                public char charAt(int index) {
+                    assertTrue(index < 6, () -> "the walk read " + index + ", past the range's end 6");
+                    return text.charAt(index);
+                }
+
+                @Override
+                public CharSequence subSequence(int start, int end) {
+                    assertTrue(end <= 6, () -> "the walk read to " + end + ", past the range's end 6");
+                    return text.subSequence(start, end);
+                }
+
+                @Override
+                public String toString() {
+                    return text;
+                }
+            };
+            List<String> within = WrittenIndexTest.comesBack(s -> s + calls[0]++, bounded, 1, 6, 2, 1);
+            assertTrue(within.stream().anyMatch(w -> w.contains("ended at the range's end")), within::toString);
         });
     }
 }
