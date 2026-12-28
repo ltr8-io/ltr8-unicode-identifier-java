@@ -144,11 +144,11 @@ binds `readIdentifier`, the identifier, and names `readString` where it wants th
 identifier. The identifier a read answers is not always a text the same format reads: a form can make a run of marks
 longer than the text holds. `a` and 30 U+0344 read under every form, and under NFC to an identifier of 59 marks in a
 row, which the format refuses to write, as it refuses the identifier of NFD, NFKC, NFKD and NFKC_CASEFOLD; only under
-NONE and ASCII_CASEFOLD does it go both ways. 66 pairs of a form and a text among the hub's accepted cases read so, 64
-in `long-runs.json` and 2 in `choice-marks-in-a-row.json`, and the hub runner counts them. That is the one exception: a
-write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a write chooses,
-never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same for the text as
-given and for the identifier written itself, and `readString` with `write` always goes both ways.
+NONE and ASCII_CASEFOLD does it go both ways. The hub states each such identifier of its suite as a text of its own,
+refused for MARKS_IN_A_ROW, in `choice-marks-in-a-row.identifier-read`, and the tests ask each. That is the one
+exception: a write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a
+write chooses, never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same
+for the text as given and for the identifier written itself, and `readString` with `write` always goes both ways.
 
 A refusal is by default an `IdentifierParserException`, an `IllegalArgumentException`, and one of three kinds, none a
 kind of another. The base is sealed, so a switch over it needs no `default`, and a new kind is a change a caller sees:
