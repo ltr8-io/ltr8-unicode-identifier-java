@@ -33,6 +33,10 @@ port; its patch is this port's own.
     given, its range and the format, with `throwing()`, the library's exceptions, and `detail(rule, index)`.
     `IdentifierFormat.WriteRefusal` has the same three: `syntax` and `limit` are handed the caller's own `String`, and
     `length` no text; and `throwing()`. Every figure handed is a `long`.
+- **Added: `IdentifierConstraintException.count()`**, the value's length in code points, the count its `bound()` was
+  held to, of a read and of a write: the `count` a caller's `ReadRefusal.length` and `WriteRefusal.length` are handed,
+  and -1 on a constraint that bounds no length, of which there is none (ltr8-io/ltr8-io-standards#102). The message is
+  unchanged.
 
 ## 1.1.0 - 2026-12-17
 

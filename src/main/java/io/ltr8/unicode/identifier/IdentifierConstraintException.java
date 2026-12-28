@@ -20,8 +20,8 @@ package io.ltr8.unicode.identifier;
  * {@link IdentifierFormat.ReadRefusal#throwing()} and {@link IdentifierFormat.WriteRefusal#throwing()}, for a text whose
  * value, the text in the profile's form, has a length the format declines. It says nothing of what the value holds,
  * which was not judged, and so is no {@link IdentifierSyntaxException}, nor one of these. {@link #constraint()} names
- * the option, and {@link #bound()} the figure a length was held to; the message states the two, and nothing of the
- * text.
+ * the option, {@link #bound()} the figure a length was held to, and {@link #count()} the value's length that was held
+ * to it; the message states the option and the bound, and nothing of the text.
  */
 public final class IdentifierConstraintException extends IdentifierParserException {
 
@@ -42,8 +42,9 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
 
     private final Constraint constraint;
     private final long bound;
+    private final long count;
 
-    IdentifierConstraintException(Constraint constraint, long bound) {
+    IdentifierConstraintException(Constraint constraint, long bound, long count) {
         super(switch (constraint) {
             case MIN_LENGTH -> "the text, in the profile's form, is shorter than the format's minLength, " + bound
                     + " code points";
@@ -52,6 +53,7 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
         });
         this.constraint = constraint;
         this.bound = bound;
+        this.count = count;
     }
 
     /** The option that refused the text. */
@@ -65,5 +67,16 @@ public final class IdentifierConstraintException extends IdentifierParserExcepti
      */
     public long bound() {
         return bound;
+    }
+
+    /**
+     * The value's length in code points, the count that {@link #bound()} was held to: the code points of the text in
+     * the profile's form, of a read and of a write alike, which is what {@code minLength} and {@code maxLength} count,
+     * and the {@code count} that {@link IdentifierFormat.ReadRefusal#length} and
+     * {@link IdentifierFormat.WriteRefusal#length} are handed. It is -1 for a constraint that bounds no length, of
+     * which this version has none. It is a figure, and nothing of the text.
+     */
+    public long count() {
+        return count;
     }
 }

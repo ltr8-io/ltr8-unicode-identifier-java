@@ -122,7 +122,7 @@ class RefusalHoldsNothingOfTheTextTest {
     @Test
     void noAccessorOfARefusalAnswersTheText() {
         assertEquals(Set.of("rule", "index", "detail"), accessors(IdentifierSyntaxException.class));
-        assertEquals(Set.of("constraint", "bound"), accessors(IdentifierConstraintException.class));
+        assertEquals(Set.of("constraint", "bound", "count"), accessors(IdentifierConstraintException.class));
         assertEquals(Set.of(), accessors(IdentifierParserException.class));
         assertEquals(Set.of("limit", "bound", "index"), accessors(IdentifierLimitException.class));
     }

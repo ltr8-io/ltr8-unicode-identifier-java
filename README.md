@@ -163,8 +163,12 @@ it breaks that switch. A read and a write of the same text throw the same except
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the format declines the length of the value, the text in the profile's form, and has
   judged nothing else of it; a refusal of your own is asked for it by `length`. `constraint()` is `MIN_LENGTH` or
-  `MAX_LENGTH`, and `bound()` the format's `minLength` or `maxLength` that it names, the figure the length was held to.
-  A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
+  `MAX_LENGTH`, `bound()` the format's `minLength` or `maxLength` that it names, the figure the length was held to,
+  and `count()` the value's length in code points, the count that was held to it: of a read and of a write alike, the
+  `count` your own refusal's `length` is handed. `U+FDFA` under a profile in NFKC and a `maxLength` of 17 is refused
+  with a `count()` of 18. `count()` is -1 on a constraint that bounds no length, of which there is none yet. The
+  message states the bound and no count. A minor version may add a constraint; a caller that matches every constraint
+  keeps a default arm.
 - `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
   `INPUT_LENGTH` where it is longer than any format reads, 8,192 code points, with `bound()` 8,192 and `index()` where
   the 8,193rd code point starts; or `MARKS_IN_A_ROW` where it has more than 30 marks in a row, with `bound()` 30 and
