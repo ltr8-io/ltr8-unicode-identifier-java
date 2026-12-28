@@ -43,7 +43,7 @@ final class ThrowingRefusals implements ReadRefusal, WriteRefusal {
     @Override
     public RuntimeException length(CharSequence text, int from, int to, IdentifierFormat format, Constraint constraint,
                                    long count, long bound) {
-        return new IdentifierConstraintException(constraint, bound);
+        return new IdentifierConstraintException(constraint, bound, count);
     }
 
     @Override
@@ -60,7 +60,7 @@ final class ThrowingRefusals implements ReadRefusal, WriteRefusal {
 
     @Override
     public RuntimeException length(IdentifierFormat format, Constraint constraint, long count, long bound) {
-        return new IdentifierConstraintException(constraint, bound);
+        return new IdentifierConstraintException(constraint, bound, count);
     }
 
     @Override

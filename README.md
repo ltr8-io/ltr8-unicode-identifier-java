@@ -144,11 +144,11 @@ binds `readIdentifier`, the identifier, and names `readString` where it wants th
 identifier. The identifier a read answers is not always a text the same format reads: a form can make a run of marks
 longer than the text holds. `a` and 30 U+0344 read under every form, and under NFC to an identifier of 59 marks in a
 row, which the format refuses to write, as it refuses the identifier of NFD, NFKC, NFKD and NFKC_CASEFOLD; only under
-NONE and ASCII_CASEFOLD does it go both ways. 66 pairs of a form and a text among the hub's accepted cases read so, 64
-in `long-runs.json` and 2 in `choice-marks-in-a-row.json`, and the hub runner counts them. That is the one exception: a
-write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a write chooses,
-never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same for the text as
-given and for the identifier written itself, and `readString` with `write` always goes both ways.
+NONE and ASCII_CASEFOLD does it go both ways. The hub states each such identifier of its suite as a text of its own,
+refused for MARKS_IN_A_ROW, in `choice-marks-in-a-row.identifier-read`, and the tests ask each. That is the one
+exception: a write chooses no spelling, so a length bound, which elsewhere in the family can refuse the spelling a
+write chooses, never refuses here what was read. `minLength` and `maxLength` count the identifier, which is the same
+for the text as given and for the identifier written itself, and `readString` with `write` always goes both ways.
 
 A refusal is by default an `IdentifierParserException`, an `IllegalArgumentException`, and one of three kinds, none a
 kind of another. The base is sealed, so a switch over it needs no `default`, and a new kind is a change a caller sees:
@@ -163,8 +163,12 @@ it breaks that switch. A read and a write of the same text throw the same except
   A minor version may add a reason; a caller that matches every reason keeps a default arm.
 - `IdentifierConstraintException`: the format declines the length of the value, the text in the profile's form, and has
   judged nothing else of it; a refusal of your own is asked for it by `length`. `constraint()` is `MIN_LENGTH` or
-  `MAX_LENGTH`, and `bound()` the format's `minLength` or `maxLength` that it names, the figure the length was held to.
-  A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
+  `MAX_LENGTH`, `bound()` the format's `minLength` or `maxLength` that it names, the figure the length was held to,
+  and `count()` the value's length in code points, the count that was held to it: of a read and of a write alike, the
+  `count` your own refusal's `length` is handed. `U+FDFA` under a profile in NFKC and a `maxLength` of 17 is refused
+  with a `count()` of 18. `count()` is -1 on a constraint that bounds no length, of which there is none yet. The
+  message states the bound and no count. A minor version may add a constraint; a caller that matches every constraint
+  keeps a default arm.
 - `IdentifierLimitException`: the text passes a limit no option moves, and was put in no form. `limit()` is
   `INPUT_LENGTH` where it is longer than any format reads, 8,192 code points, with `bound()` 8,192 and `index()` where
   the 8,193rd code point starts; or `MARKS_IN_A_ROW` where it has more than 30 marks in a row, with `bound()` 30 and
@@ -296,7 +300,11 @@ Normalization.NFKC.apply("\uFB01le");                // "file", from the fi liga
 Normalization.NFKC_CASEFOLD.apply("Stra\u00DFe");    // "strasse"
 Normalization.ASCII_CASEFOLD.apply("Content-Type");  // "content-type"
 Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining acute
+Normalization.NFKC.apply("x = \uFB01le;", 4, 7);     // "file", of the range [4, 7) alone
 ```
+
+`apply(text, from, to)` puts a range of any `CharSequence` into the form, and answers what `apply` answers of the
+range's own text: nothing outside the range is read, and a whole `String` already in the form is answered itself.
 
 **Does this name read like another?** `unicode.skeleton(text)` is UTS #39's skeleton: two strings are confusable
 exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a string never
@@ -414,8 +422,8 @@ keep their names.
 
 A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
 `CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
-`identifierEnd`, `IdentifierFormat.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
-`restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
+`identifierEnd`, `IdentifierFormat.isValid`, `Normalization.isNormalized` and `apply`, and `Unicode`'s
+`joinerPermitted`, `restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
 
 ```java
 StringBuilder buffer = new StringBuilder("{ total_count: 3 }");
@@ -454,9 +462,12 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   8,192 code points, or with more than 30 marks in a row, is refused with no copy. A value function that captures
   nothing and builds nothing, and a refusal that answers an exception it holds, add nothing to what a read allocates,
   and a write of a `String` in the form into a sink of room enough allocates nothing (`./gradlew parseAllocation`).
+- `Normalization.apply(text, from, to)` copies the range once where the form is told without the JDK's normalizer,
+  as the table above has it, and that copy is the answer: a whole `String` in the form is answered itself, with no
+  copy. Any other range is copied into a `String` and put in the form as `apply(String)` puts it, since the JDK's
+  normalizer takes the `toString()` of what it is given, and a view of the range would be copied just the same.
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
-  `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
-  `String`, so `apply` takes no other sequence.
+  `confusable`. It copies a sequence that is not a `String` into one first.
 
 ## Unicode version
 

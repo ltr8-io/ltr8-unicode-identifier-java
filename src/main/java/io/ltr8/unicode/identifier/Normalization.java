@@ -25,9 +25,8 @@ import java.util.function.UnaryOperator;
  * {@link #isNormalized} tests whether it already is. Every form's {@code apply} returns the input itself when it
  * is, so a caller that normalises before each comparison keeps the one string, and can tell by identity that
  * nothing changed. A form is a function over text and stands wherever one is wanted, as in
- * {@code names.map(Normalization.NFKC_CASEFOLD)}. That function is over a {@code String}, so text in another sequence
- * is put into a form by its {@code toString()}, or by {@link Unicode#nfc}, {@link Unicode#nfkc} or
- * {@link Unicode#nfkcCasefold}.
+ * {@code names.map(Normalization.NFKC_CASEFOLD)}. That function is over a {@code String}; text in another sequence,
+ * or a range of a larger one, is put into a form by {@link #apply(CharSequence, int, int)}.
  */
 public enum Normalization implements UnaryOperator<String> {
     /** No form: text is left as written, and every text is in it. */
@@ -66,8 +65,54 @@ public enum Normalization implements UnaryOperator<String> {
             case NFKC -> jdk(text, Normalizer.Form.NFKC);
             case NFKD -> jdk(text, Normalizer.Form.NFKD);
             case NFKC_CASEFOLD -> Unicode.nfkcCasefold(text);
-            case ASCII_CASEFOLD -> asciiLowercase(text);
+            case ASCII_CASEFOLD -> asciiLowercase(text, 0, text.length());
         };
+    }
+
+    /**
+     * {@code text[from, to)} in this form: what {@link #apply(String)} answers of the range's own text, without the
+     * caller making a {@code String} of the range first. Where the range is the whole of a {@code String}, that is
+     * {@code text} itself, the same instance, when it already is in the form, as {@code apply(String)} answers. A lone
+     * surrogate, a pair the range cuts among them, is as {@code apply(String)} has it of the range's text: nothing
+     * outside the range is read. The text must not change during the call.
+     *
+     * <p>The range is copied once where the form is told without the JDK's normalizer, as
+     * {@link #isNormalized(CharSequence, int, int)} tells it, and that copy is the answer: always for {@link #NONE}; for
+     * {@link #ASCII_CASEFOLD}, lowered as it is copied; for {@link #NFC} where no character is at or above U+0300; for
+     * {@link #NFKC_CASEFOLD} where every character is ASCII, lowered as it is copied; and for {@link #NFD},
+     * {@link #NFKC} and {@link #NFKD} where every character is ASCII. Otherwise the range is copied into a
+     * {@code String} and put in the form as {@code apply(String)} puts it: the JDK's normalizer takes the
+     * {@code toString()} of what it is given, so no view of the range would spare that copy.
+     *
+     * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
+     * @throws NullPointerException      if {@code text} is null
+     */
+    public String apply(CharSequence text, int from, int to) {
+        Objects.checkFromToIndex(from, to, Objects.requireNonNull(text, "text").length());
+        return switch (this) {
+            case NONE -> TextRange.string(text, from, to);
+            case NFC -> below(text, from, to, '\u0300') ? TextRange.string(text, from, to)
+                    : Nfc.of(TextRange.string(text, from, to));
+            case NFD -> below(text, from, to, '\u0080') ? TextRange.string(text, from, to)
+                    : jdk(TextRange.string(text, from, to), Normalizer.Form.NFD);
+            case NFKC -> below(text, from, to, '\u0080') ? TextRange.string(text, from, to)
+                    : jdk(TextRange.string(text, from, to), Normalizer.Form.NFKC);
+            case NFKD -> below(text, from, to, '\u0080') ? TextRange.string(text, from, to)
+                    : jdk(TextRange.string(text, from, to), Normalizer.Form.NFKD);
+            case NFKC_CASEFOLD -> below(text, from, to, '\u0080') ? asciiLowercase(text, from, to)
+                    : NfkcCasefold.apply(TextRange.string(text, from, to));
+            case ASCII_CASEFOLD -> asciiLowercase(text, from, to);
+        };
+    }
+
+    /** Whether every character of {@code text[from, to)} is below {@code bound}. */
+    private static boolean below(CharSequence text, int from, int to, char bound) {
+        for (int i = from; i < to; i++) {
+            if (TextRange.charAt(text, i) >= bound) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -114,18 +159,19 @@ public enum Normalization implements UnaryOperator<String> {
         return Normalizer.isNormalized(text, form) ? text : Normalizer.normalize(text, form);
     }
 
-    /** {@code text} with A..Z lowercased, the same instance when it has none. */
-    private static String asciiLowercase(String text) {
-        int n = text.length();
-        int i = firstAsciiUppercase(text, 0, n);
-        if (i == n) {
-            return text;
+    /**
+     * {@code text[from, to)} with A..Z lowercased: {@code text} itself where it is a whole {@code String} that has none,
+     * and otherwise the range copied once, lowered as it is.
+     */
+    private static String asciiLowercase(CharSequence text, int from, int to) {
+        int i = firstAsciiUppercase(text, from, to);
+        if (i == to) {
+            return TextRange.string(text, from, to);
         }
-        char[] chars = text.toCharArray();
-        for (; i < n; i++) {
-            if (chars[i] >= 'A' && chars[i] <= 'Z') {
-                chars[i] += 'a' - 'A';
-            }
+        char[] chars = new char[to - from];
+        for (int j = from; j < to; j++) {
+            char c = TextRange.charAt(text, j);
+            chars[j - from] = c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
         }
         return new String(chars);
     }

@@ -999,6 +999,89 @@ class IdentifierFormatTest {
     }
 
     /**
+     * A length's count is the value's code points, the text in the profile's form: of a read and of a write, of a whole
+     * text and of a range, of a {@code String} and of another sequence, the one the caller's refusals are handed. A
+     * supplementary character counts one, and a form that lengthens or shortens the text moves the count with it. The
+     * message is unchanged, and states the bound and no count.
+     */
+    @Test
+    void aConstraintsCountIsTheValuesCodePoints() {
+        record Length(IdentifierFormat format, String text, Constraint constraint, long count, long bound) {
+        }
+        String bold = "\uD835\uDC00";
+        List<Length> lengths = List.of(
+                new Length(lengths(2, 4), "a", Constraint.MIN_LENGTH, 1, 2),
+                new Length(lengths(2, 4), "abcde", Constraint.MAX_LENGTH, 5, 4),
+                new Length(lengths(0, 2), bold.repeat(3), Constraint.MAX_LENGTH, 3, 2),
+                new Length(lengths(Normalization.NFC, 2, 4), "e\u0301", Constraint.MIN_LENGTH, 1, 2),
+                new Length(lengths(Normalization.NFKC, 0, 17), "\uFDFA", Constraint.MAX_LENGTH, 18, 17),
+                new Length(lengths(Normalization.NFKC_CASEFOLD, 1, 4), "\u00AD".repeat(3), Constraint.MIN_LENGTH, 0, 1),
+                new Length(format(Normalization.NFC), "a".repeat(257), Constraint.MAX_LENGTH, 257, 256));
+        for (Length length : lengths) {
+            IdentifierFormat format = length.format();
+            String text = length.text();
+            List<IdentifierConstraintException> thrown = List.of(
+                    assertThrows(IdentifierConstraintException.class, () -> format.readIdentifier(text)),
+                    assertThrows(IdentifierConstraintException.class,
+                            () -> format.readString(new StringBuilder("(" + text + ")"), 1, text.length() + 1)),
+                    assertThrows(IdentifierConstraintException.class, () -> format.write(new StringBuilder(), text)));
+            for (IdentifierConstraintException e : thrown) {
+                assertEquals(length.constraint(), e.constraint(), text);
+                assertEquals(length.count(), e.count(), text);
+                assertEquals(length.bound(), e.bound(), text);
+                assertTrue(e.getMessage().endsWith(", " + length.bound() + " code points"), e.getMessage());
+            }
+            long[] handed = new long[2];
+            IdentifierFormat told = Formats.like(format).readRefusal(new ReadRefusal() {
+                @Override
+                public RuntimeException syntax(CharSequence t, int from, int to, IdentifierFormat f, Rule rule,
+                                               int index, Optional<String> value, int valueIndex) {
+                    return new IllegalStateException("syntax");
+                }
+
+                @Override
+                public RuntimeException length(CharSequence t, int from, int to, IdentifierFormat f,
+                                               Constraint constraint, long count, long bound) {
+                    handed[0] = count;
+                    return new IllegalStateException("length");
+                }
+
+                @Override
+                public RuntimeException limit(CharSequence t, int from, int to, IdentifierFormat f, Limit limit,
+                                              long bound, int index) {
+                    return new IllegalStateException("limit");
+                }
+            }).writeRefusal(new WriteRefusal() {
+                @Override
+                public RuntimeException syntax(CharSequence t, IdentifierFormat f, Rule rule, int index,
+                                               Optional<String> value, int valueIndex) {
+                    return new IllegalStateException("syntax");
+                }
+
+                @Override
+                public RuntimeException length(IdentifierFormat f, Constraint constraint, long count, long bound) {
+                    handed[1] = count;
+                    return new IllegalStateException("length");
+                }
+
+                @Override
+                public RuntimeException limit(CharSequence t, IdentifierFormat f, Limit limit, long bound, int index) {
+                    return new IllegalStateException("limit");
+                }
+            }).build();
+            assertEquals("length", assertThrows(IllegalStateException.class, () -> told.readIdentifier(text))
+                    .getMessage());
+            assertEquals("length", assertThrows(IllegalStateException.class,
+                    () -> told.write(new StringBuilder(), text)).getMessage());
+            assertEquals(length.count(), handed[0], text);
+            assertEquals(length.count(), handed[1], text);
+        }
+        String message = assertThrows(IdentifierConstraintException.class, () -> lengths(2, 4).readIdentifier("abcde"))
+                .getMessage();
+        assertEquals("the text, in the profile's form, is longer than the format's maxLength, 4 code points", message);
+    }
+
+    /**
      * Every refusal a read throws is of the sealed base, and a switch over it needs no {@code default}: this one does
      * not compile if a kind is added.
      */

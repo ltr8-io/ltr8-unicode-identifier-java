@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -384,6 +385,16 @@ class WrittenIndexTest {
      * unless the form composes or reorders it with what follows, is the value's past {@code valueIndex}.
      */
     static List<String> comesBack(Normalization form, CharSequence text, int from, int to, int index, int valueIndex) {
+        return comesBack(form::apply, text, from, to, index, valueIndex);
+    }
+
+    /**
+     * As {@link #comesBack(Normalization, CharSequence, int, int, int, int)}, of {@code form} as a function: the walk
+     * from {@code index} ends at {@code to} whatever {@code form} answers, and says so where the form of the whole
+     * range is no value it began with.
+     */
+    static List<String> comesBack(UnaryOperator<String> form, CharSequence text, int from, int to, int index,
+                                  int valueIndex) {
         String value = form.apply(text.subSequence(from, to).toString());
         if (index < from || index >= to || index > from && Character.isLowSurrogate(text.charAt(index))
                 && Character.isHighSurrogate(text.charAt(index - 1))) {
@@ -401,7 +412,12 @@ class WrittenIndexTest {
             end += Character.isHighSurrogate(text.charAt(end)) && end + 1 < to
                     && Character.isLowSurrogate(text.charAt(end + 1)) ? 2 : 1;
             through = form.apply(text.subSequence(from, end).toString());
-        } while (!value.startsWith(through));
+        } while (end < to && !value.startsWith(through));
+        if (!value.startsWith(through)) {
+            wrong.add("the form of the text to " + to + " is no start of the value: the walk from " + index
+                    + " ended at the range's end");
+            return wrong;
+        }
         if (through.length() <= valueIndex) {
             wrong.add("the character at " + index + " makes no more of the value than to " + through.length()
                     + ", not past " + valueIndex);

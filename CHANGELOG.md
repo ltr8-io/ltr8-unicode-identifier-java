@@ -33,6 +33,18 @@ port; its patch is this port's own.
     given, its range and the format, with `throwing()`, the library's exceptions, and `detail(rule, index)`.
     `IdentifierFormat.WriteRefusal` has the same three: `syntax` and `limit` are handed the caller's own `String`, and
     `length` no text; and `throwing()`. Every figure handed is a `long`.
+- **Added: `IdentifierConstraintException.count()`**, the value's length in code points, the count its `bound()` was
+  held to, of a read and of a write: the `count` a caller's `ReadRefusal.length` and `WriteRefusal.length` are handed,
+  and -1 on a constraint that bounds no length, of which there is none (ltr8-io/ltr8-io-standards#102). The message is
+  unchanged.
+- **Added: `Normalization.apply(CharSequence, int, int)`**, a range `[from, to)` of any sequence put into the form: what
+  `apply(String)` answers of the range's own text, nothing outside the range read, and a whole `String` already in the
+  form answered itself. A range that is not one of the text throws an `IndexOutOfBoundsException`.
+- The conformance suite is at version 3 of the case format. The tests read the hub at
+  `fafde907b69c545cb6e8a8739fe7d6b8b8ff6662`, 2,478 cases in 17 files, and pass the 2,182 that a `CharSequence`
+  holds, skipping the 296 of octets alone: every text is written as given, through every read, check and write of the
+  format, and a refusal's reason, index or constraint, and the count and the bound of a length, are compared, of a
+  read and of a write.
 
 ## 1.1.0 - 2026-12-17
 
