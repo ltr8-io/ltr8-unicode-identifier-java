@@ -300,7 +300,11 @@ Normalization.NFKC.apply("\uFB01le");                // "file", from the fi liga
 Normalization.NFKC_CASEFOLD.apply("Stra\u00DFe");    // "strasse"
 Normalization.ASCII_CASEFOLD.apply("Content-Type");  // "content-type"
 Normalization.NFC.isNormalized("cafe\u0301");        // false: e and a combining acute
+Normalization.NFKC.apply("x = \uFB01le;", 4, 8);     // "file", of the range [4, 8) alone
 ```
+
+`apply(text, from, to)` puts a range of any `CharSequence` into the form, and answers what `apply` answers of the
+range's own text: nothing outside the range is read, and a whole `String` already in the form is answered itself.
 
 **Does this name read like another?** `unicode.skeleton(text)` is UTS #39's skeleton: two strings are confusable
 exactly when their skeletons are equal. `unicode.confusable(first, second)` asks it of two strings, a string never
@@ -418,8 +422,8 @@ keep their names.
 
 A text to judge may stand in a larger one, a parser's buffer for one. Every method that judges text takes any
 `CharSequence`, whole or as a range `[from, to)`, and reads it there by index: `IdentifierProfile.violation` and
-`identifierEnd`, `IdentifierFormat.isValid`, `Normalization.isNormalized`, and `Unicode`'s `joinerPermitted`,
-`restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
+`identifierEnd`, `IdentifierFormat.isValid`, `Normalization.isNormalized` and `apply`, and `Unicode`'s
+`joinerPermitted`, `restrictedCharacter`, `admits`, `restrictionLevel` and `scripts`.
 
 ```java
 StringBuilder buffer = new StringBuilder("{ total_count: 3 }");
@@ -458,9 +462,12 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   8,192 code points, or with more than 30 marks in a row, is refused with no copy. A value function that captures
   nothing and builds nothing, and a refusal that answers an exception it holds, add nothing to what a read allocates,
   and a write of a `String` in the form into a sink of room enough allocates nothing (`./gradlew parseAllocation`).
+- `Normalization.apply(text, from, to)` copies the range once where the form is told without the JDK's normalizer,
+  as the table above has it, and that copy is the answer: a whole `String` in the form is answered itself, with no
+  copy. Any other range is copied into a `String` and put in the form as `apply(String)` puts it, since the JDK's
+  normalizer takes the `toString()` of what it is given, and a view of the range would be copied just the same.
 - A method that answers a text otherwise takes it whole: `Unicode.nfc`, `nfkc`, `nfkcCasefold`, `skeleton` and
-  `confusable`. It copies a sequence that is not a `String` into one first. A `Normalization` is a function over a
-  `String`, so `apply` takes no other sequence.
+  `confusable`. It copies a sequence that is not a `String` into one first.
 
 ## Unicode version
 

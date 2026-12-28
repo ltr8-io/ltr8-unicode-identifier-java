@@ -37,6 +37,9 @@ port; its patch is this port's own.
   held to, of a read and of a write: the `count` a caller's `ReadRefusal.length` and `WriteRefusal.length` are handed,
   and -1 on a constraint that bounds no length, of which there is none (ltr8-io/ltr8-io-standards#102). The message is
   unchanged.
+- **Added: `Normalization.apply(CharSequence, int, int)`**, a range `[from, to)` of any sequence put into the form: what
+  `apply(String)` answers of the range's own text, nothing outside the range read, and a whole `String` already in the
+  form answered itself. A range that is not one of the text throws an `IndexOutOfBoundsException`.
 
 ## 1.1.0 - 2026-12-17
 
