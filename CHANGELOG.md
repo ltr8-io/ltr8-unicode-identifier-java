@@ -16,7 +16,8 @@ port; its patch is this port's own.
 - **Breaking: `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()` answer a `long`**, in
   place of an `int`.
 - **Breaking: a value function may not answer `null`.** A parser's `parse` answered it, and `tryParse` answered it
-  empty; a format's `readValue` and `tryReadValue` throw a `NullPointerException` that names the value function.
+  empty; a format's `readValue` and `tryReadValue` throw a `NullPointerException` whose message is `the value function
+  answered null`.
 - **Changed: the messages of `IdentifierConstraintException` and `IdentifierLimitException`** name the format, "the
   format's maxLength" and "the most a format reads", in place of the parser. A message is no contract.
 - **Added: `IdentifierFormat`**, which reads and writes an identifier of one profile under one set of options.
@@ -33,6 +34,10 @@ port; its patch is this port's own.
     given, its range and the format, with `throwing()`, the library's exceptions, and `detail(rule, index)`.
     `IdentifierFormat.WriteRefusal` has the same three: `syntax` and `limit` are handed the caller's own `String`, and
     `length` no text; and `throwing()`. Every figure handed is a `long`.
+- **Added: `IdentifierFormat.maxLengthCeiling()`**, a `long`: the greatest `maxLength` the builder takes, 2,048 code
+  points of the value after its form, from the same source as the builder's check. It is not the limit `INPUT_LENGTH`,
+  8,192 code points of the text before its form. A `MAX_LENGTH` refusal whose `bound()` is the format's
+  `maxLengthCeiling()` cannot be moved by raising the option (ltr8-io/ltr8-io-standards#118).
 - **Added: `IdentifierConstraintException.count()`**, the value's length in code points, the count its `bound()` was
   held to, of a read and of a write: the `count` a caller's `ReadRefusal.length` and `WriteRefusal.length` are handed,
   and -1 on a constraint that bounds no length, of which there is none (ltr8-io/ltr8-io-standards#102). The message is

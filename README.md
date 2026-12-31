@@ -179,11 +179,14 @@ Refusals are not meant to be serialized; no serialized form is kept between vers
 
 **A length is in code points**, so that every port of the library refuses the same texts, and two are counted.
 `minLength` and `maxLength` count the value, what you keep and compare: a value may hold 256 code points unless
-`maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. `e` and U+0301 are one code point
+`maxLength` says otherwise, from 1 to 2,048, and `minLength` is 0 unless it is set. A format answers that 2,048 as
+`maxLengthCeiling()`, and a value past it is refused for `MAX_LENGTH` like any other. A `MAX_LENGTH` refusal whose
+`bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option. `e` and U+0301 are one code point
 under a profile in NFC, and `U+FDFA` eighteen in NFKC. The text as it is given may hold 8,192 code points at most,
-whatever the options. It is told from the text's length in UTF-16 units wherever that settles it, and a text past it
-is put in no form. A lone surrogate counts one toward it, and a text that holds one has no value, so is refused for the
-surrogate whatever its length.
+whatever the options: that is the limit `INPUT_LENGTH`, of the text before its form, and no ceiling of an option. It is
+told from the text's length in UTF-16 units wherever that settles it, and a text past it is put in no form. A lone
+surrogate counts one toward it, and a text that holds one has no value, so is refused for the surrogate whatever its
+length.
 
 **Nor may the text hold more than 30 marks in a row**, UAX #15's Stream-Safe figure, whatever the form, `NONE` and
 `ASCII_CASEFOLD` included. The run is counted in the text as you wrote it: a mark counts one, and so do U+FF9E and
@@ -266,8 +269,9 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
 - **The options read back are those in force.** `profile()`, `minLength()` and `maxLength()` answer what the builder
   was given, or the default where it was given none: the default identifier in NFC, 0 and 256 code points.
 
-What a value function returns or throws is the read's. It may not answer `null`: `readValue` and `tryReadValue` then
-throw a `NullPointerException` that names the value function.
+What a value function returns or throws is the read's. A value function may not answer null: every read through it,
+`readValue` and `tryReadValue` alike, throws a `NullPointerException` whose message is `the value function answered
+null`.
 What a refusal answers is thrown, and what it throws itself is thrown in its place. A format is immutable, and safe to
 share between threads where its refusals are.
 

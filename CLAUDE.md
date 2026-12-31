@@ -250,7 +250,11 @@ part; the upload is `curl`.
   normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
   `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only
   to the 8,193rd code point, the limit's index (`IdentifierFormatTest.aLongTextIsPutInNoForm`,
-  `theLimitIsOfTheTextAndNotTheValue`). `minLength` and `maxLength` are the value's, counted once the form is applied,
+  `theLimitIsOfTheTextAndNotTheValue`). `maxLengthCeiling()` answers the greatest `maxLength` the builder takes, 2,048,
+  the same constant the builder holds the option to: a bound on the option, of the value, and not that limit. A
+  `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option
+  (`aFormatAnswersItsCeilingWhichIsOfTheValueAndNotTheLimitOfTheText`). `minLength` and `maxLength` are the value's,
+  counted once the form is applied,
   as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
   leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Between the two, before the form, it refuses
   more than 30 marks in a row, counted in the text as written by `MarksInARow` in one pass that allocates nothing,
@@ -287,7 +291,9 @@ part; the upload is `curl`.
   value function is called by `readValue` and `tryReadValue` for a text that reads and no other; no try read and no
   `isValid` calls a refusal, and `isValid` calls no value function; and what a function returns or throws is the read's
   (`IdentifierFormatTest.theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`,
-  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function that builds nothing, and a refusal that answers an
+  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function may not answer null: every read through it, `readValue`
+  and `tryReadValue` alike, throws a `NullPointerException` whose message is `the value function answered null`
+  (`aValueFunctionMayNotAnswerNull`). A value function that builds nothing, and a refusal that answers an
   exception it holds, add nothing to what a read allocates (`IdentifierFormatParseAllocationTest`). `ReadRefusal.detail`
   is the one wording of a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses
   is worded once, by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal

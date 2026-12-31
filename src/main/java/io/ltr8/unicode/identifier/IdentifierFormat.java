@@ -98,7 +98,10 @@ import java.util.stream.IntStream;
  */
 public final class IdentifierFormat {
 
-    /** The greatest {@link #maxLength()} a format can be made with, eight times the default. */
+    /**
+     * The greatest {@link #maxLength()} a format can be made with, eight times the default: what {@link Builder#build()}
+     * holds the option to and {@link #maxLengthCeiling()} answers.
+     */
     private static final int GREATEST_MAX_LENGTH = 2_048;
 
     /** The most code points of a text a format puts in a form, whatever its options: {@link Limit#INPUT_LENGTH}. */
@@ -185,7 +188,10 @@ public final class IdentifierFormat {
             return this;
         }
 
-        /** The most code points the value may hold, 1 to 2,048: 256 unless it is set. */
+        /**
+         * The most code points the value may hold, 1 to 2,048, the most a format answers as
+         * {@link IdentifierFormat#maxLengthCeiling()}: 256 unless it is set.
+         */
         public Builder maxLength(long maxLength) {
             this.maxLength = maxLength;
             return this;
@@ -393,6 +399,18 @@ public final class IdentifierFormat {
         return maxLength;
     }
 
+    /**
+     * The greatest {@code maxLength} the builder takes, 2,048 code points, eight times the default: a bound on the
+     * option, judged as the option is, on the value after its form. It is not the limit
+     * {@link Limit#INPUT_LENGTH INPUT_LENGTH} of 8,192 code points, which is of the text before its form, is refused as
+     * an {@link IdentifierLimitException}, and moves with no option. A text whose value is past the ceiling is refused
+     * for {@code MAX_LENGTH} like any other. A {@code MAX_LENGTH} refusal whose {@code bound()} is the format's
+     * {@code maxLengthCeiling()} cannot be moved by raising the option.
+     */
+    public long maxLengthCeiling() {
+        return GREATEST_MAX_LENGTH;
+    }
+
     /** As {@link #readIdentifier(CharSequence, int, int)}, of the whole of {@code text}. */
     public String readIdentifier(CharSequence text) {
         return readIdentifier(text, 0, length(text));
@@ -440,11 +458,14 @@ public final class IdentifierFormat {
     /**
      * What {@code value} makes of {@code text[from, to)} and the identifier it is, where
      * {@link #readIdentifier(CharSequence, int, int)} reads it. Everything is judged before {@code value} is called, so
-     * it is never called for a text refused; what it returns or throws is the read's. It may not answer null.
+     * it is never called for a text refused; what it returns or throws is the read's. A value function may not answer
+     * null: every read through it, {@code readValue} and {@code tryReadValue} alike, throws a
+     * {@link NullPointerException} whose message is {@code the value function answered null}.
      *
      * @throws RuntimeException          what the format's {@link ReadRefusal} answers, where the text is refused
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
-     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null
+     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null, with
+     *                                   the message {@code "the value function answered null"}
      */
     @SuppressWarnings("unchecked")
     public <T> T readValue(CharSequence text, int from, int to, IdentifierValue<T> value) {
@@ -491,10 +512,13 @@ public final class IdentifierFormat {
 
     /**
      * What {@link #readValue(CharSequence, int, int, IdentifierValue)} would answer, or empty where it would refuse the
-     * text. The refusal is not called.
+     * text. The refusal is not called. A value function may not answer null: every read through it, {@code readValue}
+     * and {@code tryReadValue} alike, throws a {@link NullPointerException} whose message is {@code the value function
+     * answered null}.
      *
      * @throws IndexOutOfBoundsException if {@code [from, to)} is not a range of {@code text}
-     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null
+     * @throws NullPointerException      if {@code text} or {@code value} is null, or {@code value} answers null, with
+     *                                   the message {@code "the value function answered null"}
      */
     public <T> Optional<T> tryReadValue(CharSequence text, int from, int to, IdentifierValue<T> value) {
         Objects.requireNonNull(value, "value");
@@ -590,10 +614,7 @@ public final class IdentifierFormat {
 
     /** What a value function answered, which may not be null: no read answers null. */
     private static Object answered(Object answer) {
-        if (answer == null) {
-            throw new NullPointerException("the value function answered null");
-        }
-        return answer;
+        return Objects.requireNonNull(answer, "the value function answered null");
     }
 
     /**
