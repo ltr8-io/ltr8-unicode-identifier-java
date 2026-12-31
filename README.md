@@ -517,7 +517,7 @@ General_Category and Script are `java.lang.Character`'s and are not wrapped here
 ```
 scripts/fetch-references.sh      # fetches the Unicode data files and the stated cases the tests read
 ./gradlew build                  # compiles, generates the Javadoc and runs the tests
-./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.1.1-SNAPSHOT in ~/.m2
+./gradlew publishToMavenLocal    # installs io.ltr8:ltr8-unicode-identifier:1.2.0 in ~/.m2
 ./gradlew generateUnicodeTables  # rewrites the carried tables from the Unicode data files
 ```
 
