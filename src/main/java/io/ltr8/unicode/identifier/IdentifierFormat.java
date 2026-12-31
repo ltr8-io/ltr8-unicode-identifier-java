@@ -124,8 +124,8 @@ public final class IdentifierFormat {
     private static final int WRITE = 2;
 
     /**
-     * The format of the profile of no option set, UAX #31's default identifier in NFC, of a value of any length to 256
-     * code points, with the library's refusals.
+     * The format of the profile of no option set, UAX #31's default identifier in NFC under the library's default
+     * bounds, a value of any length to 256 code points, with the library's refusals.
      */
     public static final IdentifierFormat STANDARD = builder().build();
 

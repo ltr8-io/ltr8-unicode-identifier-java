@@ -65,7 +65,7 @@ version, and a data file is added there and never here. `scripts/fetch-reference
 script states and nothing else does, so the files a table is generated from, and the cases this library is held to,
 change with that line. It fetches nothing where the commit is already checked out, and `--force` fetches from scratch.
 
-`conformance/cases/` states texts and the answer a parser of identifiers gives each, worked out from the standards
+`conformance/cases/` states texts and the answer a format of identifiers gives each, worked out from the standards
 and never taken from a port. `HubVectorsTest` asks every case through every public read, try read, check and write of
 an `IdentifierFormat` of the case's options, and of `STANDARD` where the case sets none: whole and of a range of a
 larger text, of a `String` and of a `CharSequence` that records what is read of it, with the library's exceptions, with

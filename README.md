@@ -122,9 +122,9 @@ header.violation("content--type");
 
 **Which identifier is this text?** `IdentifierFormat.builder()` makes a format, once, of a profile, the lengths it
 admits and its two refusals, and `IdentifierFormat.STANDARD` is the format of none set: UAX #31's default identifier in
-NFC, of up to 256 code points. A read puts the text in the profile's form, judges the length of what that makes and
-then judges it as `violation` does. Compare and keep the identifier, never the text: `e` and U+0301 read, under a
-profile in NFC, as the one character `é`.
+NFC under the library's default bounds, a value of up to 256 code points. A read puts the text in the profile's form,
+judges the length of what that makes and then judges it as `violation` does. Compare and keep the identifier, never the
+text: `e` and U+0301 read, under a profile in NFC, as the one character `é`.
 
 | Method                     | Answers                                                                              |
 |----------------------------|--------------------------------------------------------------------------------------|
@@ -192,17 +192,18 @@ length.
 `ASCII_CASEFOLD` included. The run is counted in the text as you wrote it: a mark counts one, and so do U+FF9E and
 U+FF9F, which NFKC makes marks; a default ignorable that is no mark neither counts nor ends a run, since
 `NFKC_CASEFOLD` removes it; anything else ends it. The JDK puts a run of marks in order in time that grows with the
-square of the run, and a letter and 8,191 marks took a tenth of a second in NFC.
+square of the run, and a letter and 8,191 marks took a tenth of a second in NFC, measured at `a5f7e49`.
 
-With the two limits, a form takes time linear in the text. The marks limit bounds the sort: a form puts in order no
-run longer than those the limit passes, which a form may lengthen, since U+1F82 and 30 U+0344 are 63 marks in a row in
-NFD. What costs most is what a form makes of the text, not the sort. On Apple silicon, under JDK 26, at 8,192 code
-points: `NFKC_CASEFOLD` makes U+FDFA eighteen code points, and takes about 11 ms over 8,192 of them, and U+3300 about
-7 ms; the other forms take at most about half a millisecond over the texts measured. The slowest read measured is a
-refusal at the end of a long text that `NFKC_CASEFOLD` changes, U+1F82 and tag characters it removes, say, whose index
-into the text is found by putting prefixes in the form: 20 to 25 ms. A text of 30 UTF-16 units or fewer is not read
-for marks at all, and a longer one costs under 1 ns a character for them, which adds about a quarter to the time
-of reading 2,040 characters of Devanagari or Han. The order is the length limit, a lone surrogate, marks in a row,
+With the two limits, a form takes time linear in the text. The marks limit bounds the sort: a form puts in order no run
+longer than those the limit passes, which a form may lengthen, since U+1F82 and 30 U+0344 are 63 marks in a row in NFD.
+What costs most is what a form makes of the text, not the sort. The figures that follow were measured at `25bbd65`, of
+the reads of the parser that 1.1.0 released; no format's read has been measured. On Apple silicon, under JDK 26, at
+8,192 code points: `NFKC_CASEFOLD` makes U+FDFA eighteen code points, and takes about 11 ms over 8,192 of them, and
+U+3300 about 7 ms; the other forms take at most about half a millisecond over the texts measured. The slowest read
+measured is a refusal at the end of a long text that `NFKC_CASEFOLD` changes, U+1F82 and tag characters it removes, say,
+whose index into the text is found by putting prefixes in the form: 20 to 25 ms. A text of 30 UTF-16 units or fewer is
+not read for marks at all, and a longer one costs under 1 ns a character for them, which adds about a quarter to the
+time of reading 2,040 characters of Devanagari or Han. The order is the length limit, a lone surrogate, marks in a row,
 `minLength`, `maxLength`, and then the profile.
 
 **How do I build my own value, or word my own refusal?** Give a read a value function, an `IdentifierValue`, and give
@@ -256,10 +257,10 @@ columns.tryReadValue("2nd", column);              // Optional.empty, and no BadC
   calls it: a try read answers a refusal empty, and `isValid` false.
 - **The write refusal**, an `IdentifierFormat.WriteRefusal`, given by `writeRefusal`, is given the same reasons and
   indexes as the read's. Its `syntax` and `limit` are given the caller's own `String`, the same reference, each index
-  into it, and its `length` is given no text, as in every format of the family: the format, the constraint, the
-  value's length and the bound. Nothing is spelled or copied to hand anything over, so a refused write allocates what
-  judging the text does, as a refused read of it does. `WriteRefusal.throwing()` answers what a read of the text
-  throws.
+  into it, and its `syntax` is given `value` and `valueIndex` as the read's is, of the whole of that `String`. Its
+  `length` is given no text, as in every format of the family: the format, the constraint, the value's length and the
+  bound. Nothing is spelled or copied to hand anything over, so a refused write allocates what judging the text does,
+  as a refused read of it does. `WriteRefusal.throwing()` answers what a read of the text throws.
 - **A message of your own**, one that quotes the text, say, takes its reason from the profile:
   `profile.explain(rule, codePoint)` is what the library's messages say after their subject, such as
   `cannot start an identifier -- its Start characters are XID_Start and '_'`. It names the profile's characters and
@@ -353,37 +354,6 @@ unicode.scripts(name);                                                          
 A level judges one string alone and refuses every mixed-script name it does not admit; where the names of a set are
 known, a `ConfusableScope` refuses only a real collision.
 
-## Moving from 1.1
-
-`IdentifierFormat` takes the place of `IdentifierParser`, and its nested `IdentifierFormat.ReadRefusal` and
-`IdentifierFormat.WriteRefusal` the place of `IdentifierRefusal`. The answers are the same: a format reads every text a
-parser of the same options read, to the same identifier, and refuses every other for the same reason at the same index.
-The words of four messages name a format in place of a parser.
-
-| Removed                                                         | In its place                                                              |
-|-----------------------------------------------------------------|---------------------------------------------------------------------------|
-| `IdentifierParser<T>`                                           | `IdentifierFormat`, of no type parameter                                  |
-| `IdentifierParser.builder(profile)`                             | `IdentifierFormat.builder().profile(profile)`                             |
-| `IdentifierParser.Builder<T>`'s `minLength(int)`, `maxLength(int)`, `build` | `minLength(long)`, `maxLength(long)`, `build` on `IdentifierFormat.Builder` |
-| `IdentifierParser.Builder.reading(value, refusal)`              | the value given at the read, `readValue(text, value)`, and the refusal on the builder, `readRefusal(refusal)` |
-| `parse(text)`, `parse(text, from, to)`                          | `readIdentifier(text)`, `readIdentifier(text, from, to)`                  |
-| `parse` of a parser built with `reading`                        | `readValue(text, value)`, `readValue(text, from, to, value)`, of a format built with `readRefusal` |
-| `tryParse(text)`, `tryParse(text, from, to)`                    | `tryReadIdentifier`, or `tryReadValue` with the value function            |
-| `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`, and `isWritable` beside it                |
-| `profile()`, `minLength()`, `maxLength()`, the last two an `int` | the same on `IdentifierFormat`, the last two a `long`, each the value in force |
-| a value function's `null`, answered by `parse` and empty from `tryParse` | none: `readValue` and `tryReadValue` throw a `NullPointerException` |
-| `IdentifierRefusal<T>`                                          | `IdentifierFormat.ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
-| `IdentifierRefusal.syntax(text, from, to, rule, index, value, valueIndex)` | `ReadRefusal.syntax(text, from, to, format, rule, index, value, valueIndex)` |
-| `IdentifierRefusal.constraint(text, from, to, constraint, int bound)` | `ReadRefusal.length(text, from, to, format, constraint, long count, long bound)` |
-| `IdentifierRefusal.limit(text, from, to, limit, int bound, index)` | `ReadRefusal.limit(text, from, to, format, limit, long bound, index)` |
-| `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()`, an `int` | the same, a `long` |
-| `IdentifierRefusal.of(syntax, constraint, limit)`, and `SyntaxFunction`, `ConstraintFunction`, `LimitFunction` | none: a `ReadRefusal` of the caller's own, which implements each method |
-| `IdentifierRefusal.throwing()`                                  | `ReadRefusal.throwing()`, and `WriteRefusal.throwing()` for a write       |
-| `IdentifierRefusal.detail(rule, index)`                         | `ReadRefusal.detail(rule, index)`                                         |
-
-`IdentifierValue` is kept, given at the read. The three exceptions and their sealed base, `IdentifierParserException`,
-keep their names.
-
 ## Rules a newcomer meets
 
 - **A code point is an `int`, text is a `CharSequence`, and an index counts UTF-16 units.** The ranges a method judges,
@@ -459,8 +429,8 @@ names.violation(buffer, 2, 14).orElseThrow().index();        // 13: the colon's 
   Every other read of a text that passes is without a copy, and allocates nothing but the set `scripts` answers.
 - **In place is not always faster.** In a program that passes several kinds of sequence, copying a short text to a
   `String` first can be: with three kinds in use beside `String`, `violation` of a 21-character name in a
-  `StringBuilder` took about 160 to 190 ns in place and 40 ns copied. A `String`
-  keeps most of its speed whatever else is passed.
+  `StringBuilder` took about 160 to 190 ns in place and 40 ns copied, measured at `a559ab6`, before 1.1.0. A
+  `String` keeps most of its speed whatever else is passed.
 - `IdentifierFormat`'s reads answer a `String`, and so copy a range they read. A whole `String` in the form already is
   answered itself, by `readIdentifier`, and a whole `String` by `readString` whatever its form; a text of more than
   8,192 code points, or with more than 30 marks in a row, is refused with no copy. A value function that captures
@@ -487,7 +457,7 @@ conditions by them.
 `Unicode.runtime()` is the JDK's version. The JDK states none, and one code point does not prove it: an update release
 may carry a single character of a later version, as the updates of Java 8 and 11 took U+32FF from Unicode 12.1. So the
 first call compares the JDK's General_Category at every code point with a fingerprint of each carried version, a pass
-of about 15 ms, once; an exact match is the version.
+of about 15 ms, measured at `d118ebc`, once; an exact match is the version.
 
 A JDK that matches none, one newer than every table or one with a character backported, gets the newest version all
 of whose newly assigned characters it assigns (the oldest, if none), and one warning through `System.Logger` naming
@@ -557,7 +527,7 @@ Unicode version. To test on another, run the build with `JAVA_HOME` set to it.
 The Unicode data files the tables are generated from, and the tests hold them to, are in `ucd/` of
 [ltr8-io/ltr8-unicode-identifier](https://github.com/ltr8-io/ltr8-unicode-identifier), the repository of what this
 library's implementations in each language share: each file as unicode.org serves it, and `SOURCES.txt` there names
-where each came from. `conformance/cases/` there states texts and the answer a parser of identifiers gives each,
+where each came from. `conformance/cases/` there states texts and the answer a format of identifiers gives each,
 worked out from the standards, and the tests ask this library every one that a `CharSequence` can hold.
 `scripts/fetch-references.sh` checks both directories out into `.references/`, at the commit the script pins. The
 tests need them, and the table generator the first, and the build says so where one is absent; compiling and the jars
