@@ -19,9 +19,9 @@ package io.ltr8.unicode.identifier;
  * A refusal of a text by a read or a write of {@link IdentifierFormat}, with the library's refusals: an
  * {@link IdentifierSyntaxException} where the text is no identifier of the profile, an
  * {@link IdentifierConstraintException} where the format declines its value's length, or an
- * {@link IdentifierLimitException} where it is longer than any format reads. Its name is the one released, before
- * formats. A caller catches this one type and
- * switches over it, and the switch needs no {@code default}, as the permitted kinds are all there are:
+ * {@link IdentifierLimitException} where it passes a limit no option moves, longer than any format reads or with more
+ * marks in a row than any form is given. A read and a write of the same text throw the same one. A caller catches this
+ * one type and switches over it, and the switch needs no {@code default}, as the permitted kinds are all there are:
  *
  * <pre>{@code
  * try {

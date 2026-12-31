@@ -9,7 +9,7 @@ port; its patch is this port's own.
   (ltr8-io/ltr8-io-standards#99). Gone are `IdentifierParser` with its `Builder`, `builder(profile)`, `reading`,
   `parse`, `tryParse`, `isValid`, `profile()`, `minLength()` and `maxLength()`; and `IdentifierRefusal` with `syntax`,
   `constraint`, `limit`, `of`, `throwing`, `detail`, `SyntaxFunction`, `ConstraintFunction` and `LimitFunction`.
-  `README.md`, Moving from 1.1, gives the call that replaces each. A format reads every text a parser of the same
+  Moving from 1.1, below, gives the call that replaces each. A format reads every text a parser of the same
   options read, to the same identifier, and refuses every other for the same reason at the same index. A refusal
   answers the exception to throw, in place of a value, so `IdentifierRefusal.of` has no successor: a caller implements
   the refusal's three methods.
@@ -50,6 +50,37 @@ port; its patch is this port's own.
   holds, skipping the 296 of octets alone: every text is written as given, through every read, check and write of the
   format, and a refusal's reason, index or constraint, and the count and the bound of a length, are compared, of a
   read and of a write.
+
+### Moving from 1.1
+
+`IdentifierFormat` takes the place of `IdentifierParser`, and its nested `IdentifierFormat.ReadRefusal` and
+`IdentifierFormat.WriteRefusal` the place of `IdentifierRefusal`. The answers are the same: a format reads every text a
+parser of the same options read, to the same identifier, and refuses every other for the same reason at the same index.
+The words of four messages name a format in place of a parser.
+
+| Removed                                                         | In its place                                                              |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------|
+| `IdentifierParser<T>`                                           | `IdentifierFormat`, of no type parameter                                  |
+| `IdentifierParser.builder(profile)`                             | `IdentifierFormat.builder().profile(profile)`                             |
+| `IdentifierParser.Builder<T>`'s `minLength(int)`, `maxLength(int)`, `build` | `minLength(long)`, `maxLength(long)`, `build` on `IdentifierFormat.Builder` |
+| `IdentifierParser.Builder.reading(value, refusal)`              | the value given at the read, `readValue(text, value)`, and the refusal on the builder, `readRefusal(refusal)` |
+| `parse(text)`, `parse(text, from, to)`                          | `readIdentifier(text)`, `readIdentifier(text, from, to)`                  |
+| `parse` of a parser built with `reading`                        | `readValue(text, value)`, `readValue(text, from, to, value)`, of a format built with `readRefusal` |
+| `tryParse(text)`, `tryParse(text, from, to)`                    | `tryReadIdentifier`, or `tryReadValue` with the value function            |
+| `isValid(text)`, `isValid(text, from, to)`                      | the same on `IdentifierFormat`, and `isWritable` beside it                |
+| `profile()`, `minLength()`, `maxLength()`, the last two an `int` | the same on `IdentifierFormat`, the last two a `long`, each the value in force |
+| a value function's `null`, answered by `parse` and empty from `tryParse` | none: `readValue` and `tryReadValue` throw a `NullPointerException` |
+| `IdentifierRefusal<T>`                                          | `IdentifierFormat.ReadRefusal`, whose methods answer the `RuntimeException` to throw: a refusal answered as a value is a try read's empty |
+| `IdentifierRefusal.syntax(text, from, to, rule, index, value, valueIndex)` | `ReadRefusal.syntax(text, from, to, format, rule, index, value, valueIndex)` |
+| `IdentifierRefusal.constraint(text, from, to, constraint, int bound)` | `ReadRefusal.length(text, from, to, format, constraint, long count, long bound)` |
+| `IdentifierRefusal.limit(text, from, to, limit, int bound, index)` | `ReadRefusal.limit(text, from, to, format, limit, long bound, index)` |
+| `IdentifierConstraintException.bound()` and `IdentifierLimitException.bound()`, an `int` | the same, a `long` |
+| `IdentifierRefusal.of(syntax, constraint, limit)`, and `SyntaxFunction`, `ConstraintFunction`, `LimitFunction` | none: a `ReadRefusal` of the caller's own, which implements each method |
+| `IdentifierRefusal.throwing()`                                  | `ReadRefusal.throwing()`, and `WriteRefusal.throwing()` for a write       |
+| `IdentifierRefusal.detail(rule, index)`                         | `ReadRefusal.detail(rule, index)`                                         |
+
+`IdentifierValue` is kept, given at the read. The three exceptions and their sealed base, `IdentifierParserException`,
+keep their names.
 
 ## 1.1.0 - 2026-12-17
 
