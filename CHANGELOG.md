@@ -45,11 +45,6 @@ port; its patch is this port's own.
 - **Added: `Normalization.apply(CharSequence, int, int)`**, a range `[from, to)` of any sequence put into the form: what
   `apply(String)` answers of the range's own text, nothing outside the range read, and a whole `String` already in the
   form answered itself. A range that is not one of the text throws an `IndexOutOfBoundsException`.
-- The conformance suite is at version 3 of the case format. The tests read the hub at
-  `ec686f6255a1928665003d5ad969ce2b243de3cf`, 2,478 cases in 17 files, and pass the 2,182 that a `CharSequence`
-  holds, skipping the 296 of octets alone: every text is written as given, through every read, check and write of the
-  format, and a refusal's reason, index or constraint, and the count and the bound of a length, are compared, of a
-  read and of a write.
 
 ### Moving from 1.1
 
