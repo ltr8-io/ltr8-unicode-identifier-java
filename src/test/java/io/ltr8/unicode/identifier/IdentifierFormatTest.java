@@ -796,6 +796,57 @@ class IdentifierFormatTest {
         }
         assertThrows(IdentifierSyntaxException.class, () -> format.readValue("1", nothing));
         assertEquals(Optional.empty(), format.tryReadValue("1", nothing), "a text refused calls no value function");
+        // Every form, a text it leaves and one it changes, whole and as a range: the same type and message.
+        for (Normalization form : Normalization.values()) {
+            IdentifierFormat formed = format(form);
+            for (String text : List.of("a", "e\u0301", "\u212B")) {
+                String padded = "{" + text + "}";
+                for (Supplier<Object> read : List.<Supplier<Object>>of(() -> formed.readValue(text, nothing),
+                        () -> formed.readValue(padded, 1, padded.length() - 1, nothing),
+                        () -> formed.tryReadValue(text, nothing),
+                        () -> formed.tryReadValue(padded, 1, padded.length() - 1, nothing))) {
+                    NullPointerException thrown = assertThrows(NullPointerException.class, read::get, form + " " + text);
+                    assertEquals("the value function answered null", thrown.getMessage(), form + " " + text);
+                }
+            }
+            assertEquals(Optional.empty(), formed.tryReadValue("1", nothing), form.name());
+            assertEquals(Optional.empty(), formed.tryReadValue("{1}", 1, 2, nothing), form.name());
+        }
+    }
+
+    /**
+     * The format answers its ceiling, 2,048, whatever its {@code maxLength}; the builder takes it and refuses one more; a
+     * value of one code point more, under a {@code maxLength} at the ceiling, is refused for {@code MAX_LENGTH} with the
+     * ceiling as its bound, by a read and a write, and judged on the value after its form; and a text past 8,192 code
+     * points is the limit {@code INPUT_LENGTH}, which is of the text and not the ceiling.
+     */
+    @Test
+    void aFormatAnswersItsCeilingWhichIsOfTheValueAndNotTheLimitOfTheText() {
+        assertEquals(2_048L, IdentifierFormat.STANDARD.maxLengthCeiling());
+        assertEquals(2_048L, IdentifierFormat.builder().maxLength(1).build().maxLengthCeiling());
+        IdentifierFormat widest = IdentifierFormat.builder().maxLength(2_048).build();
+        assertEquals(List.of(2_048L, 2_048L), List.of(widest.maxLength(), widest.maxLengthCeiling()));
+        assertThrows(IllegalArgumentException.class,
+                () -> IdentifierFormat.builder().maxLength(widest.maxLengthCeiling() + 1).build());
+        assertTrue(widest.isValid("a".repeat(2_048)));
+        String past = "a".repeat(2_049);
+        for (Supplier<Object> refused : List.<Supplier<Object>>of(() -> widest.readIdentifier(past), () -> {
+            widest.write(new StringBuilder(), past);
+            return null;
+        })) {
+            IdentifierConstraintException e = assertThrows(IdentifierConstraintException.class, refused::get);
+            assertEquals(List.of(Constraint.MAX_LENGTH, widest.maxLengthCeiling(), 2_049L),
+                    List.of(e.constraint(), e.bound(), e.count()));
+        }
+        // U+FDFA is eighteen code points in NFKC: 114 of them are a value of 2,052, past the ceiling.
+        IdentifierFormat nfkc = IdentifierFormat.builder().profile(profile(Normalization.NFKC)).maxLength(2_048).build();
+        IdentifierConstraintException formed = assertThrows(IdentifierConstraintException.class,
+                () -> nfkc.readIdentifier("\uFDFA".repeat(114)));
+        assertEquals(List.of(Constraint.MAX_LENGTH, nfkc.maxLengthCeiling(), 2_052L),
+                List.of(formed.constraint(), formed.bound(), formed.count()));
+        IdentifierLimitException limit = assertThrows(IdentifierLimitException.class,
+                () -> widest.readIdentifier("a".repeat(8_193)));
+        assertEquals(List.of(Limit.INPUT_LENGTH, 8_192L), List.of(limit.limit(), limit.bound()));
     }
 
     /**

@@ -84,7 +84,7 @@ class IdentifierFormatSurfaceTest {
             expected.add(read + "(CharSequence,int,int,IdentifierValue)");
         }
         expected.addAll(Set.of("field STANDARD", "builder()", "profile()", "minLength()", "maxLength()",
-                "write(StringBuilder,String)"));
+                "maxLengthCeiling()", "write(StringBuilder,String)"));
         assertEquals(expected, publicMembers(IdentifierFormat.class));
         assertEquals(Set.of("profile(IdentifierProfile)", "minLength(long)", "maxLength(long)", "readRefusal(ReadRefusal)",
                 "writeRefusal(WriteRefusal)", "build()"), publicMembers(IdentifierFormat.Builder.class));

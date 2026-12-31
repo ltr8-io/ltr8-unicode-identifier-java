@@ -31,8 +31,9 @@ package io.ltr8.unicode.identifier;
 public interface IdentifierValue<T> {
 
     /**
-     * The value of the identifier that {@code text[from, to)} is. What it returns is the read's result, and may not
-     * be null: a read whose value function answers null throws a {@code NullPointerException}, a try read too.
+     * The value of the identifier that {@code text[from, to)} is. What it returns is the read's result. A value
+     * function may not answer null: every read through it, {@code readValue} and {@code tryReadValue} alike, throws a
+     * {@link NullPointerException} whose message is {@code the value function answered null}.
      *
      * @param text  the sequence the read was given, which must not be retained past the call
      * @param value the identifier in the profile's form, as {@link IdentifierFormat#readIdentifier(CharSequence)} answers it

@@ -136,12 +136,13 @@ class HubRunnerTest {
         assertEquals(all, new TreeSet<>(entries));
         assertEquals(all.size(), entries.size(), "an entry point twice");
         // Set aside: the accessors take nothing to judge. profile(), minLength() and maxLength() give a format's
-        // options, which Formats.like copies into each format a case is asked through besides its own.
+        // options, which Formats.like copies into each format a case is asked through besides its own;
+        // maxLengthCeiling() is no option but the greatest maxLength a builder takes, the same for every format.
         Set<String> accessors = Arrays.stream(IdentifierFormat.class.getMethods())
                 .filter(m -> m.getDeclaringClass() == IdentifierFormat.class && !Modifier.isStatic(m.getModifiers())
                         && m.getParameterCount() == 0)
                 .map(Method::getName).collect(Collectors.toCollection(TreeSet::new));
-        assertEquals(Set.of("maxLength", "minLength", "profile"), accessors);
+        assertEquals(Set.of("maxLength", "maxLengthCeiling", "minLength", "profile"), accessors);
     }
 
     /** The names an entry point is counted under over the suite, each host of its text apart, without their sites. */

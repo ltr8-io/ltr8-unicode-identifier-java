@@ -278,6 +278,10 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
+- **A format answers its ceiling.** `maxLengthCeiling()` answers the greatest `maxLength` the builder takes, 2,048, the
+  same constant the builder holds the option to: a bound on the option, of the value, and not the limit of the text. A
+  `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option
+  (`aFormatAnswersItsCeilingWhichIsOfTheValueAndNotTheLimitOfTheText`).
 - The format's functions are the family's other Java formats': the refusals, an `IdentifierFormat.ReadRefusal` and an
   `IdentifierFormat.WriteRefusal`, nested in the format as in every format of the family
   (`theRefusalsAreNestedInTheFormat`), answer the exception to throw. A read's refusal is handed the very sequence and
@@ -287,7 +291,9 @@ part; the upload is `curl`.
   value function is called by `readValue` and `tryReadValue` for a text that reads and no other; no try read and no
   `isValid` calls a refusal, and `isValid` calls no value function; and what a function returns or throws is the read's
   (`IdentifierFormatTest.theFunctionsOfTheCallersMakeTheValueAndAnswerARefusal`,
-  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function that builds nothing, and a refusal that answers an
+  `whatAFunctionReturnsOrThrowsIsTheReads`). A value function may not answer null: every read through it, `readValue`
+  and `tryReadValue` alike, throws a `NullPointerException` whose message is `the value function answered null`
+  (`aValueFunctionMayNotAnswerNull`). A value function that builds nothing, and a refusal that answers an
   exception it holds, add nothing to what a read allocates (`IdentifierFormatParseAllocationTest`). `ReadRefusal.detail`
   is the one wording of a refusal, the exception's too (`aRefusalsDetailIsTheWordsOfTheException`). Why a rule refuses
   is worded once, by `IdentifierProfile.explain`, which every `Violation`'s message and a caller wording its own refusal
