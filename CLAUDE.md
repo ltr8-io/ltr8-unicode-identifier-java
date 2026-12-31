@@ -250,11 +250,7 @@ part; the upload is `curl`.
   normalizes or copies, since the JDK's normalizer takes seconds over a long text: ltr8-unicode-units'
   `CodePoints.isLongerThan` settles it from the length in UTF-16 units wherever it can, and a text past it is read only
   to the 8,193rd code point, the limit's index (`IdentifierFormatTest.aLongTextIsPutInNoForm`,
-  `theLimitIsOfTheTextAndNotTheValue`). `maxLengthCeiling()` answers the greatest `maxLength` the builder takes, 2,048,
-  the same constant the builder holds the option to: a bound on the option, of the value, and not that limit. A
-  `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option
-  (`aFormatAnswersItsCeilingWhichIsOfTheValueAndNotTheLimitOfTheText`). `minLength` and `maxLength` are the value's,
-  counted once the form is applied,
+  `theLimitIsOfTheTextAndNotTheValue`). `minLength` and `maxLength` are the value's, counted once the form is applied,
   as TSON's `min_length` and `max_length` are (`aLengthIsTheValuesAndNotTheTexts`), and after a lone surrogate, which
   leaves a text no value (`aLoneSurrogateIsRefusedBeforeTheValuesLength`). Between the two, before the form, it refuses
   more than 30 marks in a row, counted in the text as written by `MarksInARow` in one pass that allocates nothing,
@@ -282,6 +278,10 @@ part; the upload is `curl`.
   by the two properties of the forms that `theFormsOfPrefixesAreWhatTheBisectionAssumes` holds: a JDK whose forms
   break either is a change to the algorithm, not to the test. The exception carries the rule and the index alone, and
   no value.
+- **A format answers its ceiling.** `maxLengthCeiling()` answers the greatest `maxLength` the builder takes, 2,048, the
+  same constant the builder holds the option to: a bound on the option, of the value, and not the limit of the text. A
+  `MAX_LENGTH` refusal whose `bound()` is the format's `maxLengthCeiling()` cannot be moved by raising the option
+  (`aFormatAnswersItsCeilingWhichIsOfTheValueAndNotTheLimitOfTheText`).
 - The format's functions are the family's other Java formats': the refusals, an `IdentifierFormat.ReadRefusal` and an
   `IdentifierFormat.WriteRefusal`, nested in the format as in every format of the family
   (`theRefusalsAreNestedInTheFormat`), answer the exception to throw. A read's refusal is handed the very sequence and
